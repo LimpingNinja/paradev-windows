@@ -1,7 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as os from "node:os";
-import { withAppToolsOnPath } from "@superset/agent-setup/paths";
-import { signalProcessTreeAndGroups } from "@superset/pty-daemon/process-tree";
+import * as path from "node:path";
+import {
+	normalizeWindowsPathEnv,
+	withAppToolsOnPath,
+} from "@superset/agent-setup/paths";
+import { readProcessTableAsync, signalProcessTreeAndGroups } from "@superset/pty-daemon/process-tree";
 import { getManagedEnv } from "../runtime/sandbox-managed-env/sandbox-managed-env.ts";
 import { resolveConfiguredShell } from "./user-shell.ts";
 
@@ -25,6 +29,28 @@ const SHELL_BOOTSTRAP_KEYS = [
 	"COMSPEC",
 	"USERPROFILE",
 	"SYSTEMROOT",
+	// Windows system environment: unlike a POSIX login shell there is no rc
+	// file that restores these, so a terminal spawned from the snapshot loses
+	// TEMP, APPDATA and the Program Files paths unless the bootstrap keeps
+	// them. process.env lookups are case-insensitive on Windows.
+	"WINDIR",
+	"PATHEXT",
+	"TEMP",
+	"TMP",
+	"APPDATA",
+	"LOCALAPPDATA",
+	"PROGRAMDATA",
+	"PROGRAMFILES",
+	"PROGRAMFILES(X86)",
+	"PROGRAMW6432",
+	"HOMEDRIVE",
+	"HOMEPATH",
+	"USERNAME",
+	"USERDOMAIN",
+	"NUMBER_OF_PROCESSORS",
+	"PROCESSOR_ARCHITECTURE",
+	"PROCESSOR_ARCHITEW6432",
+	"OS",
 	// macOS launchd sets SSH_AUTH_SOCK in the GUI session env, not via shell
 	// rc files. Without these in the bootstrap, terminals lose the SSH agent
 	// and git pushes over SSH fail. (#4238)
@@ -124,31 +150,82 @@ export function parseEnvOutput(stdout: string): Record<string, string> {
 	return result;
 }
 
+/**
+ * Parses `KEY=VALUE` lines from `cmd /c set` or PowerShell's environment
+ * enumeration. cmd also prints pseudo-variables for the current directory of
+ * each drive (`=C:=C:\...`); those have an empty name and are dropped.
+ */
+export function parseWindowsEnvOutput(stdout: string): Record<string, string> {
+	const result: Record<string, string> = {};
+	for (const raw of stdout.split(/\r?\n/)) {
+		if (!raw || raw.startsWith("=")) continue;
+		const idx = raw.indexOf("=");
+		if (idx <= 0) continue;
+		result[raw.slice(0, idx)] = raw.slice(idx + 1);
+	}
+	if (Object.keys(result).length === 0) {
+		throw new Error(
+			"Windows shell env resolution returned empty - shell may have failed to start",
+		);
+	}
+	return normalizeWindowsPathEnv(result, "win32");
+}
+
+function shellBasename(shell: string): string {
+	return path.basename(shell).toLowerCase().replace(/\.exe$/, "");
+}
+
+/**
+ * The login-shell probe is POSIX syntax (`-i -l -c`). cmd.exe and PowerShell
+ * reject those flags, so each gets its own env dump invocation. cmd is the
+ * default Windows shell (COMSPEC).
+ */
+function windowsShellEnvInvocation(shell: string): string[] {
+	const name = shellBasename(shell);
+	if (name === "powershell" || name === "pwsh") {
+		return [
+			"-NoLogo",
+			"-NoProfile",
+			"-NonInteractive",
+			"-Command",
+			"[Environment]::GetEnvironmentVariables().GetEnumerator() | ForEach-Object { \"$($_.Key)=$($_.Value)\" }",
+		];
+	}
+	return ["/d", "/s", "/c", "set"];
+}
+
 function spawnCleanShellEnv(): Promise<Record<string, string>> {
 	return new Promise((resolve, reject) => {
+		const isWindows = process.platform === "win32";
 		const shell = resolveShellForEnv();
 		const env = buildMinimalEnv();
-		if (process.platform === "win32") {
+		if (isWindows) {
 			env.COMSPEC = shell;
 		} else {
 			env.SHELL = shell;
 		}
 		const command = `echo -n "${DELIMITER}"; command env; echo -n "${DELIMITER}"; exit`;
+		const args = isWindows
+			? windowsShellEnvInvocation(shell)
+			: ["-i", "-l", "-c", command];
 
 		// Anchor at $HOME so the snapshot shell doesn't inherit a cwd
 		// host-service has no control over. Tools called from interactive
 		// rc files — brew is the recurring offender (#4025) — abort when
 		// pwd isn't readable to the invoking user, and Electron helpers
 		// can land at /private/var/... or similar at launch.
-		const cwd = env.HOME || os.homedir();
+		const cwd = isWindows
+			? env.USERPROFILE || os.homedir()
+			: env.HOME || os.homedir();
 
 		let child: ChildProcess;
 		try {
-			child = spawn(shell, ["-i", "-l", "-c", command], {
-				detached: true,
+			child = spawn(shell, args, {
+				detached: !isWindows,
 				stdio: ["ignore", "pipe", "ignore"],
 				env,
 				cwd,
+				windowsHide: true,
 			});
 		} catch (error) {
 			return reject(
@@ -188,6 +265,9 @@ function spawnCleanShellEnv(): Promise<Record<string, string>> {
 			null;
 		const finishIfOutputComplete = () => {
 			if (!exit) return;
+			// Windows shells print the env dump without our delimiters; wait for
+			// 'close' so the pipe is fully drained before parsing.
+			if (isWindows) return;
 			const stdout = Buffer.concat(stdoutBuffers).toString("utf8");
 			if (stdout.split(DELIMITER).length > 2) finish(exit.code, exit.signal);
 		};
@@ -197,9 +277,19 @@ function spawnCleanShellEnv(): Promise<Record<string, string>> {
 			finishIfOutputComplete();
 		});
 
-		const timeout = setTimeout(() => {
+		const timeout = setTimeout(async () => {
 			if (child.pid) {
-				signalProcessTreeAndGroups(child.pid, "SIGKILL");
+				// Windows: read the CIM table without blocking this process's
+				// loop, then signal from the snapshot.
+				const table =
+					process.platform === "win32"
+						? await readProcessTableAsync()
+						: undefined;
+				signalProcessTreeAndGroups(
+					child.pid,
+					"SIGKILL",
+					table ? { table } : {},
+				);
 			} else {
 				try {
 					child.kill("SIGKILL");
@@ -243,7 +333,11 @@ function spawnCleanShellEnv(): Promise<Record<string, string>> {
 				}
 
 				try {
-					resolve(parseEnvOutput(stdout));
+					resolve(
+						isWindows
+							? parseWindowsEnvOutput(stdout)
+							: parseEnvOutput(stdout),
+					);
 				} catch (error) {
 					const detail = error instanceof Error ? error.message : String(error);
 					reject(new Error(`${detail} (shell=${shell})`));

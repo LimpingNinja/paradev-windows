@@ -31,7 +31,8 @@ function getDefaultPaths(): ShellWrapperPaths {
 const modeDiagnosticsLogged = new Set<string>();
 
 function getShellName(shell: string): string {
-	return shell.split("/").pop() || shell;
+	const base = shell.split(/[\\/]/).pop() || shell;
+	return base.replace(/\.exe$/i, "").toLowerCase();
 }
 
 /**
@@ -370,6 +371,14 @@ export function getCommandShellArgs(
 ): string[] {
 	const shellName = getShellName(shell);
 	logModeDiagnostics(shellName);
+	// Native Windows shells get the plain command: the bash managed-command
+	// prelude and the zsh/bash rc wrappers below are POSIX-only.
+	if (shellName === "powershell" || shellName === "pwsh") {
+		return ["-Command", command];
+	}
+	if (shellName === "cmd") {
+		return ["/d", "/s", "/c", command];
+	}
 	const zshRc = path.join(paths.ZSH_DIR, ".zshrc");
 	const bashRcfile = path.join(paths.BASH_DIR, "rcfile");
 	const commandWithManagedPrelude = `${buildManagedCommandPrelude(shellName, paths.BIN_DIR)}\n${command}`;

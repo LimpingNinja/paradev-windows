@@ -3,7 +3,10 @@ import {
 	execFile,
 } from "node:child_process";
 import { promisify } from "node:util";
-import { withAppToolsOnPath } from "@superset/agent-setup/paths";
+import {
+	normalizeWindowsPathEnv,
+	withAppToolsOnPath,
+} from "@superset/agent-setup/paths";
 import { shellEnv } from "shell-env";
 
 const execFileAsync = promisify(execFile);
@@ -157,8 +160,10 @@ export async function getProcessEnvWithShellEnv(
 	baseEnv: NodeJS.ProcessEnv = process.env,
 	shellEnvResult?: Record<string, string>,
 ): Promise<Record<string, string>> {
-	const env = copyStringEnv(baseEnv);
-	const resolvedShellEnv = shellEnvResult ?? (await getShellEnvironment());
+	const env = normalizeWindowsPathEnv(copyStringEnv(baseEnv));
+	const resolvedShellEnv = normalizeWindowsPathEnv(
+		shellEnvResult ?? (await getShellEnvironment()),
+	);
 
 	for (const [key, value] of Object.entries(resolvedShellEnv)) {
 		if (!(key in env)) {
@@ -178,19 +183,15 @@ export async function getProcessEnvWithShellPath(
 	baseEnv: NodeJS.ProcessEnv = process.env,
 	options?: GetShellEnvironmentOptions,
 ): Promise<Record<string, string>> {
-	const shellEnvResult = await getShellEnvironment(options);
+	const shellEnvResult = normalizeWindowsPathEnv(
+		await getShellEnvironment(options),
+	);
 	const env = await getProcessEnvWithShellEnv(baseEnv, shellEnvResult);
 
 	const shellPath = shellEnvResult.PATH || shellEnvResult.Path;
 	if (shellPath) {
 		env.PATH = shellPath;
-		if (
-			process.platform === "win32" ||
-			"Path" in baseEnv ||
-			"Path" in shellEnvResult
-		) {
-			env.Path = shellPath;
-		}
+		if ("Path" in env) env.Path = shellPath;
 	}
 
 	// A truncated login-shell PATH still needs homebrew/common dirs so git resolves; matches terminal behavior.

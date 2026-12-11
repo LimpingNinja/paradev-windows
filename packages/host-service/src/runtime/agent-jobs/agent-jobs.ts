@@ -25,6 +25,10 @@ import {
 
 const RUNNING_FOR_INTERVAL_MS = 5_000;
 const KILL_GRACE_MS = 3_000;
+// Windows has no process groups or negative-pid kill. taskkill /T walks the
+// live parent chain and force-terminates the whole job, which is the closest
+// equivalent to kill(-pid).
+const TASKKILL_TIMEOUT_MS = 5_000;
 const MAX_CHUNK_BYTES = 256 * 1024;
 const DEFAULT_MAX_RUNTIME_MS = 6 * 60 * 60 * 1000;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -361,6 +365,23 @@ function padStatus(status: AgentJobStatus): string {
 }
 
 function signalGroup(pid: number, signal: NodeJS.Signals): void {
+	if (process.platform === "win32") {
+		// A detached bash on Windows is still one process tree; taskkill is
+		// the only tree-wide terminate available without POSIX groups.
+		try {
+			spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
+				stdio: "ignore",
+				windowsHide: true,
+				timeout: TASKKILL_TIMEOUT_MS,
+			}).unref();
+		} catch {
+			// taskkill missing: fall back to terminating the root alone.
+			try {
+				process.kill(pid, signal);
+			} catch {}
+		}
+		return;
+	}
 	try {
 		process.kill(-pid, signal);
 	} catch {}

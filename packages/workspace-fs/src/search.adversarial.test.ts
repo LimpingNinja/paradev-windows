@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import fg from "fast-glob";
+import { normalizeAbsolutePath } from "./paths";
 import {
 	applySearchPatchEvents,
 	collectSearchIndexEntries,
@@ -157,7 +158,7 @@ describe("capped index patching", () => {
 	function context(root: string, entries: string[], maxEntries: number) {
 		const itemsByPath = new Map(
 			entries.map((rel) => {
-				const abs = path.join(root, rel);
+				const abs = normalizeAbsolutePath(path.join(root, rel));
 				return [
 					abs,
 					{
@@ -270,7 +271,8 @@ describe("capped index patching", () => {
 	it("an update to an existing key at the cap still refreshes its entry", () => {
 		const root = "/root";
 		const ctx = context(root, ["a.ts"], 1);
-		const before = ctx.itemsByPath.get(path.join(root, "a.ts"));
+		const key = normalizeAbsolutePath(path.join(root, "a.ts"));
+		const before = ctx.itemsByPath.get(key);
 		applySearchPatchEvents(ctx, [
 			{
 				kind: "update",
@@ -278,7 +280,7 @@ describe("capped index patching", () => {
 				isDirectory: false,
 			},
 		]);
-		const after = ctx.itemsByPath.get(path.join(root, "a.ts"));
+		const after = ctx.itemsByPath.get(key);
 		expect(after).not.toBe(before);
 		expect(after?.relativePath).toBe("a.ts");
 	});

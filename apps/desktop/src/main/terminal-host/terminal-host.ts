@@ -1,4 +1,5 @@
 import type { Socket } from "node:net";
+import { getHomeDirectory } from "../lib/terminal/env";
 import {
 	TerminalAttachCanceledError,
 	TerminalSpawnFailedError,
@@ -142,7 +143,7 @@ export class TerminalHost {
 					}
 
 					session.spawn({
-						cwd: request.cwd || process.env.HOME || "/",
+						cwd: request.cwd || getHomeDirectory(),
 						cols: request.cols,
 						rows: request.rows,
 						env: request.env,

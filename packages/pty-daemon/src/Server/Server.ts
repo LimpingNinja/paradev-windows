@@ -14,6 +14,7 @@ import {
 	handleSubscribe,
 	handleUnsubscribe,
 } from "../handlers/index.ts";
+import { isNamedPipePath } from "../platform.ts";
 import { adoptFromFd } from "../Pty/index.ts";
 import {
 	type ClientMessage,
@@ -109,13 +110,19 @@ export class Server {
 	}
 
 	async listen(): Promise<void> {
-		const dir = path.dirname(this.opts.socketPath);
-		fs.mkdirSync(dir, { recursive: true });
-		// Stale-socket cleanup: remove any prior socket file at this path.
-		try {
-			fs.unlinkSync(this.opts.socketPath);
-		} catch (err) {
-			if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+		// A named pipe is a kernel object: there is no directory to create, no
+		// stale entry to unlink, and no file mode to set. Binding a live pipe
+		// name fails with EADDRINUSE, which is what adoption wants to see.
+		const namedPipe = isNamedPipePath(this.opts.socketPath);
+		if (!namedPipe) {
+			const dir = path.dirname(this.opts.socketPath);
+			fs.mkdirSync(dir, { recursive: true });
+			// Stale-socket cleanup: remove any prior socket file at this path.
+			try {
+				fs.unlinkSync(this.opts.socketPath);
+			} catch (err) {
+				if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+			}
 		}
 		await new Promise<void>((resolve, reject) => {
 			this.server.once("error", reject);
@@ -125,7 +132,7 @@ export class Server {
 			});
 		});
 		// Owner-only access. The socket file IS the auth boundary.
-		fs.chmodSync(this.opts.socketPath, 0o600);
+		if (!namedPipe) fs.chmodSync(this.opts.socketPath, 0o600);
 	}
 
 	/**
@@ -223,6 +230,16 @@ export class Server {
 	async prepareUpgrade(): Promise<
 		{ ok: true; successorPid: number } | { ok: false; reason: string }
 	> {
+		// Handoff inherits the PTY master descriptors over stdio. Windows has no
+		// equivalent: ConPTY owns a pair of pipe handles, not an inheritable tty
+		// fd, and process stdio inheritance cannot carry them. The supervisor
+		// falls back to the explicit destructive restart path.
+		if (process.platform === "win32") {
+			return {
+				ok: false,
+				reason: "pty-daemon fd handoff is not supported on Windows",
+			};
+		}
 		const liveSessions = [...this.store.all()].filter((s) => !s.exited);
 		const fdIndexBySessionId = new Map<string, number>();
 
@@ -390,10 +407,12 @@ export class Server {
 			}
 		}
 		await new Promise<void>((resolve) => this.server.close(() => resolve()));
-		try {
-			fs.unlinkSync(this.opts.socketPath);
-		} catch {
-			// ignore
+		if (!isNamedPipePath(this.opts.socketPath)) {
+			try {
+				fs.unlinkSync(this.opts.socketPath);
+			} catch {
+				// ignore
+			}
 		}
 	}
 

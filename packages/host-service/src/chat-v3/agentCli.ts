@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import {
 	isExecutableFile,
@@ -7,7 +7,11 @@ import {
 	parseAgentVersion,
 	resolveAgentBinary,
 } from "@superset/agent-setup/agent-binary";
-import { getBinDir } from "@superset/agent-setup/paths";
+import {
+	getBinDir,
+	readPathEnv,
+	splitSearchPath,
+} from "@superset/agent-setup/paths";
 import { awaitSandboxCheckout } from "../runtime/sandbox-checkout";
 import { UNGATED_VERSION } from "./acpCatalogue";
 
@@ -33,8 +37,7 @@ export function findOnPath(
 	binary: string,
 	env: NodeJS.ProcessEnv,
 ): string | null {
-	for (const dir of (env.PATH ?? "").split(delimiter)) {
-		if (!dir) continue;
+	for (const dir of splitSearchPath(readPathEnv(env) ?? "")) {
 		for (const name of candidateNames(binary)) {
 			if (isExecutableFile(join(dir, name))) return join(dir, name);
 		}
@@ -55,7 +58,7 @@ export function agentCliCommand(
 ): string {
 	return (
 		supersetWrapper(binary) ??
-		resolveAgentBinary(binary, env.PATH ?? "")?.path ??
+		resolveAgentBinary(binary, readPathEnv(env) ?? "")?.path ??
 		binary
 	);
 }
@@ -75,6 +78,7 @@ async function probeVersion(
 			env,
 			timeout: VERSION_TIMEOUT_MS,
 			signal,
+			windowsHide: true,
 		});
 		version = parseAgentVersion(stdout) ?? parseAgentVersion(stderr);
 	} catch {

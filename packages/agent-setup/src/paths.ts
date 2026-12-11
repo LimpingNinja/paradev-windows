@@ -59,18 +59,58 @@ export function getToolsBinDir(): string {
 	return path.join(resolveAppHomeDir(), "tools", "bin");
 }
 
+export function readPathEnv(
+	env: NodeJS.ProcessEnv,
+	platform: NodeJS.Platform = process.platform,
+): string | undefined {
+	if (platform !== "win32" || env.PATH !== undefined) return env.PATH;
+	return Object.entries(env).find(([key]) => key.toUpperCase() === "PATH")?.[1];
+}
+
+// Node's Windows process.env is case-insensitive, but copied env objects are not.
+export function normalizeWindowsPathEnv(
+	env: Record<string, string>,
+	platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+	if (platform !== "win32") return env;
+	const value = readPathEnv(env, platform);
+	if (value === undefined) return env;
+	const normalized: Record<string, string> = { ...env, PATH: value };
+	for (const key of Object.keys(env)) {
+		if (key !== "PATH" && key.toUpperCase() === "PATH") delete normalized[key];
+	}
+	return normalized;
+}
+
+export function splitSearchPath(
+	value: string,
+	platform: NodeJS.Platform = process.platform,
+): string[] {
+	const entries = value.split(platform === "win32" ? ";" : ":");
+	return (
+		platform === "win32"
+			? entries.map((entry) => entry.replace(/^"(.*)"$/, "$1"))
+			: entries
+	).filter(Boolean);
+}
+
 /** `first` dirs go to the front of PATH and `last` dirs to the end, each once. */
 export function withPathDirs(
 	env: Record<string, string>,
 	{ first = [], last = [] }: { first?: string[]; last?: string[] },
 ): Record<string, string> {
+	const normalized = normalizeWindowsPathEnv(env);
 	const key =
-		Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+		Object.keys(normalized).find((name) => name.toUpperCase() === "PATH") ??
+		"PATH";
 	const placed = new Set([...first, ...last]);
-	const rest = (env[key] ?? "")
+	const rest = (normalized[key] ?? "")
 		.split(path.delimiter)
 		.filter((entry) => entry && !placed.has(entry));
-	return { ...env, [key]: [...first, ...rest, ...last].join(path.delimiter) };
+	return {
+		...normalized,
+		[key]: [...first, ...rest, ...last].join(path.delimiter),
+	};
 }
 
 export function withAppToolsOnPath(

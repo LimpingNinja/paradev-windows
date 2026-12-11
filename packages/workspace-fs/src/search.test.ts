@@ -6,6 +6,7 @@ import type { SearchPatchEvent } from "./search";
 import {
 	invalidateAllSearchIndexes,
 	patchSearchIndexesForRoot,
+	searchContent,
 	searchFiles,
 } from "./search";
 
@@ -173,6 +174,44 @@ describe("patchSearchIndexesForRoot", () => {
 		).toEqual(false);
 		expect(newPathResults[0]?.absolutePath).toEqual(newFilePath);
 		expect(newPathResults[0]?.relativePath).toEqual("new-dir/target.ts");
+	});
+});
+
+describe("searchContent", () => {
+	it("normalizes ripgrep's platform paths and keeps a leading-dash query a pattern", async () => {
+		const rootPath = await createTempRoot();
+		const calls: string[][] = [];
+		const results = await searchContent({
+			rootPath,
+			query: "-needle",
+			runRipgrep: async (args) => {
+				calls.push(args);
+				return {
+					stdout: JSON.stringify({
+						type: "match",
+						data: {
+							path: { text: ".\\sub dir\\hello world.txt" },
+							lines: { text: "-needle here\n" },
+							line_number: 3,
+							submatches: [{ start: 0 }],
+						},
+					}),
+				};
+			},
+		});
+
+		const args = calls[0] ?? [];
+		expect(args.indexOf("--")).toBeGreaterThanOrEqual(0);
+		expect(args.indexOf("--")).toBeLessThan(args.indexOf("-needle"));
+		expect(results).toEqual([
+			{
+				absolutePath: path.join(rootPath, "sub dir", "hello world.txt"),
+				relativePath: "sub dir/hello world.txt",
+				line: 3,
+				column: 1,
+				preview: "-needle here",
+			},
+		]);
 	});
 });
 

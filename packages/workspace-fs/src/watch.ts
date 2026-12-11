@@ -105,9 +105,12 @@ const NESTED_REPO_SCAN_CONCURRENCY = 4;
  */
 const WORKTREE_CONTAINER_NAMES = new Set([".worktrees", ".conductor"]);
 
+function toPosixPath(input: string): string {
+	return path.sep === "/" ? input : input.split(path.sep).join("/");
+}
+
 function toPosixRelative(from: string, to: string): string {
-	const relative = path.relative(from, to);
-	return path.sep === "/" ? relative : relative.split(path.sep).join("/");
+	return toPosixPath(path.relative(from, to));
 }
 
 function isUnderOrAt(relative: string, dirs: Iterable<string>): boolean {
@@ -571,8 +574,9 @@ export class FsWatcherManager {
 	 * Mutate parcel events in place: NFC-normalize on darwin (HFS+/APFS stores
 	 * filenames in NFD; consumers compare against NFC) and map paths back from
 	 * the resolved-symlink form to the caller's requested form. Port of VS Code
-	 * parcelWatcher.ts `normalizeEvents` (lines 518-539). Windows root-drive
-	 * workaround is omitted — desktop doesn't ship on Windows yet.
+	 * parcelWatcher.ts `normalizeEvents` (lines 518-539). The Windows
+	 * root-drive workaround is covered by the rebase below together with
+	 * `normalizeAbsolutePath`'s drive-letter canonicalization.
 	 */
 	private normalizeEvents(
 		events: NativeWatchEvent[],
@@ -900,7 +904,7 @@ export class FsWatcherManager {
 					{ absolutePath: realPath, found: roots.length },
 				);
 			}
-			return roots.map((root) => path.relative(realPath, root));
+			return roots.map((root) => toPosixRelative(realPath, root));
 		} catch (error) {
 			if (signal.aborted) throw error;
 			console.error("[workspace-fs/watch] nested-repo scan failed", {
@@ -931,7 +935,7 @@ export class FsWatcherManager {
 		}
 		try {
 			const dirs = await this.listGitIgnoredDirs(realPath, signal);
-			return dirs.filter(isSafeRelDir);
+			return dirs.map(toPosixPath).filter(isSafeRelDir);
 		} catch (error) {
 			if (signal.aborted) throw error;
 			console.error("[workspace-fs/watch] gitignored-dir scan failed", {
@@ -1201,10 +1205,13 @@ export class FsWatcherManager {
 		}
 		const added = [
 			...new Set(
-				ignored.filter(
-					(dir) =>
-						isSafeRelDir(dir) && !isUnderOrAt(dir, state.prunedRelPrefixes),
-				),
+				ignored
+					.map(toPosixPath)
+					.filter(
+						(dir) =>
+							isSafeRelDir(dir) &&
+							!isUnderOrAt(dir, state.prunedRelPrefixes),
+					),
 			),
 		];
 		if (added.length > 0) {
@@ -1242,7 +1249,8 @@ export class FsWatcherManager {
 			state.absolutePath,
 			normalizeAbsolutePath(absolutePath),
 		);
-		if (relative === "" || relative.startsWith("..")) {
+		// path.relative across drives returns an absolute path, not "..".
+		if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
 			return true;
 		}
 		return isRelPathUnderPrunedDirs(

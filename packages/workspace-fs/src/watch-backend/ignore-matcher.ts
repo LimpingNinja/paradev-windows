@@ -53,7 +53,12 @@ export function createIgnoreMatcher(
 			}
 		}
 		const relative = path.relative(rootPath, absolutePath);
-		if (relative === "" || relative.startsWith("..")) {
+		// path.relative across drives returns an absolute path, not "..".
+		if (
+			relative === "" ||
+			relative.startsWith("..") ||
+			path.isAbsolute(relative)
+		) {
 			return false;
 		}
 		const posixRelative =

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import { homedir } from "node:os";
 import nodePath from "node:path";
 import type { ExternalApp } from "@superset/local-db";
 import { TRPCError } from "@trpc/server";
@@ -201,9 +202,9 @@ const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
 function looksLikePath(str: string): boolean {
 	return (
 		str.includes("/") ||
+		str.includes("\\") ||
 		str.startsWith(".") ||
-		str.startsWith("~") ||
-		str.startsWith("/")
+		str.startsWith("~")
 	);
 }
 
@@ -348,7 +349,16 @@ export function resolvePath(filePath: string, cwd?: string): string {
 	if (resolved.startsWith("file://")) {
 		try {
 			const url = new URL(resolved);
-			resolved = decodeURIComponent(url.pathname);
+			let pathname = decodeURIComponent(url.pathname);
+			if (process.platform === "win32") {
+				// file:///C:/dir/file.ts arrives as /C:/dir/file.ts, and a UNC
+				// share keeps its host in url.host.
+				if (url.host) pathname = `//${url.host}${pathname}`;
+				else if (/^\/[A-Za-z]:[\\/]/.test(pathname)) pathname = pathname.slice(1);
+				resolved = nodePath.normalize(pathname);
+			} else {
+				resolved = pathname;
+			}
 		} catch {
 			// If URL parsing fails, try simple prefix removal
 			resolved = decodeURIComponent(resolved.replace(/^file:\/\//, ""));
@@ -356,9 +366,21 @@ export function resolvePath(filePath: string, cwd?: string): string {
 	}
 
 	if (resolved.startsWith("~")) {
-		const home = process.env.HOME || process.env.USERPROFILE;
+		// A non-absolute home (an empty or placeholder env value) is not a home:
+		// using it would turn "~/x" into a relative path.
+		const home = [
+			process.env.HOME,
+			process.env.USERPROFILE,
+			homedir(),
+		].find(
+			(value): value is string =>
+				typeof value === "string" &&
+				value.length > 0 &&
+				nodePath.isAbsolute(value),
+		);
 		if (home) {
-			resolved = resolved.replace(/^~/, home);
+			// join, not string replace: it normalizes the separator mix on Windows.
+			resolved = nodePath.join(home, resolved.slice(1));
 		}
 	}
 
@@ -390,16 +412,42 @@ export async function pathIsMissing(filePath: string): Promise<boolean> {
 	}
 }
 
+/** Quote one argument for a cmd.exe command line. */
+function quoteCmdArgument(value: string): string {
+	if (!/[\s"&|<>^()%!]/.test(value)) return value;
+	return `"${value.replaceAll('"', '""')}"`;
+}
+
 /**
  * Spawns a process and waits for it to complete.
  * @throws Error if the process exits with non-zero code or fails to spawn
  */
 export function spawnAsync(command: string, args: string[]): Promise<void> {
 	return new Promise((resolve, reject) => {
-		const child = spawn(command, args, {
-			stdio: ["ignore", "ignore", "pipe"],
-			detached: false,
-		});
+		const isWindows = process.platform === "win32";
+		// Windows CLI launchers are often .cmd shims (code.cmd, cursor.cmd),
+		// which CreateProcess cannot run directly: it needs cmd.exe.
+		const isBatch = isWindows && /\.(cmd|bat)$/i.test(command);
+		const child = isBatch
+			? spawn(
+					process.env.ComSpec ?? "cmd.exe",
+					[
+						"/d",
+						"/s",
+						"/c",
+						[command, ...args].map(quoteCmdArgument).join(" "),
+					],
+					{
+						stdio: ["ignore", "ignore", "pipe"],
+						detached: false,
+						windowsHide: true,
+					},
+				)
+			: spawn(command, args, {
+					stdio: ["ignore", "ignore", "pipe"],
+					detached: false,
+					windowsHide: isWindows,
+				});
 
 		let stderr = "";
 		child.stderr?.on("data", (data) => {

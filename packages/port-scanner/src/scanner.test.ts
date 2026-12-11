@@ -130,6 +130,9 @@ describe("getListeningPortsForPids (real sockets)", () => {
 			const ports = await getListeningPortsForPids([process.pid]);
 			expect(ports.map((info) => info.port)).toContain(listeningPort);
 			expect(ports.every((info) => info.pid === process.pid)).toBe(true);
+			expect(
+				ports.find((info) => info.port === listeningPort)?.processName,
+			).not.toBe("unknown");
 		} finally {
 			server.stop(true);
 		}

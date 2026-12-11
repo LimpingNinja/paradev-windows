@@ -15,6 +15,7 @@ import {
 	clearStrictShellEnvCache,
 	getStrictShellEnvironment,
 	parseEnvOutput,
+	parseWindowsEnvOutput,
 } from "./clean-shell-env.ts";
 import { __setAccountShellForTesting } from "./user-shell.ts";
 
@@ -97,6 +98,52 @@ const DELIMITER = "__SUPERSET_SHELL_ENV__";
 function withDelimiters(body: string): string {
 	return `${DELIMITER}\n${body}\n${DELIMITER}`;
 }
+
+describe("parseWindowsEnvOutput", () => {
+	test("parses cmd set output and drops drive pseudo-variables", () => {
+		const result = parseWindowsEnvOutput(
+			[
+				"Path=C:\\Windows\\system32;C:\\Tools",
+				"ComSpec=C:\\Windows\\system32\\cmd.exe",
+				"=C:=C:\\work",
+				"USERPROFILE=C:\\Users\\test",
+				"EMPTY=",
+			].join("\r\n"),
+		);
+		expect(result.PATH).toBe("C:\\Windows\\system32;C:\\Tools");
+		expect(result.ComSpec).toBe("C:\\Windows\\system32\\cmd.exe");
+		expect(result.USERPROFILE).toBe("C:\\Users\\test");
+		expect(result.EMPTY).toBe("");
+		expect(result["=C:"]).toBeUndefined();
+	});
+
+	test("throws when the shell printed nothing usable", () => {
+		expect(() => parseWindowsEnvOutput("\r\n")).toThrow(/returned empty/);
+	});
+});
+
+describe("parseWindowsEnvOutput", () => {
+	test("parses cmd set output and drops per-drive pseudo variables", () => {
+		const result = parseWindowsEnvOutput(
+			[
+				"Path=C:\\Windows\\system32;C:\\Tools",
+				"ComSpec=C:\\Windows\\system32\\cmd.exe",
+				"=C:=C:\\work",
+				"USERPROFILE=C:\\Users\\test",
+				"EMPTY=",
+			].join("\r\n"),
+		);
+		expect(result.PATH).toBe("C:\\Windows\\system32;C:\\Tools");
+		expect(result.ComSpec).toBe("C:\\Windows\\system32\\cmd.exe");
+		expect(result.USERPROFILE).toBe("C:\\Users\\test");
+		expect(result.EMPTY).toBe("");
+		expect(result["=C:"]).toBeUndefined();
+	});
+
+	test("throws when the dump is empty", () => {
+		expect(() => parseWindowsEnvOutput("\r\n")).toThrow(/returned empty/);
+	});
+});
 
 describe("parseEnvOutput", () => {
 	test("parses standard KEY=value lines", () => {

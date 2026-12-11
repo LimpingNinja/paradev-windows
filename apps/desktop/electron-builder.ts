@@ -15,6 +15,7 @@ import {
 	packagedNodeModuleExclusions,
 } from "./runtime-dependencies";
 import { builderProductName } from "./scripts/builder-product-name";
+import { distDirName } from "./scripts/dist-dir";
 import { LINUX_LIBC_DEPENDS } from "./scripts/linux-libc-floor";
 import { localizeMacDisplayName } from "./scripts/localize-display-name";
 import { normalizeLinuxFileModes } from "./scripts/normalize-linux-file-modes";
@@ -41,6 +42,9 @@ const extraResourceDirs = [
 	"chat-migrations",
 	"bin",
 ];
+// DESKTOP_DIST_DIR lets a packaging run read an isolated build so it never
+// races a dev server writing dist.
+const distDir = distDirName;
 // Chromium names its macOS locale folders zh_CN, zh_CN_FEMININE, and so on.
 const macElectronLanguages = SUPPORTED_LOCALES.flatMap((locale) => {
 	const folder = locale.replace("-", "_");
@@ -95,7 +99,7 @@ const config: Configuration = {
 	// Extra resources placed outside asar archive (accessible via process.resourcesPath).
 	// Migrations must be outside asar for drizzle-orm to read.
 	extraResources: extraResourceDirs.map((dir) => ({
-		from: `dist/resources/${dir}`,
+		from: `${distDir}/resources/${dir}`,
 		to: `resources/${dir}`,
 		filter: ["**/*"],
 	})),
@@ -104,7 +108,7 @@ const config: Configuration = {
 	// exclusion that must beat an include goes in that entry's own filter.
 	files: [
 		{
-			from: "dist",
+			from: distDir,
 			to: "dist",
 			// CI uploads source maps to Sentry during the build, which symbolicates by debug ID.
 			filter: [
@@ -131,8 +135,11 @@ const config: Configuration = {
 		"!**/node_modules/@openai/codex*/**",
 	],
 
-	// Rebuild native modules for Electron's Node.js version
-	npmRebuild: true,
+	// Rebuild native modules for Electron's Node.js version. Windows builds
+	// stage their Electron-ABI natives before packaging (better-sqlite3 has no
+	// prebuild for every Electron ABI); rebuilding there would replace them
+	// with a Node-ABI build from the local toolchain.
+	npmRebuild: process.platform !== "win32",
 
 	// macOS DMG installer
 	dmg: {

@@ -35,7 +35,9 @@ const pack = (appOutDir: string, electronPlatformName: string) =>
 		electronPlatformName,
 	} as AfterPackContext);
 
-describe("normalizeLinuxFileModes", () => {
+// Windows has no POSIX mode bits, so the packed Linux tree cannot be
+// modelled there; the hook only runs on a Linux build host.
+describe.skipIf(process.platform === "win32")("normalizeLinuxFileModes", () => {
 	test("removes world and group write from the packed Linux app", async () => {
 		const outDir = packedTree();
 

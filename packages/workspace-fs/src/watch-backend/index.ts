@@ -16,10 +16,13 @@ export type {
  * @parcel/watcher's inotify backend takes the whole process down: a signal
  * landing on its thread makes `poll()` fail with EINTR, and its error path
  * destroys the backend from inside that thread (deadlock or SIGSEGV in
- * `InotifyBackend::~InotifyBackend`). Its FSEvents backend has no such loop.
+ * `InotifyBackend::~InotifyBackend`). On Windows its native addon can crash
+ * the process (0xC0000005) under rapid attach/detach, in Bun and in
+ * Electron-as-Node alike. Its FSEvents backend on macOS has no such failure,
+ * so only macOS keeps parcel.
  */
 export function defaultWatchBackend(): NativeWatchBackend {
-	return process.platform === "linux"
+	return process.platform === "win32" || process.platform === "linux"
 		? chokidarWatchBackend
 		: parcelWatchBackend;
 }

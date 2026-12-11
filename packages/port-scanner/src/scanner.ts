@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import os from "node:os";
 import { promisify } from "node:util";
-import pidtree from "pidtree";
 import {
 	EXEC_TIMEOUT_MS,
 	lsofCommand,
@@ -25,8 +24,8 @@ export interface ProcessTableEntry {
 }
 
 /**
- * One system-wide process-table read. Each read spawns a full `ps` (or
- * `wmic` through pidtree on Windows), so a scan reads the table once and
+ * One system-wide process-table read. Each read spawns a full `ps` (or a
+ * PowerShell CIM query on Windows), so a scan reads the table once and
  * derives everything (session trees, detached-process attribution) from that
  * single snapshot.
  *
@@ -35,8 +34,24 @@ export interface ProcessTableEntry {
  */
 export async function readProcessTable(): Promise<ProcessTableEntry[]> {
 	if (os.platform() !== "win32") return readProcessTablePs();
-	const table = await pidtree(-1, { advanced: true });
-	return table.map(({ pid, ppid }) => ({ pid, ppid }));
+	return readProcessTableWindows();
+}
+
+async function readProcessTableWindows(): Promise<ProcessTableEntry[]> {
+	const { stdout } = await execFileAsync(
+		"powershell",
+		[
+			"-NoProfile",
+			"-NonInteractive",
+			"-Command",
+			'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId -ErrorAction Stop | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }',
+		],
+		{
+			maxBuffer: 10 * 1024 * 1024,
+			timeout: EXEC_TIMEOUT_MS,
+		},
+	);
+	return parseProcessTable(stdout);
 }
 
 async function readProcessTablePs(): Promise<ProcessTableEntry[]> {
@@ -336,28 +351,20 @@ async function getProcessNameWindows(
 	pid: number,
 	signal?: AbortSignal,
 ): Promise<string> {
+	if (!Number.isInteger(pid) || pid <= 0) return "unknown";
 	try {
 		const { stdout: output } = await execFileAsync(
-			"wmic",
-			["process", "where", `processid=${pid}`, "get", "name"],
+			"powershell",
+			[
+				"-NoProfile",
+				"-NonInteractive",
+				"-Command",
+				`(Get-Process -Id ${pid} -ErrorAction Stop).ProcessName`,
+			],
 			{ timeout: EXEC_TIMEOUT_MS, signal },
 		);
-		const lines = output.trim().split("\n");
-		const secondLine = lines[1];
-		if (secondLine) {
-			const name = secondLine.trim();
-			return name.replace(/\.exe$/i, "") || "unknown";
-		}
+		return output.trim() || "unknown";
 	} catch {
-		// wmic is deprecated, try PowerShell as fallback
-		try {
-			const { stdout: output } = await execFileAsync(
-				"powershell",
-				["-Command", `(Get-Process -Id ${pid}).ProcessName`],
-				{ timeout: EXEC_TIMEOUT_MS, signal },
-			);
-			return output.trim() || "unknown";
-		} catch {}
+		return "unknown";
 	}
-	return "unknown";
 }

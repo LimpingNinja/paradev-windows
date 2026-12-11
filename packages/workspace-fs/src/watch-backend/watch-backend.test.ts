@@ -5,6 +5,7 @@ import path from "node:path";
 import {
 	chokidarWatchBackend,
 	createIgnoreMatcher,
+	defaultWatchBackend,
 	type NativeWatchBackend,
 	type NativeWatchEvent,
 	parcelWatchBackend,
@@ -111,7 +112,15 @@ for (const backend of [parcelWatchBackend, chokidarWatchBackend]) {
 			).toEqual([]);
 		});
 
-		test.skipIf(losesInotifyRaces)(
+		// @parcel/watcher's native addon crashes the process (0xC0000005) on
+		// Windows when a churning tree is attached and detached repeatedly.
+		// Reproduced under both Bun and Electron-as-Node, so this is not a
+		// Bun bug, and parcel is not the Windows production backend anymore.
+		// Only this explicit parcel churn case skips; fs.watch (chokidar)
+		// still runs it.
+		const churnCrashesParcelOnWindows =
+			backend === parcelWatchBackend && process.platform === "win32";
+		test.skipIf(losesInotifyRaces || churnCrashesParcelOnWindows)(
 			"stays attached while a subdirectory is created and deleted in a loop",
 			async () => {
 				const root = await makeRoot();
@@ -176,8 +185,34 @@ describe("parcel watch backend lifetime", () => {
 	});
 });
 
+describe("defaultWatchBackend", () => {
+	test.skipIf(process.platform !== "win32")(
+		"Windows uses chokidar, not the crashing native addon",
+		() => {
+			expect(defaultWatchBackend()).toBe(chokidarWatchBackend);
+		},
+	);
+
+	test.skipIf(process.platform !== "darwin")(
+		"macOS keeps parcel's FSEvents backend",
+		() => {
+			expect(defaultWatchBackend()).toBe(parcelWatchBackend);
+		},
+	);
+
+	test.skipIf(process.platform !== "linux")(
+		"Linux keeps chokidar",
+		() => {
+			expect(defaultWatchBackend()).toBe(chokidarWatchBackend);
+		},
+	);
+});
+
 describe("createIgnoreMatcher", () => {
-	const isIgnored = createIgnoreMatcher("/repo", [
+	const root = path.resolve("/repo");
+	const outside = path.resolve("/elsewhere");
+	const at = (...segments: string[]) => path.join(root, ...segments);
+	const isIgnored = createIgnoreMatcher(root, [
 		"**/node_modules/**",
 		"packages/web/\\[id\\]/**",
 		"*.tsbuildinfo",
@@ -185,26 +220,30 @@ describe("createIgnoreMatcher", () => {
 	]);
 
 	test("prunes a directory whose contents are ignored", () => {
-		expect(isIgnored("/repo/node_modules", true)).toBe(true);
-		expect(isIgnored("/repo/a/node_modules", undefined)).toBe(true);
-		expect(isIgnored("/repo/a/node_modules/x/index.js", false)).toBe(true);
+		expect(isIgnored(at("node_modules"), true)).toBe(true);
+		expect(isIgnored(at("a", "node_modules"), undefined)).toBe(true);
+		expect(isIgnored(at("a", "node_modules", "x", "index.js"), false)).toBe(
+			true,
+		);
 	});
 
 	test("matches escaped glob magic literally", () => {
-		expect(isIgnored("/repo/packages/web/[id]", true)).toBe(true);
-		expect(isIgnored("/repo/packages/web/i", true)).toBe(false);
+		expect(isIgnored(at("packages", "web", "[id]"), true)).toBe(true);
+		expect(isIgnored(at("packages", "web", "i"), true)).toBe(false);
 	});
 
 	test("treats an entry without glob magic as a path under the root", () => {
-		expect(isIgnored("/repo/vendor/cache", true)).toBe(true);
-		expect(isIgnored("/repo/vendor/cache/a.bin", false)).toBe(true);
-		expect(isIgnored("/repo/vendor/cached", true)).toBe(false);
+		expect(isIgnored(at("vendor", "cache"), true)).toBe(true);
+		expect(isIgnored(at("vendor", "cache", "a.bin"), false)).toBe(true);
+		expect(isIgnored(at("vendor", "cached"), true)).toBe(false);
 	});
 
 	test("never ignores the root or anything outside it", () => {
-		expect(isIgnored("/repo", true)).toBe(false);
-		expect(isIgnored("/repo/src/modules", true)).toBe(false);
-		expect(isIgnored("/repo/tsconfig.tsbuildinfo", false)).toBe(true);
-		expect(isIgnored("/elsewhere/node_modules/x", false)).toBe(false);
+		expect(isIgnored(root, true)).toBe(false);
+		expect(isIgnored(at("src", "modules"), true)).toBe(false);
+		expect(isIgnored(at("tsconfig.tsbuildinfo"), false)).toBe(true);
+		expect(isIgnored(path.join(outside, "node_modules", "x"), false)).toBe(
+			false,
+		);
 	});
 });

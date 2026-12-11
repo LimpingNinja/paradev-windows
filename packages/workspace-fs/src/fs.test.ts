@@ -632,6 +632,20 @@ describe("removeEmptyDirectory", () => {
 		expect(didThrow).toEqual(true);
 		expect((await fs.stat(rootPath)).isDirectory()).toEqual(true);
 	});
+
+	it.skipIf(process.platform !== "win32")(
+		"refuses the workspace root in a different case",
+		async () => {
+			const rootPath = await createTempRoot();
+			const otherCase = rootPath.toUpperCase();
+			expect(otherCase).not.toBe(rootPath);
+
+			await expect(
+				removeEmptyDirectory({ rootPath, absolutePath: otherCase }),
+			).rejects.toThrow("Cannot target workspace root");
+			expect((await fs.stat(rootPath)).isDirectory()).toEqual(true);
+		},
+	);
 });
 
 describe("removeFileIfUnchanged", () => {

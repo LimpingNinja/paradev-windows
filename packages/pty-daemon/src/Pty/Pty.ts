@@ -100,9 +100,13 @@ class TreeKiller {
 	}
 
 	kill(signal: NodeJS.Signals): void {
-		this.volley(signal);
+		// Windows has no Unix signals or process groups: closing the ConPTY
+		// console is the only way to end the root, and the async escalation
+		// still sweeps descendants that broke away from that console.
+		if (process.platform !== "win32") this.volley(signal);
 		this.signalRoot(signal);
-		if (signal === "SIGKILL" || this.killChain) return;
+		if (this.killChain) return;
+		if (signal === "SIGKILL" && process.platform !== "win32") return;
 		const chain = registerPendingKill(this.runEscalation());
 		this.killChain = chain;
 		// Reset when done so a retried close can escalate again.
@@ -257,7 +261,10 @@ class NodePtyAdapter implements Pty {
 			() => !this.exited,
 			(sig) => {
 				try {
-					this.term.kill(sig);
+					// WindowsTerminal.kill(signal) throws for any signal; the
+					// no-argument form closes the console and terminates the shell.
+					if (process.platform === "win32") this.term.kill();
+					else this.term.kill(sig);
 				} catch {
 					// PTY root may have already exited; detached targets still matter.
 				}
@@ -296,6 +303,13 @@ class NodePtyAdapter implements Pty {
 	}
 
 	getMasterFd(): number {
+		// Windows ConPTY owns a pair of pipe handles, not one inheritable tty
+		// fd, so there is nothing meaningful to pass to a successor process.
+		if (process.platform === "win32") {
+			throw new Error(
+				"node-pty master fd is not available on Windows: fd handoff is unsupported",
+			);
+		}
 		// node-pty 1.2 beta exposes the master fd as the private property `_fd`.
 		// Pinned exactly in package.json so a future bump can't break this
 		// silently — assert here so a missing/changed field surfaces at the
@@ -422,7 +436,8 @@ export function spawn({ meta }: SpawnOptions): Pty {
 	try {
 		adapter = new NodePtyAdapter(term, meta);
 		// Validate the private-fd dependency at spawn time, not handoff time.
-		adapter.getMasterFd();
+		// Windows has no fd handoff, so there is nothing to validate there.
+		if (process.platform !== "win32") adapter.getMasterFd();
 		return adapter;
 	} catch (err) {
 		// node-pty has already forked and opened the master fd at this point.
@@ -650,6 +665,12 @@ export interface AdoptOptions {
 }
 
 export function adoptFromFd({ fd, pid, meta }: AdoptOptions): Pty {
+	// Adoption reads and writes the inherited tty master fd directly. A
+	// Windows ConPTY is a pair of pipe handles, not a tty, so the adapter
+	// below cannot represent it.
+	if (process.platform === "win32") {
+		throw new Error("adopting a PTY from an inherited fd is not supported on Windows");
+	}
 	if (!Number.isInteger(fd) || fd < 0) {
 		throw new Error(`invalid fd: ${fd}`);
 	}

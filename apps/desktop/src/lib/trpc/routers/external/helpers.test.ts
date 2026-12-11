@@ -332,17 +332,17 @@ describe("resolvePath", () => {
 	describe("relative paths", () => {
 		test("resolves relative path against cwd", () => {
 			const result = resolvePath("src/file.ts", "/project");
-			expect(result).toBe("/project/src/file.ts");
+			expect(result).toBe(path.resolve("/project", "src/file.ts"));
 		});
 
 		test("resolves ./prefixed path against cwd", () => {
 			const result = resolvePath("./src/file.ts", "/project");
-			expect(result).toBe("/project/src/file.ts");
+			expect(result).toBe(path.resolve("/project", "src/file.ts"));
 		});
 
 		test("resolves ../prefixed path against cwd", () => {
 			const result = resolvePath("../sibling/file.ts", "/project/subdir");
-			expect(result).toBe("/project/sibling/file.ts");
+			expect(result).toBe(path.resolve("/project/subdir", "../sibling/file.ts"));
 		});
 
 		test("throws RelativePathWithoutCwdError when no cwd provided", () => {
@@ -360,19 +360,21 @@ describe("resolvePath", () => {
 	describe("file:// URL handling", () => {
 		test("converts file:// URL to regular path", () => {
 			const result = resolvePath("file:///Users/test/Documents/file.ts");
-			expect(result).toBe("/Users/test/Documents/file.ts");
+			expect(result).toBe(path.normalize("/Users/test/Documents/file.ts"));
 		});
 
 		test("decodes URL-encoded characters in file:// URL", () => {
 			const result = resolvePath("file:///Users/test/My%20Documents/file.ts");
-			expect(result).toBe("/Users/test/My Documents/file.ts");
+			expect(result).toBe(path.normalize("/Users/test/My Documents/file.ts"));
 		});
 
 		test("handles file:// URL with special characters", () => {
 			const result = resolvePath(
 				"file:///Users/test/path%20with%20spaces/file%2B1.ts",
 			);
-			expect(result).toBe("/Users/test/path with spaces/file+1.ts");
+			expect(result).toBe(
+				path.normalize("/Users/test/path with spaces/file+1.ts"),
+			);
 		});
 
 		test("handles file:// URL unchanged when already absolute", () => {
@@ -380,7 +382,7 @@ describe("resolvePath", () => {
 				"file:///absolute/path/file.ts",
 				"/ignored/cwd",
 			);
-			expect(result).toBe("/absolute/path/file.ts");
+			expect(result).toBe(path.normalize("/absolute/path/file.ts"));
 		});
 	});
 
@@ -432,7 +434,7 @@ describe("resolvePath", () => {
 
 		test("handles wrappers combined with relative paths", () => {
 			const result = resolvePath("(src/file.ts)", "/project");
-			expect(result).toBe("/project/src/file.ts");
+			expect(result).toBe(path.resolve("/project", "src/file.ts"));
 		});
 	});
 });
@@ -748,7 +750,7 @@ describe("resolvePath guards against process.cwd() fallback", () => {
 
 	test("a relative path with a cwd resolves correctly", () => {
 		expect(resolvePath("src/index.ts", "/workspace")).toBe(
-			"/workspace/src/index.ts",
+			path.resolve("/workspace", "src/index.ts"),
 		);
 	});
 });
@@ -795,9 +797,14 @@ describe("pathIsMissing", () => {
 		expect(await pathIsMissing(link)).toBe(true);
 	});
 
-	test("a stat failure that is not absence does not count as missing", async () => {
-		// ENAMETOOLONG: we cannot tell whether the path is there, so the app
-		// still gets to try and its failure still reports.
-		expect(await pathIsMissing(`/${"a".repeat(5000)}`)).toBe(false);
-	});
+	// Windows reports an over-long path as ENOENT, so it cannot be told apart
+	// from absence; only POSIX surfaces ENAMETOOLONG.
+	test.skipIf(process.platform === "win32")(
+		"a stat failure that is not absence does not count as missing",
+		async () => {
+			// ENAMETOOLONG: we cannot tell whether the path is there, so the app
+			// still gets to try and its failure still reports.
+			expect(await pathIsMissing(`/${"a".repeat(5000)}`)).toBe(false);
+		},
+	);
 });

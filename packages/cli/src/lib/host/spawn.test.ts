@@ -7,6 +7,7 @@ import { getSupersetConfigPath } from "../config";
 import { hostServiceLogPath } from "./manifest";
 import {
 	describeHostExit,
+	resolveHostCommand,
 	type SpawnHostOptions,
 	spawnHostService,
 } from "./spawn";
@@ -194,6 +195,49 @@ describe("spawnHostService", () => {
 		expect(exit).toEqual({ code: null, signal: "SIGSEGV" });
 		expect(describeHostExit(exit)).toBe("killed by SIGSEGV");
 		expect(describeHostExit({ code: 3, signal: null })).toBe("exit code 3");
+	});
+});
+
+describe("resolveHostCommand", () => {
+	const bundleRoot = join(tmpdir(), "superset");
+	const execPath = join(bundleRoot, "bin", "superset.exe");
+
+	test("Windows runs the bundled Node directly with the wrapper's NODE_PATH", () => {
+		const command = resolveHostCommand({
+			platform: "win32",
+			execPath,
+			env: {},
+		});
+		const libDir = join(bundleRoot, "lib");
+		expect(command.command).toBe(join(libDir, "node.exe"));
+		expect(command.args).toEqual([join(libDir, "host-service.js")]);
+		expect(command.env.NODE_PATH).toBe(join(libDir, "node_modules"));
+	});
+
+	test("POSIX keeps the sibling superset-host wrapper", () => {
+		const command = resolveHostCommand({
+			platform: "linux",
+			execPath: join(bundleRoot, "bin", "superset"),
+			env: {},
+		});
+		expect(command).toEqual({
+			command: join(bundleRoot, "bin", "superset-host"),
+			args: [],
+			env: {},
+		});
+	});
+
+	test("SUPERSET_HOST_BIN overrides every platform layout", () => {
+		const command = resolveHostCommand({
+			platform: "win32",
+			execPath,
+			env: { SUPERSET_HOST_BIN: join(bundleRoot, "custom-host.exe") },
+		});
+		expect(command).toEqual({
+			command: join(bundleRoot, "custom-host.exe"),
+			args: [],
+			env: {},
+		});
 	});
 });
 

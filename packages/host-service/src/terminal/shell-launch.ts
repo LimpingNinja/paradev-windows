@@ -145,6 +145,19 @@ export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 	const shellName = getShellName(shell);
 	const paths = getSupersetShellPaths(supersetHomeDir);
 
+	// Windows shells take no POSIX login flags. cmd.exe and PowerShell load
+	// their profiles themselves; passing `-l` (or `-lc`) makes them exit.
+	if (
+		shellName === "cmd" ||
+		shellName === "cmd.exe" ||
+		shellName === "powershell" ||
+		shellName === "powershell.exe" ||
+		shellName === "pwsh" ||
+		shellName === "pwsh.exe"
+	) {
+		return [];
+	}
+
 	if (shellName === "zsh") {
 		return ["-l"];
 	}
@@ -152,7 +165,14 @@ export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 	if (shellName === "bash") {
 		const rcfile = path.join(paths.BASH_DIR, "rcfile");
 		if (existsSync(rcfile)) {
-			return ["--rcfile", rcfile];
+			// A POSIX bash (Git Bash/MSYS) reads this path itself; forward
+			// slashes survive MSYS path translation, backslashes do not.
+			return [
+				"--rcfile",
+				process.platform === "win32"
+					? rcfile.replaceAll("\\", "/")
+					: rcfile,
+			];
 		}
 		return ["-l"];
 	}
