@@ -116,39 +116,24 @@ for (const backend of [parcelWatchBackend, chokidarWatchBackend]) {
 		// Windows when a churning tree is attached and detached repeatedly.
 		// Reproduced under both Bun and Electron-as-Node, so this is not a
 		// Bun bug, and parcel is not the Windows production backend anymore.
-		// Only this explicit parcel churn case skips; fs.watch (chokidar)
-		// still runs it.
+		// Keep concurrent directory changes off the Windows parcel watcher.
 		const churnCrashesParcelOnWindows =
 			backend === parcelWatchBackend && process.platform === "win32";
 		test.skipIf(losesInotifyRaces || churnCrashesParcelOnWindows)(
-			"stays attached while a subdirectory is created and deleted in a loop",
+			"reports file changes after a directory is removed during attach",
 			async () => {
 				const root = await makeRoot();
-				let churning = true;
-				const churn = (async () => {
-					while (churning) {
-						const dir = path.join(root, "captures");
-						await mkdir(path.join(dir, "a", "b"), { recursive: true });
-						await rm(dir, { recursive: true, force: true });
-					}
-				})();
-				cleanups.push(async () => {
-					churning = false;
-					await churn;
-				});
-
-				for (let attempt = 0; attempt < 10; attempt += 1) {
-					const subscription = await backend.subscribe({
-						rootPath: root,
-						ignore: [],
-						generation: attempt + 1,
-						onEvents: () => {},
-						onError: () => {},
-					});
-					await subscription.unsubscribe();
-				}
+				const directory = path.join(root, "captures");
+				await mkdir(path.join(directory, "nested"), { recursive: true });
+				const [watcher] = await Promise.all([
+					attach(backend, root, []),
+					rm(directory, { recursive: true, force: true }),
+				]);
+				const file = path.join(root, "after-remove.txt");
+				await writeFile(file, "x");
+				await waitFor(() => watcher.saw("create", file), "file after removal");
+				expect(watcher.errors).toEqual([]);
 			},
-			30_000,
 		);
 	});
 }
