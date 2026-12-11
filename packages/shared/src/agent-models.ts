@@ -404,6 +404,16 @@ export const AGENT_MODEL_SUPPORT: readonly AgentModelSupport[] = [
 		],
 	},
 	{
+		presetId: "muse",
+		modelFlag: "--model",
+		models: [],
+	},
+	{
+		presetId: "devin",
+		modelFlag: "--model",
+		models: [],
+	},
+	{
 		presetId: "vibe",
 		modelFlag: null,
 		modelEnv: "VIBE_ACTIVE_MODEL",
@@ -885,6 +895,8 @@ export type AgentModelListing =
 export const AGENT_MODEL_LISTINGS = {
 	codex: { via: "codex-app-server" },
 	opencode: { via: "acp", args: ["acp"] },
+	muse: { via: "acp", args: ["acp", "--no-session-log"] },
+	devin: { via: "acp", args: ["acp", "--process-model", "in-process"] },
 	"cursor-agent": { via: "cli", args: ["--list-models"] },
 	agy: { via: "cli", args: ["models"] },
 } as const satisfies Record<string, AgentModelListing>;

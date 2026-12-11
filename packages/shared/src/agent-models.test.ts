@@ -46,9 +46,11 @@ describe("AGENT_MODEL_SUPPORT", () => {
 		}
 	});
 
-	it("lists at least one model per entry", () => {
+	it("supplies bundled models or discovers them at runtime", () => {
 		for (const entry of AGENT_MODEL_SUPPORT) {
-			expect(entry.models.length).toBeGreaterThan(0);
+			if (entry.models.length === 0) {
+				expect(Object.hasOwn(AGENT_MODEL_LISTINGS, entry.presetId)).toBe(true);
+			}
 		}
 	});
 });
@@ -292,6 +294,13 @@ describe("buildAgentModelArgs", () => {
 			"--model",
 			"openai-codex/gpt-6-astra",
 		]);
+	});
+
+	it.each([
+		["muse", "muse-wonder-full-1.0"],
+		["devin", "swe-2-1-medium"],
+	])("passes the selected model to %s", (preset, model) => {
+		expect(buildAgentModelArgs(preset, model)).toEqual(["--model", model]);
 	});
 });
 
