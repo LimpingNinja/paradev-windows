@@ -1,0 +1,71 @@
+name: Build Windows from upstream releases
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: Build a specific published desktop tag, or leave blank to find pending releases
+        type: string
+
+concurrency:
+  group: upstream-windows-releases
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    if: github.repository == 'LimpingNinja/paradev-windows' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tags: ${{ steps.releases.outputs.tags }}
+    steps:
+      - name: Find published desktop releases awaiting a Windows build
+        id: releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.upstream_tag }}
+          FIRST_VERSION: "2.0.16"
+        run: |
+          release_list=$(mktemp)
+          trap 'rm -f -- "$release_list"' EXIT
+          gh api --paginate --slurp 'repos/ParadevAI/Paradev/releases?per_page=100' > "$release_list"
+          built_refs=$(git ls-remote --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" 'refs/tags/windows-built/desktop-v*')
+          tags=$(jq -c --arg first "$FIRST_VERSION" --arg requested "$REQUESTED_TAG" --arg refs "$built_refs" '
+            def version: sub("^desktop-v"; "") | split(".") | map(tonumber);
+            ($refs | split("\n") | map(select(length > 0) | split("\t")[1] | sub("^refs/tags/windows-built/"; ""))) as $built |
+            [
+              .[][] |
+              select(.draft == false and .prerelease == false and .published_at != null) |
+              .tag_name |
+              select(test("^desktop-v[0-9]+\\.[0-9]+\\.[0-9]+$")) |
+              select(
+                if $requested != "" then . == $requested
+                else version >= ($first | version) and (. as $tag | $built | index($tag) == null)
+                end
+              )
+            ] | unique | sort_by(version)
+          ' "$release_list")
+          if [[ -n "$REQUESTED_TAG" && "$tags" == "[]" ]]; then
+            echo "::error::No published stable desktop release matches the requested tag"
+            exit 1
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "Upstream releases to build: $tags" >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    needs: discover
+    if: needs.discover.outputs.tags != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        upstream_tag: ${{ fromJSON(needs.discover.outputs.tags) }}
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      upstream_tag: ${{ matrix.upstream_tag }}
+    permissions:
+      contents: write

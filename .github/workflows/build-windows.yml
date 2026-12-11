@@ -1,10 +1,16 @@
 name: Build Windows desktop and bridge
 
-# Manual, unsigned x64 build. It uploads workflow artifacts only and never
+# Unsigned x64 build. It uploads workflow artifacts only and never
 # publishes a release. Secrets are optional: the desktop falls back to its
 # public defaults, and the bridge treats an empty env value as unset.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      upstream_tag:
+        description: Published upstream desktop tag, such as desktop-v2.0.16
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -13,6 +19,8 @@ jobs:
   build:
     runs-on: windows-2025
     timeout-minutes: 60
+    outputs:
+      upstream_commit: ${{ steps.upstream.outputs.commit }}
     defaults:
       run:
         shell: pwsh
@@ -43,6 +51,40 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: ${{ inputs.upstream_tag == '' && '1' || '0' }}
+          persist-credentials: false
+
+      - name: Apply Windows patches to the upstream release
+        if: inputs.upstream_tag != ''
+        id: upstream
+        shell: bash
+        env:
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          # The fork's upstream base before the Windows port commits.
+          WINDOWS_PORT_BASE: 0b9c43da6ed95c3e02437bdaf5942498cead3101
+        run: |
+          if [[ ! "$UPSTREAM_TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected an upstream stable desktop release tag"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$WINDOWS_PORT_BASE" HEAD
+          patch_file=$(mktemp)
+          trap 'rm -f -- "$patch_file"' EXIT
+          git diff --binary --full-index --no-renames "$WINDOWS_PORT_BASE" HEAD -- . \
+            ':(exclude).github/workflows/build-windows.yml' \
+            ':(exclude).github/workflows/build-upstream-windows.yml' > "$patch_file"
+          git fetch --no-tags https://github.com/ParadevAI/Paradev.git "refs/tags/$UPSTREAM_TAG"
+          upstream_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+          git switch --detach "$upstream_commit"
+          if ! git apply --index --3way "$patch_file"; then
+            git status --short
+            echo "::error::Windows patches conflict with $UPSTREAM_TAG ($upstream_commit)"
+            exit 1
+          fi
+          echo "commit=$upstream_commit" >> "$GITHUB_OUTPUT"
+          echo "version=${UPSTREAM_TAG#desktop-v}" >> "$GITHUB_OUTPUT"
+          echo "Upstream: $UPSTREAM_TAG ($upstream_commit). Windows patches: $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -53,6 +95,18 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
+
+      - name: Verify the upstream release version
+        if: inputs.upstream_tag != ''
+        env:
+          EXPECTED_VERSION: ${{ steps.upstream.outputs.version }}
+        run: |
+          foreach ($package in @("apps/desktop", "packages/cli", "packages/host-service")) {
+            $version = (Get-Content "$package/package.json" -Raw | ConvertFrom-Json).version
+            if ($version -cne $env:EXPECTED_VERSION) {
+              throw "$package version $version differs from upstream release $env:EXPECTED_VERSION"
+            }
+          }
 
       - name: Install dependencies
         run: bun install --frozen --ignore-scripts
@@ -129,13 +183,45 @@ jobs:
       - name: Upload desktop installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: desktop-windows-x64
-          path: apps/desktop/release/*.exe
+          name: ${{ inputs.upstream_tag != '' && format('desktop-windows-x64-{0}', inputs.upstream_tag) || 'desktop-windows-x64' }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/latest.yml
           if-no-files-found: error
 
       - name: Upload bridge distribution
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: bridge-windows-x64
+          name: ${{ inputs.upstream_tag != '' && format('bridge-windows-x64-{0}', inputs.upstream_tag) || 'bridge-windows-x64' }}
           path: packages/cli/dist/superset-win32-x64.tar.gz
           if-no-files-found: error
+
+  record:
+    if: inputs.upstream_tag != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Record successful upstream build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
+        run: |
+          marker="windows-built/$UPSTREAM_TAG"
+          ref="refs/tags/$marker"
+          existing=$(git ls-remote --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$ref")
+          if [[ -n "$existing" ]]; then
+            echo "$marker already records a successful build"
+            exit 0
+          fi
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$marker" \
+            -f object="$GITHUB_SHA" \
+            -f type=commit \
+            -f message="Upstream $UPSTREAM_TAG ($UPSTREAM_COMMIT). Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --jq '.sha')
+          gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$tag_sha"
