@@ -11,6 +11,14 @@ on:
         description: Published upstream desktop tag, such as desktop-v2.0.16
         required: true
         type: string
+      windows_commit:
+        description: Commit on the Windows main branch
+        required: true
+        type: string
+      qol_commit:
+        description: QoL branch commit to apply over the Windows patches
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -61,6 +69,8 @@ jobs:
         shell: bash
         env:
           UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
+          QOL_COMMIT: ${{ inputs.qol_commit }}
           # The fork's upstream base before the Windows port commits.
           WINDOWS_PORT_BASE: 0b9c43da6ed95c3e02437bdaf5942498cead3101
         run: |
@@ -68,23 +78,44 @@ jobs:
             echo "::error::Expected an upstream stable desktop release tag"
             exit 1
           fi
-          git merge-base --is-ancestor "$WINDOWS_PORT_BASE" HEAD
-          patch_file=$(mktemp)
-          trap 'rm -f -- "$patch_file"' EXIT
-          git diff --binary --full-index --no-renames "$WINDOWS_PORT_BASE" HEAD -- . \
-            ':(exclude).github/workflows/build-windows.yml' \
-            ':(exclude).github/workflows/build-upstream-windows.yml' > "$patch_file"
+          if [[ ! "$WINDOWS_COMMIT" =~ ^[0-9a-f]{40}$ || ( -n "$QOL_COMMIT" && ! "$QOL_COMMIT" =~ ^[0-9a-f]{40}$ ) ]]; then
+            echo "::error::Expected full Windows and QoL commit SHAs"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$WINDOWS_PORT_BASE" "$WINDOWS_COMMIT"
+          patches=$(mktemp -d)
+          trap 'rm -f -- "$patches/windows.patch" "$patches/qol.patch"; rmdir -- "$patches"' EXIT
+
+          create_patch() {
+            git diff --binary --full-index --no-renames "$1" "$2" -- . \
+              ':(exclude).github/workflows/build-windows.yml' \
+              ':(exclude).github/workflows/build-upstream-windows.yml' \
+              ':(exclude)scripts/release/plan-windows-builds.mjs'
+          }
+          create_patch "$WINDOWS_PORT_BASE" "$WINDOWS_COMMIT" > "$patches/windows.patch"
+          version=${UPSTREAM_TAG#desktop-v}
+          artifact_version=$version
+          if [[ -n "$QOL_COMMIT" ]]; then
+            qol_base=$(git merge-base "$WINDOWS_COMMIT" "$QOL_COMMIT")
+            git merge-base --is-ancestor "$WINDOWS_PORT_BASE" "$qol_base"
+            create_patch "$qol_base" "$QOL_COMMIT" > "$patches/qol.patch"
+            artifact_version="qol-$version"
+          fi
+
           git fetch --no-tags https://github.com/ParadevAI/Paradev.git "refs/tags/$UPSTREAM_TAG"
           upstream_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
           git switch --detach "$upstream_commit"
-          if ! git apply --index --3way "$patch_file"; then
-            git status --short
-            echo "::error::Windows patches conflict with $UPSTREAM_TAG ($upstream_commit)"
-            exit 1
-          fi
+          for patch in "$patches/windows.patch" "$patches/qol.patch"; do
+            if [[ -s "$patch" ]] && ! git apply --index --3way "$patch"; then
+              git status --short
+              echo "::error::$(basename "$patch") conflicts with the source for $UPSTREAM_TAG ($upstream_commit)"
+              exit 1
+            fi
+          done
           echo "commit=$upstream_commit" >> "$GITHUB_OUTPUT"
-          echo "version=${UPSTREAM_TAG#desktop-v}" >> "$GITHUB_OUTPUT"
-          echo "Upstream: $UPSTREAM_TAG ($upstream_commit). Windows patches: $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "revision=$artifact_version-r$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "Upstream: $UPSTREAM_TAG ($upstream_commit). Windows main: $WINDOWS_COMMIT. QoL: ${QOL_COMMIT:-none}." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -183,7 +214,7 @@ jobs:
       - name: Upload desktop installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ inputs.upstream_tag != '' && format('desktop-windows-x64-{0}', inputs.upstream_tag) || 'desktop-windows-x64' }}
+          name: ${{ inputs.upstream_tag != '' && format('desktop-windows-x64-{0}', steps.upstream.outputs.revision) || 'desktop-windows-x64' }}
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.exe.blockmap
@@ -193,7 +224,7 @@ jobs:
       - name: Upload bridge distribution
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: ${{ inputs.upstream_tag != '' && format('bridge-windows-x64-{0}', inputs.upstream_tag) || 'bridge-windows-x64' }}
+          name: ${{ inputs.upstream_tag != '' && format('bridge-windows-x64-{0}', steps.upstream.outputs.revision) || 'bridge-windows-x64' }}
           path: packages/cli/dist/superset-win32-x64.tar.gz
           if-no-files-found: error
 
@@ -210,18 +241,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           UPSTREAM_TAG: ${{ inputs.upstream_tag }}
           UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
+          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
+          QOL_COMMIT: ${{ inputs.qol_commit }}
         run: |
           marker="windows-built/$UPSTREAM_TAG"
+          if [[ -n "$QOL_COMMIT" ]]; then
+            marker="windows-built/qol/$UPSTREAM_TAG/$WINDOWS_COMMIT/$QOL_COMMIT"
+          fi
           ref="refs/tags/$marker"
-          existing=$(git ls-remote --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$ref")
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          existing=$(git ls-remote --refs "$repo_url" "$ref")
           if [[ -n "$existing" ]]; then
             echo "$marker already records a successful build"
             exit 0
           fi
           tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
             -f tag="$marker" \
-            -f object="$GITHUB_SHA" \
+            -f object="${QOL_COMMIT:-$WINDOWS_COMMIT}" \
             -f type=commit \
-            -f message="Upstream $UPSTREAM_TAG ($UPSTREAM_COMMIT). Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -f message="Upstream $UPSTREAM_TAG ($UPSTREAM_COMMIT). Windows main: $WINDOWS_COMMIT. QoL: ${QOL_COMMIT:-none}. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --jq '.sha')
-          gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$tag_sha"
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$tag_sha"; then
+            existing=$(git ls-remote --refs "$repo_url" "$ref")
+            [[ -n "$existing" ]]
+          fi
