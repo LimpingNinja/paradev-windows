@@ -60,14 +60,15 @@ const qolCommit =
 	GITHUB_REF_NAME === QOL_BRANCH
 		? GITHUB_SHA
 		: refs.get("refs/heads/" + QOL_BRANCH);
-const latest = tags.at(-1);
+const wasBuilt = (tag) => refs.has(MARKER_PREFIX + tag);
+const current = tags.findLast(wasBuilt) ?? tags.at(-1);
 const rebuild = Boolean(REQUESTED_TAG) || GITHUB_EVENT_NAME === "push";
 const builds = [];
 
 if (GITHUB_REF_NAME !== QOL_BRANCH) {
-	const regularTags = rebuild
-		? tags.slice(-1)
-		: tags.filter((tag) => !refs.has(MARKER_PREFIX + tag));
+	const regularTags = tags.filter((tag) =>
+		rebuild ? tag === current : !wasBuilt(tag),
+	);
 	for (const tag of regularTags) {
 		builds.push({
 			tag,
@@ -78,12 +79,12 @@ if (GITHUB_REF_NAME !== QOL_BRANCH) {
 	}
 }
 
-if (latest && qolCommit) {
+if (current && qolCommit) {
 	const marker =
-		MARKER_PREFIX + ["qol", latest, windowsCommit, qolCommit].join("/");
+		MARKER_PREFIX + ["qol", current, windowsCommit, qolCommit].join("/");
 	if (rebuild || !refs.has(marker)) {
 		builds.push({
-			tag: latest,
+			tag: current,
 			windows_commit: windowsCommit,
 			qol_commit: qolCommit,
 			channel: "qol",
