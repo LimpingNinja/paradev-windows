@@ -30,6 +30,20 @@ export type ResolveAttachment = (
 	part: AttachmentPart,
 ) => Promise<ResolvedAttachment | null>;
 
+export type ChatMcpServer =
+	| {
+			name: string;
+			command: string;
+			args: string[];
+			env: Record<string, string>;
+	  }
+	| {
+			name: string;
+			type: "http" | "sse";
+			url: string;
+			headers: Record<string, string>;
+	  };
+
 export type HarnessStartOptions = ChatSelections & {
 	cwd: string;
 	/** `quiet` loads the agent's history without replaying it as items. */

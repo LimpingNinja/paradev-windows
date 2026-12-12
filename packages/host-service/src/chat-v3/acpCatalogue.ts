@@ -80,6 +80,16 @@ export const ACP_HARNESSES: Record<string, AcpHarness> = {
 		upgrade: "npm i -g @google/gemini-cli@latest",
 		note: "Conservative. `--acp` replaced `--experimental-acp`, and the rename release is not pinned beyond being above 0.20.0, which defined only the experimental spelling. Sending `--acp` to a CLI that predates it prints usage and exits 0, which reads as a crash, so the floor errs high.",
 	},
+	"devin-acp": {
+		registryId: "devin",
+		binary: "devin",
+		args: ["acp", "--process-model", "in-process"],
+		minVersion: UNGATED_VERSION,
+		upgrade: "devin update",
+		startModeId: "accept-edits",
+		protocolVersion: 1,
+		note: "Verified on 3000.15.14, which serves ACP v1 directly and declines v2. Ungated: no build is yet known to lack `devin acp`, and 3000.10.20 is only the documented floor for Fusion models, not for ACP. Use a dedicated process per chat so that closing a chat leaves the shared daemon and terminal sessions alone.",
+	},
 	"agy-acp": {
 		registryId: "agy",
 		binary: "agy",

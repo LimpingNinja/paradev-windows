@@ -28,7 +28,8 @@ export type QuotaCapableAgent =
 	| "grok"
 	| "agy"
 	| "opencode"
-	| "muse";
+	| "muse"
+	| "devin";
 
 /** How the provider bills work launched from this login: a subscription
  * plan with quota windows, or pay-per-token API billing (Anthropic Console,

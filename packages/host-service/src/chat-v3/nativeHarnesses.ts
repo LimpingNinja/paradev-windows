@@ -17,6 +17,7 @@ import type { HostDb } from "../db";
 import { cliFloor } from "./acpCatalogue";
 import { resolveAgentCli } from "./agentCli";
 import { buildChatAgentEnv } from "./agentEnv";
+import { pluginMcpServers } from "./pluginMcpServers";
 
 const run = promisify(execFile);
 async function listMuseModelIds(
@@ -81,6 +82,7 @@ export function nativeHarnesses(
 						}),
 					),
 					resolveAttachment,
+					pluginMcpServers,
 					launch,
 					listModelIds: async (cwd) => listMuseModelIds(cwd, await launch()),
 				});

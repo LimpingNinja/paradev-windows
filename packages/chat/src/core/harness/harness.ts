@@ -16,6 +16,7 @@ export const MUSE_HARNESS_ID = "muse-msp";
 const CHAT_HARNESS_BY_PRESET: Record<string, string> = {
 	claude: "claude-acp",
 	codex: "codex-acp",
+	devin: "devin-acp",
 	agy: "agy-acp",
 	opencode: "opencode-acp",
 	pi: "pi-acp",
@@ -48,6 +49,16 @@ const CHAT_START_MODES: Record<
 			{ id: "agent-full-access", label: "Full access", fullAccess: true },
 		],
 		defaultModeId: "agent-full-access",
+	},
+	"devin-acp": {
+		modes: [
+			{ id: "accept-edits", label: "Code" },
+			{ id: "smart", label: "Smart" },
+			{ id: "ask", label: "Ask" },
+			{ id: "plan", label: "Plan" },
+			{ id: "bypass", label: "Bypass Permissions", fullAccess: true },
+		],
+		defaultModeId: "accept-edits",
 	},
 	"agy-acp": {
 		modes: [

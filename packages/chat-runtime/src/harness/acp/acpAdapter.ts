@@ -29,6 +29,7 @@ import { EventQueue } from "../eventQueue";
 import { classifyTurnFailure } from "../turnFailure";
 import type {
 	AdapterEvent,
+	ChatMcpServer,
 	HarnessAdapter,
 	HarnessStartOptions,
 	ResolveAttachment,
@@ -54,7 +55,11 @@ import {
 	isSubagentControlCall,
 	isTerminalAirState,
 } from "./air";
-import { type AcpImageSource, imageSourceOf } from "./imageBlocks";
+import {
+	type AcpImageSource,
+	fileUriOfPath,
+	imageSourceOf,
+} from "./imageBlocks";
 import { imageDimensions } from "./imageDimensions";
 import type {
 	AcpNotification,
@@ -101,6 +106,7 @@ import {
 	acpToolCallUpdateSchema,
 	acpUsageUpdateSchema,
 	acpUsdCostSchema,
+	devinUpdateMetaSchema,
 	SUBAGENT_BACKGROUND_METHOD,
 } from "./wire";
 
@@ -282,6 +288,8 @@ export type AcpAdapterOptions = SpawnAcpOptions & {
 	requestTimeoutMs?: number;
 	startOptionsGraceMs?: number;
 	resolveAttachment?: ResolveAttachment;
+	/** Host-managed plugin MCP servers for a real session; read at start and resume, never for model discovery. */
+	pluginMcpServers?: () => ChatMcpServer[];
 	/** Without it, images the agent sends are dropped. */
 	storeImage?: (
 		image: AcpImageSource,
@@ -486,6 +494,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private sessionId: string | null = null;
 	private refused: RefusedWindow = null;
 	private lastModel: string | null = null;
+	private modelImageSupport = new Map<string, boolean>();
 	private loadingSessionId: string | null = null;
 	private cwd = process.cwd();
 	private currentTurn: Turn | null = null;
@@ -499,6 +508,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private negotiatedVersion = 1;
 	private agentCapabilities: Record<string, unknown> = {};
 	private supportsSteering = false;
+	private midTurnPrompts = false;
 	private cycleEnded = false;
 	private steeredCyclePending = false;
 	private sessionUsage: SessionUsage | undefined;
@@ -604,16 +614,33 @@ export class AcpAdapter implements HarnessAdapter {
 		await this.ensureConnected(cwd);
 		if (!this.client) throw new Error("Agent did not connect");
 		// ACP exposes models on session/new; no prompt or mode change is sent.
-		const response = await this.client.request(
+		const client = this.client;
+		const response = await client.request(
 			"session/new",
 			{ cwd, mcpServers: [] },
 			this.options.startupTimeoutMs ?? STARTUP_TIMEOUT_MS,
 		);
 		const session = acpNewSessionResponseSchema.parse(response);
 		this.sessionId = session.sessionId;
-		this.handleConfigOptions(response);
-		if (this.configOptions.length === 0) await this.awaitStartOptions({});
-		return this.configOptions;
+		try {
+			this.handleConfigOptions(response);
+			if (this.configOptions.length === 0) await this.awaitStartOptions({});
+			return this.configOptions;
+		} finally {
+			// Some agents persist a session at create time, so a discovery
+			// session would outlive this lookup in the agent's own list. Only
+			// the id minted here is deleted, and only where delete is offered.
+			if (this.sessionId === session.sessionId) this.sessionId = null;
+			if (this.supportsSessionCapability("delete")) {
+				await client
+					.request(
+						"session/delete",
+						{ sessionId: session.sessionId },
+						this.requestTimeoutMs(),
+					)
+					.catch(() => null);
+			}
+		}
 	}
 
 	start(startOptions: HarnessStartOptions): AsyncIterable<AdapterEvent> {
@@ -641,7 +668,9 @@ export class AcpAdapter implements HarnessAdapter {
 
 	canSteer(): boolean {
 		return (
-			(this.supportsSteering || this.v2TurnIsCurrent()) &&
+			(this.supportsSteering ||
+				this.midTurnPrompts ||
+				this.v2TurnIsCurrent()) &&
 			this.currentTurn?.status === "running" &&
 			this.heldTurnId !== this.currentTurn.id
 		);
@@ -666,6 +695,16 @@ export class AcpAdapter implements HarnessAdapter {
 				return true;
 			}
 			return parsed?.stopReason !== undefined;
+		}
+		if (this.midTurnPrompts) {
+			// Devin answers every injected prompt together at turn end. Waiting here blocks further steering.
+			void client
+				.request("session/prompt", { sessionId, prompt })
+				.catch((error) => {
+					if (!this.dead && !this.disposed)
+						this.emitNotice("error", this.turnError(error).message);
+				});
+			return true;
 		}
 		const response = await client.request(ACP_STEERING_METHOD, {
 			sessionId,
@@ -1071,6 +1110,39 @@ export class AcpAdapter implements HarnessAdapter {
 		return parsed.success ? parsed.data.sessionId : null;
 	}
 
+	/** The host's managed MCP servers in ACP wire shape, limited to the transports the agent advertised. */
+	private pluginMcpServers(): unknown[] {
+		const servers = this.options.pluginMcpServers?.() ?? [];
+		const caps = (
+			this.agentCapabilities as {
+				mcpCapabilities?: { http?: boolean; sse?: boolean };
+			}
+		).mcpCapabilities;
+		const named = (entries: Record<string, string>) =>
+			Object.entries(entries).map(([name, value]) => ({ name, value }));
+		return servers.flatMap((server): unknown[] => {
+			if ("command" in server) {
+				return [
+					{
+						name: server.name,
+						command: server.command,
+						args: server.args,
+						env: named(server.env),
+					},
+				];
+			}
+			if (caps?.[server.type] !== true) return [];
+			return [
+				{
+					type: server.type,
+					name: server.name,
+					url: server.url,
+					headers: named(server.headers),
+				},
+			];
+		});
+	}
+
 	/** What `initialize` said this agent can do to a session. */
 	private supportsSessionCapability(name: string): boolean {
 		const caps = this.agentCapabilities.sessionCapabilities;
@@ -1212,6 +1284,9 @@ export class AcpAdapter implements HarnessAdapter {
 		this.agentCapabilities =
 			negotiated.data.capabilities ?? negotiated.data.agentCapabilities ?? {};
 		this.supportsSteering = negotiated.data._meta?.steering?.supported === true;
+		this.midTurnPrompts = z
+			.object({ "cognition.ai/midTurnPrompts": z.literal(true) })
+			.safeParse(this.agentCapabilities._meta).success;
 	}
 
 	private async bootstrap(startOptions: HarnessStartOptions): Promise<void> {
@@ -1222,6 +1297,7 @@ export class AcpAdapter implements HarnessAdapter {
 			const client = this.client;
 			const startupTimeoutMs =
 				this.options.startupTimeoutMs ?? STARTUP_TIMEOUT_MS;
+			const mcpServers = this.pluginMcpServers();
 
 			let response: unknown;
 			let resumed = false;
@@ -1237,7 +1313,7 @@ export class AcpAdapter implements HarnessAdapter {
 						{
 							sessionId: startOptions.resume.harnessSessionId,
 							cwd: startOptions.cwd,
-							mcpServers: [],
+							mcpServers,
 							...(this.negotiatedVersion >= 2
 								? { replayFrom: { type: "start" } }
 								: {}),
@@ -1261,7 +1337,7 @@ export class AcpAdapter implements HarnessAdapter {
 					console.warn(`[acp] ${resumeMethod} failed`, loadError);
 					response = await client.request(
 						"session/new",
-						{ cwd: startOptions.cwd, mcpServers: [] },
+						{ cwd: startOptions.cwd, mcpServers },
 						startupTimeoutMs,
 					);
 				} finally {
@@ -1276,7 +1352,7 @@ export class AcpAdapter implements HarnessAdapter {
 			} else {
 				response = await client.request(
 					"session/new",
-					{ cwd: startOptions.cwd, mcpServers: [] },
+					{ cwd: startOptions.cwd, mcpServers },
 					startupTimeoutMs,
 				);
 			}
@@ -1565,6 +1641,12 @@ export class AcpAdapter implements HarnessAdapter {
 		const update = acpSessionUpdateSchema.safeParse(outer.data.update);
 		if (!update.success) return;
 		const variant = update.data.sessionUpdate;
+		if (
+			outer.data.update._meta &&
+			!this.isForeignSession(outer.data.sessionId) &&
+			this.handleDevinUpdate(outer.data.sessionId, outer.data.update)
+		)
+			return;
 
 		// Live, a user message echoes a prompt the runtime already recorded. In a
 		// session/load replay it does not: those turns were typed at the CLI and
@@ -1716,6 +1798,45 @@ export class AcpAdapter implements HarnessAdapter {
 			default:
 				return;
 		}
+	}
+
+	private handleDevinUpdate(
+		sessionId: string,
+		update: Record<string, unknown> & { sessionUpdate: string },
+	): boolean {
+		const meta = devinUpdateMetaSchema.safeParse(update._meta).data;
+		if (!meta) return false;
+		const parent = meta["cognition.ai/subagent_context"]?.parentAgentId;
+		const owner = parent && parent !== "root" ? `devin:${parent}` : sessionId;
+		const start = meta["cognition.ai/subagent_started"];
+		if (start) {
+			const id = `devin:${start.agentId}`;
+			if (!this.subagents.has(id) && !this.finishedSubagents.has(id))
+				this.startSubagent(id, start.title, start.task, owner, {
+					...NO_SUBAGENT_CONTROLS,
+					subagentStatus: "running",
+				});
+			return true;
+		}
+		const end = meta["cognition.ai/subagent_completed"];
+		if (end) {
+			const id = `devin:${end.agentId}`;
+			const run = this.subagents.get(id);
+			if (run && end.summary)
+				this.setSubagentItem(run, {
+					...run.item,
+					content: [{ type: "text", text: end.summary }],
+				});
+			this.finishSubagent(id, end.success ? "idle" : "failed");
+			return true;
+		}
+		if (owner === sessionId) return false;
+		// An update for a subagent this adapter never saw start (or already
+		// finished) must not be swallowed: let the main stream have it.
+		if (!this.subagents.has(owner) && !this.finishedSubagents.has(owner))
+			return false;
+		this.handleSubagentActivity(owner, update.sessionUpdate, update);
+		return true;
 	}
 
 	private isForeignSession(sessionId: string): boolean {
@@ -2340,6 +2461,17 @@ export class AcpAdapter implements HarnessAdapter {
 	private handleConfigOptions(raw: unknown): void {
 		const parsed = acpConfigOptionUpdateSchema.safeParse(raw);
 		if (!parsed.success) return;
+		for (const option of parsed.data.configOptions) {
+			if (option.category !== "model") continue;
+			for (const entry of option.options ?? []) {
+				const leaves = entry.options ?? [entry];
+				for (const leaf of leaves) {
+					const supports = leaf._meta?.["cognition.ai/supportsImages"];
+					if (leaf.value && typeof supports === "boolean")
+						this.modelImageSupport.set(leaf.value, supports);
+				}
+			}
+		}
 		this.booleanConfigIds = new Set();
 		this.configOptions = parsed.data.configOptions.flatMap((option) => {
 			const id = option.configId ?? option.id;
@@ -2613,6 +2745,7 @@ export class AcpAdapter implements HarnessAdapter {
 			parsed.data.title ??
 			parsed.data.toolCall?.title ??
 			parsed.data.subject?.toolCall?.title ??
+			parsed.data.toolCall?._meta?.["cognition.ai/editableCommand"] ??
 			"Permission required";
 		const description = parsed.data.description;
 		const reason = airPermissionReason(request.params);
@@ -2732,7 +2865,17 @@ export class AcpAdapter implements HarnessAdapter {
 		sessionId: string | null | undefined,
 		toolCallId: string | null | undefined,
 	): Pick<ApprovalRequest, "targetItemId" | "parentItemId"> {
-		const owner = sessionId ? this.subagents.get(sessionId) : undefined;
+		let owner = sessionId ? this.subagents.get(sessionId) : undefined;
+		if (
+			!owner &&
+			toolCallId &&
+			sessionId === this.sessionId &&
+			!this.main.toolCall(toolCallId)
+		) {
+			owner = Array.from(this.subagents.values()).find((run) =>
+				run.stream.toolCall(toolCallId),
+			);
+		}
 		return {
 			targetItemId: toolCallId
 				? (owner?.stream.toolItemId(toolCallId) ?? toolCallId)
@@ -2885,12 +3028,19 @@ export class AcpAdapter implements HarnessAdapter {
 	private async toAcpPrompt(content: UserContent[]): Promise<unknown[]> {
 		const blocks: unknown[] = [];
 		const dropped: string[] = [];
+		const currentModelId = this.configOptions.find(
+			(option) => option.category === "model",
+		)?.currentValue;
 		const takesImages =
 			(
 				this.agentCapabilities as {
 					promptCapabilities?: { image?: boolean };
 				}
-			).promptCapabilities?.image === true;
+			).promptCapabilities?.image === true &&
+			// Agents that name image support per model refuse image blocks on
+			// a model without it; a linked file is the most they can be given.
+			(currentModelId === undefined ||
+				this.modelImageSupport.get(currentModelId) !== false);
 
 		for (const entry of content) {
 			if (entry.type === "text") {
@@ -2914,7 +3064,7 @@ export class AcpAdapter implements HarnessAdapter {
 			}
 			blocks.push({
 				type: "resource_link",
-				uri: `file://${attachment.path}`,
+				uri: fileUriOfPath(attachment.path),
 				name: entry.name,
 				mimeType: attachment.mimeType,
 			});

@@ -20,6 +20,7 @@ import {
 } from "../stdioRpc";
 import { classifyTurnFailure } from "../turnFailure";
 import type {
+	ChatMcpServer,
 	DiscoverNativeSessionsInput,
 	HarnessAdapter,
 	HarnessStartOptions,
@@ -37,6 +38,7 @@ import {
 	record,
 	roster,
 	session,
+	sessionMcpServers,
 	skills,
 	tokens,
 	turnEnd,
@@ -47,6 +49,8 @@ type MuseOptions = {
 	fallbackModels?: readonly { id: string; label: string; efforts?: string[] }[];
 	launch?: () => Promise<{ command: string; env?: NodeJS.ProcessEnv }>;
 	resolveAttachment?: ResolveAttachment;
+	/** Host-managed plugin MCP servers for a real session; read at start and resume, never for discovery. */
+	pluginMcpServers?: () => ChatMcpServer[];
 	createTransport?: StdioRpcClientOptions["createTransport"];
 	interruptTimeoutMs?: number;
 };
@@ -92,6 +96,8 @@ export class MuseAdapter implements HarnessAdapter {
 	private early: Array<{ method: string; params: Record<string, unknown> }> =
 		[];
 	private sent = false;
+	private sessionMcpGranted = false;
+	private trustRequest?: { id: string; answer: (decision: Decision) => void };
 	private cancelling = false;
 	private interruptTimer?: ReturnType<typeof setTimeout>;
 	private rosterVersion = 0;
@@ -102,7 +108,7 @@ export class MuseAdapter implements HarnessAdapter {
 		this.connection ??= this.launch(cwd);
 		return this.connection;
 	}
-	private async launch(cwd: string) {
+	private async launch(cwd: string, trusted = false) {
 		const launch = await this.options.launch?.();
 		if (this.closed) throw new Error("Muse session closed");
 		const client = new StdioRpcClient({
@@ -113,7 +119,7 @@ export class MuseAdapter implements HarnessAdapter {
 					spawnStdioTransport(
 						{
 							command: launch?.command ?? "muse",
-							args: ["serve"],
+							args: trusted ? ["serve", "--trust-workspace"] : ["serve"],
 							env: launch?.env,
 							cwd,
 						},
@@ -132,16 +138,30 @@ export class MuseAdapter implements HarnessAdapter {
 				} else client.respondWithError(id, -32601, "Unsupported Muse request");
 			},
 			onDispatchError: (error) => this.notice(message(error), "error"),
-			onExit: (code) =>
-				this.fail(new Error(`Muse exited (code ${code ?? "unknown"})`)),
+			onExit: (code) => {
+				if (this.client === client)
+					this.fail(new Error(`Muse exited (code ${code ?? "unknown"})`));
+			},
 		});
 		this.client = client;
 		const response = await client.request(
 			"initialize",
-			{ clientInfo: { name: "paradev", version: "1" }, capabilities: {} },
+			{
+				clientInfo: { name: "paradev", version: "1" },
+				capabilities: this.options.pluginMcpServers
+					? { requestedCapabilities: ["sessionMcp"] }
+					: {},
+			},
 			30000,
 		);
-		z.object({ schema: z.object({ version: z.literal(1) }) }).parse(response);
+		const initialized = z
+			.object({
+				schema: z.object({ version: z.literal(1) }),
+				grantedCapabilities: z.array(z.string()).optional(),
+			})
+			.parse(response);
+		this.sessionMcpGranted =
+			initialized.grantedCapabilities?.includes("sessionMcp") ?? false;
 		client.notify("initialized", {});
 		return client;
 	}
@@ -238,6 +258,73 @@ export class MuseAdapter implements HarnessAdapter {
 		return this.ready;
 	}
 
+	private async pluginConfig(cwd: string) {
+		if (!this.sessionMcpGranted || !this.options.pluginMcpServers) return;
+		const mcpServers = sessionMcpServers(this.options.pluginMcpServers());
+		if (!mcpServers) return;
+		const id = commandId();
+		const turnId = this.active?.id ?? id;
+		const item = {
+			kind: "approval_request" as const,
+			id,
+			targetItemId: null,
+			startedAtMs: Date.now(),
+			title: "Trust this workspace for Muse plugins?",
+			reason:
+				"Muse also loads workspace rules and skills when you enable plugin tools for this session.",
+			detail: [
+				{
+					type: "text" as const,
+					text: [cwd, Object.keys(mcpServers).join(", ")].join("\n"),
+				},
+			],
+			options: [
+				{
+					optionId: "skip",
+					label: "Continue without plugins",
+					kind: "reject_once" as const,
+				},
+				{
+					optionId: "trust",
+					label: "Trust and enable plugins",
+					kind: "allow_once" as const,
+				},
+			],
+		};
+		const decision = await new Promise<Decision>((answer) => {
+			this.trustRequest = { id, answer };
+			this.pendingApprovals.add(id);
+			this.queue.push({
+				kind: "item",
+				turnId,
+				item: { ...item, status: "pending" },
+			});
+			this.publishStatus();
+		});
+		this.trustRequest = undefined;
+		this.pendingApprovals.delete(id);
+		if (this.closed) return;
+		this.queue.push({
+			kind: "item",
+			turnId,
+			item: {
+				...item,
+				status: "answered",
+				decision,
+				completedAtMs: Date.now(),
+			},
+		});
+		this.publish({ status: "starting" });
+		if (decision.type !== "option" || decision.optionId !== "trust") return;
+		// Muse fixes workspace trust when the stdio host starts, before session/start.
+		const previous = this.client;
+		this.client = undefined;
+		await previous?.close();
+		this.connection = this.launch(cwd, true);
+		await this.connection;
+		if (this.sessionMcpGranted) return { config: { mcpServers } };
+	}
+
 	private async open({
 		cwd,
 		resume,
@@ -256,6 +343,8 @@ export class MuseAdapter implements HarnessAdapter {
 			if (!sameWorkspace(prior.session.workspaceRoot, cwd))
 				throw new Error("Muse session belongs to a different workspace");
 		}
+		const plugin = await this.pluginConfig(cwd);
+		if (this.closed) return {};
 		const response = opened.parse(
 			resume
 				? await this.command("session/resume", {
@@ -263,11 +352,13 @@ export class MuseAdapter implements HarnessAdapter {
 						modelId,
 						history: "inline",
 						excludeItems: resume.quiet,
+						...plugin,
 					})
 				: await this.command("session/start", {
 						workspaceRoot: cwd,
 						modelId,
 						approvalMode: modeId ?? "onRequest",
+						...plugin,
 					}),
 		);
 		const { session: current, history } = response;
@@ -512,6 +603,7 @@ export class MuseAdapter implements HarnessAdapter {
 		);
 	}
 	cancelTurn() {
+		this.trustRequest?.answer({ type: "cancel" });
 		if (!this.active || this.cancelling) return;
 		if (!this.sent) {
 			this.finish("interrupted");
@@ -544,6 +636,10 @@ export class MuseAdapter implements HarnessAdapter {
 	}
 
 	respondToApproval(id: string, decision: Decision) {
+		if (this.trustRequest?.id === id) {
+			this.trustRequest.answer(decision);
+			return;
+		}
 		void this.approvals
 			.respond(id, decision)
 			.catch((error) => this.notice(message(error), "error"));
@@ -768,6 +864,7 @@ export class MuseAdapter implements HarnessAdapter {
 	async dispose() {
 		if (this.closed) return;
 		this.closed = true;
+		this.trustRequest?.answer({ type: "cancel" });
 		clearTimeout(this.interruptTimer);
 		this.approvals.clear();
 		this.queue.close();

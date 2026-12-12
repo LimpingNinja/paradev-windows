@@ -11777,6 +11777,10 @@ msgstr "レイアウト"
 msgid "Lead"
 msgstr "リード"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "メインモデル"
+
 msgid "Leaderboard"
 msgstr "リーダーボード"
 
@@ -19987,6 +19991,10 @@ msgstr "サイドバー順"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "アプリの更新をインストールできるときにサイドバーに出るピル"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "補助モデル"
 
 msgid "Sign in"
 msgstr "サインイン"

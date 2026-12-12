@@ -4,7 +4,7 @@ import { ParadevAnywhereButton } from "renderer/routes/_authenticated/_dashboard
 import { RailButton } from "renderer/routes/_authenticated/_dashboard/components/RailButton";
 import { OrganizationDropdown } from "renderer/routes/_authenticated/_dashboard/components/TopBar/components/OrganizationDropdown";
 import { useDashboardNavigation } from "renderer/routes/_authenticated/_dashboard/hooks/useDashboardNavigation";
-import { MuseRailUsage } from "./components/MuseRailUsage";
+import { CliRailUsage } from "./components/CliRailUsage";
 import { PinnableRailButton } from "./components/PinnableRailButton";
 import { RailMoreMenu } from "./components/RailMoreMenu";
 import { RailUsage } from "./components/RailUsage";
@@ -44,7 +44,7 @@ export function NavigationRail() {
 			/>
 			<div className="mt-auto flex flex-col items-center gap-1.5">
 				<RailUsage />
-				<MuseRailUsage />
+				<CliRailUsage />
 				<ParadevAnywhereButton variant="rail" />
 				<OrganizationDropdown variant="rail" />
 			</div>

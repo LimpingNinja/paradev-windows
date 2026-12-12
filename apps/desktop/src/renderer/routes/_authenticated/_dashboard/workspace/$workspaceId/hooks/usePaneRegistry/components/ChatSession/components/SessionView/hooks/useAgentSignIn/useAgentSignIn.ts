@@ -14,6 +14,7 @@ import { waitForApproval } from "./waitForApproval";
 const AGENTS: Record<string, { label: string; login: string }> = {
 	claude: { label: "Claude", login: "claude auth login" },
 	codex: { label: "Codex", login: "codex login" },
+	devin: { label: "Devin", login: "devin auth login" },
 	muse: { label: "Muse Code", login: "muse login" },
 };
 
@@ -55,7 +56,7 @@ export function useAgentSignIn(presetId: string | undefined): {
 	const agentSignIn = useMemo<AgentSignIn | undefined>(() => {
 		const agent = presetId ? AGENTS[presetId] : undefined;
 		if (!presetId || !agent) return undefined;
-		if (!boxId || presetId === "muse") {
+		if (!boxId || presetId === "muse" || presetId === "devin") {
 			return { label: agent.label, mode: "command", command: agent.login };
 		}
 		if (!ownBox || !activeHostUrl) return undefined;

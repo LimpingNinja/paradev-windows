@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { RawUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
 import {
+	selectCliAccounts,
 	selectDisplayUsageAccounts,
-	selectMuseAccounts,
 } from "./selectQuotaAccounts";
 
 function account(agent: RawUsageAccount["agent"]): RawUsageAccount {
@@ -25,11 +25,14 @@ function account(agent: RawUsageAccount["agent"]): RawUsageAccount {
 }
 
 describe("selectQuotaAccounts", () => {
-	it("excludes Muse from display accounts and selects it separately", () => {
-		const accounts = [account("claude"), account("muse")];
+	it("keeps read-only Muse and Devin logins separate from managed accounts", () => {
+		const accounts = [account("claude"), account("muse"), account("devin")];
 		expect(selectDisplayUsageAccounts(accounts).map((a) => a.agent)).toEqual([
 			"claude",
 		]);
-		expect(selectMuseAccounts(accounts).map((a) => a.agent)).toEqual(["muse"]);
+		expect(selectCliAccounts(accounts).map((a) => a.agent)).toEqual([
+			"muse",
+			"devin",
+		]);
 	});
 });

@@ -38,6 +38,21 @@ describe("ACP_HARNESSES", () => {
 		expect(acpStartModes(preset)?.defaultModeId).toBe(entry.startModeId);
 	});
 
+	it("starts Devin directly in its own ACP process with the CLI default mode", () => {
+		expect(acpHarnessForPreset("devin")).toBe("devin-acp");
+		expect(ACP_HARNESSES["devin-acp"]).toMatchObject({
+			binary: "devin",
+			args: ["acp", "--process-model", "in-process"],
+			startModeId: "accept-edits",
+			protocolVersion: 1,
+		});
+		expect(
+			acpStartModes("devin")
+				?.modes.filter((mode) => mode.fullAccess)
+				.map((mode) => mode.id),
+		).toEqual(["bypass"]);
+	});
+
 	it("runs pdev as its own ACP server with no adapter", () => {
 		expect(acpHarnessForPreset("pdev")).toBe("pdev-acp");
 		expect(ACP_HARNESSES["pdev-acp"]).toMatchObject({

@@ -45,7 +45,7 @@ import {
 } from "../AgentFormControls";
 import { AgentIconPicker } from "../AgentIconPicker";
 import { AgentInstallRow } from "./components/AgentInstallRow";
-import { MuseAgentDetails } from "./components/MuseAgentDetails";
+import { CliAgentDetails } from "./components/CliAgentDetails";
 
 interface AgentDetailProps {
 	config: HostAgentConfig;
@@ -296,8 +296,13 @@ export function AgentDetail({
 			/>
 
 			<div className="space-y-6">
-				{config.presetId === "muse" && (
-					<MuseAgentDetails hostUrl={activeHostUrl} agentId={config.id} />
+				{(config.presetId === "muse" || config.presetId === "devin") && (
+					<CliAgentDetails
+						key={config.id}
+						hostUrl={activeHostUrl}
+						agentId={config.id}
+						presetId={config.presetId}
+					/>
 				)}
 				{isCodingAgentId(config.presetId) && (
 					<Section title={t({ message: "Installation" })}>

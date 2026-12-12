@@ -26,6 +26,7 @@ export { MuseAdapter } from "./muse";
 export type {
 	AdapterEvent,
 	AttachmentPart,
+	ChatMcpServer,
 	DiscoverNativeSessionsInput,
 	HarnessAdapter,
 	HarnessStartOptions,

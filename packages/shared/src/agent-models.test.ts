@@ -305,6 +305,16 @@ describe("buildAgentModelArgs", () => {
 });
 
 describe("AGENT_EFFORT_SUPPORT", () => {
+	it("selects a Devin terminal variant without a separate effort flag", () => {
+		expect(buildAgentModelArgs("devin", "swe-2-1-medium", "xhigh")).toEqual([
+			"--model",
+			"swe-2-1-xhigh",
+		]);
+		expect(buildAgentEffortArgs("devin", "xhigh", "swe-2-1-medium")).toEqual(
+			[],
+		);
+		expect(getAgentEfforts("devin", "adaptive")).toEqual([]);
+	});
 	it("uses the Muse effort flag and respects Spark 1.2's limit", () => {
 		expect(buildAgentEffortArgs("muse", "max", "muse-wonder-full-1.0")).toEqual(
 			["--reasoning-effort", "max"],
@@ -357,6 +367,13 @@ describe("AGENT_MODE_SUPPORT", () => {
 });
 
 describe("getAgentModeSupport", () => {
+	it("only passes Devin terminal permission modes to the CLI", () => {
+		expect(buildAgentModeArgs("devin", "smart")).toEqual([
+			"--permission-mode",
+			"smart",
+		]);
+		expect(buildAgentModeArgs("devin", "plan")).toEqual([]);
+	});
 	it("returns OMP plan-mode support", () => {
 		expect(getAgentModeSupport("omp")?.modes.map((mode) => mode.id)).toEqual([
 			"plan",

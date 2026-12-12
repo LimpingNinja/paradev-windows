@@ -418,7 +418,15 @@ export const AGENT_MODEL_SUPPORT: readonly AgentModelSupport[] = [
 	{
 		presetId: "devin",
 		modelFlag: "--model",
-		models: [],
+		models: [
+			{ id: "adaptive", label: "Adaptive" },
+			{ id: "swe-2-1-medium", label: "SWE-2.1" },
+			{ id: "swe-2-high", label: "SWE-2" },
+			{ id: "swe-2-flash-medium", label: "SWE-2 Flash" },
+			{ id: "claude-fable-5-2-medium", label: "Claude Fable 5.2" },
+			{ id: "claude-opus-5-5-medium", label: "Claude Opus 5.5" },
+			{ id: "gpt-6-3-astra-medium", label: "GPT-6.3 Astra" },
+		],
 	},
 	{
 		presetId: "vibe",
@@ -493,14 +501,14 @@ export interface AgentModeSupport {
 }
 
 /**
- * cursor-agent model ids for each effort level of one family. Every level is
+ * Model ids for each effort level of one family. Every level is
  * `<family>-<level>` except where `overrides` says otherwise (Codex 5.3's
  * medium is the bare `gpt-5.3-codex`). Verified against `--list-models`
  * (cursor-agent 2026.08.11); the CLI's bracket override syntax
  * (`model[effort=high]`) is rejected by its model validator, so sibling ids
  * are the only route.
  */
-function cursorEffortVariants(
+function effortVariants(
 	family: string,
 	levels: readonly string[],
 	overrides: Readonly<Record<string, string>> = {},
@@ -510,7 +518,7 @@ function cursorEffortVariants(
 	);
 }
 
-const CURSOR_CLAUDE_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+const STANDARD_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 const CURSOR_GPT_LEVELS = [
 	"none",
 	"low",
@@ -523,17 +531,14 @@ const CURSOR_GPT_LEVELS = [
 const CURSOR_EFFORT_VARIANTS: Readonly<
 	Record<string, Readonly<Record<string, string>>>
 > = {
-	"claude-opus-5-5-medium": cursorEffortVariants(
-		"claude-opus-5-5",
-		CURSOR_CLAUDE_LEVELS,
-	),
-	"grok-4.7-high": cursorEffortVariants("grok-4.7", [
+	"claude-opus-5-5-medium": effortVariants("claude-opus-5-5", STANDARD_LEVELS),
+	"grok-4.7-high": effortVariants("grok-4.7", [
 		"low",
 		"medium",
 		"high",
 		"xhigh",
 	]),
-	"muse-spark-1.3-high": cursorEffortVariants("muse-spark-1.3", [
+	"muse-spark-1.3-high": effortVariants("muse-spark-1.3", [
 		"minimal",
 		"low",
 		"medium",
@@ -541,78 +546,66 @@ const CURSOR_EFFORT_VARIANTS: Readonly<
 		"xhigh",
 		"max",
 	]),
-	"claude-fable-5-1-thinking-high": cursorEffortVariants(
+	"claude-fable-5-1-thinking-high": effortVariants(
 		"claude-fable-5-1-thinking",
-		CURSOR_CLAUDE_LEVELS,
+		STANDARD_LEVELS,
 	),
-	"claude-fable-5-thinking-high": cursorEffortVariants(
+	"claude-fable-5-thinking-high": effortVariants(
 		"claude-fable-5-thinking",
-		CURSOR_CLAUDE_LEVELS,
+		STANDARD_LEVELS,
 	),
 	// Opus 5 without thinking only goes up to high; xhigh and max exist on
 	// its thinking sibling, which is a different model in Cursor's catalog.
-	"claude-opus-5-high": cursorEffortVariants("claude-opus-5", [
+	"claude-opus-5-high": effortVariants("claude-opus-5", [
 		"low",
 		"medium",
 		"high",
 	]),
-	"claude-sonnet-5-thinking-high": cursorEffortVariants(
+	"claude-sonnet-5-thinking-high": effortVariants(
 		"claude-sonnet-5-thinking",
-		CURSOR_CLAUDE_LEVELS,
+		STANDARD_LEVELS,
 	),
-	"claude-opus-4-8-high": cursorEffortVariants(
-		"claude-opus-4-8",
-		CURSOR_CLAUDE_LEVELS,
-	),
-	"claude-opus-4-7-xhigh": cursorEffortVariants(
-		"claude-opus-4-7",
-		CURSOR_CLAUDE_LEVELS,
-	),
-	"gpt-5.6-sol-medium": cursorEffortVariants("gpt-5.6-sol", CURSOR_GPT_LEVELS),
-	"gpt-5.6-terra-medium": cursorEffortVariants(
-		"gpt-5.6-terra",
-		CURSOR_GPT_LEVELS,
-	),
-	"gpt-5.6-luna-medium": cursorEffortVariants(
-		"gpt-5.6-luna",
-		CURSOR_GPT_LEVELS,
-	),
+	"claude-opus-4-8-high": effortVariants("claude-opus-4-8", STANDARD_LEVELS),
+	"claude-opus-4-7-xhigh": effortVariants("claude-opus-4-7", STANDARD_LEVELS),
+	"gpt-5.6-sol-medium": effortVariants("gpt-5.6-sol", CURSOR_GPT_LEVELS),
+	"gpt-5.6-terra-medium": effortVariants("gpt-5.6-terra", CURSOR_GPT_LEVELS),
+	"gpt-5.6-luna-medium": effortVariants("gpt-5.6-luna", CURSOR_GPT_LEVELS),
 	// GPT-5.5 spells its top level out ("extra-high") where every other
 	// family uses "xhigh".
-	"gpt-5.5-medium": cursorEffortVariants(
+	"gpt-5.5-medium": effortVariants(
 		"gpt-5.5",
 		["none", "low", "medium", "high", "xhigh"],
 		{ xhigh: "gpt-5.5-extra-high" },
 	),
-	"gpt-5.4-medium": cursorEffortVariants("gpt-5.4", [
+	"gpt-5.4-medium": effortVariants("gpt-5.4", [
 		"low",
 		"medium",
 		"high",
 		"xhigh",
 	]),
-	"gpt-5.3-codex": cursorEffortVariants(
+	"gpt-5.3-codex": effortVariants(
 		"gpt-5.3-codex",
 		["low", "medium", "high", "xhigh"],
 		{ medium: "gpt-5.3-codex" },
 	),
-	"gemini-4-argon-high": cursorEffortVariants("gemini-4-argon", [
+	"gemini-4-argon-high": effortVariants("gemini-4-argon", [
 		"low",
 		"medium",
 		"high",
 	]),
-	"gemini-3.8-flash-high": cursorEffortVariants("gemini-3.8-flash", [
+	"gemini-3.8-flash-high": effortVariants("gemini-3.8-flash", [
 		"low",
 		"medium",
 		"high",
 	]),
-	"cursor-grok-4.6-high": cursorEffortVariants("cursor-grok-4.6", [
+	"cursor-grok-4.6-high": effortVariants("cursor-grok-4.6", [
 		"low",
 		"medium",
 		"high",
 		"xhigh",
 	]),
-	"kimi-k3-max": cursorEffortVariants("kimi-k3", ["low", "high", "max"]),
-	"glm-5.2-high": cursorEffortVariants("glm-5.2", ["high", "max"]),
+	"kimi-k3-max": effortVariants("kimi-k3", ["low", "high", "max"]),
+	"glm-5.2-high": effortVariants("glm-5.2", ["high", "max"]),
 };
 
 const AGY_EFFORT_MODELS = [
@@ -640,6 +633,37 @@ const PI_THINKING_LEVELS: AgentModelOption[] = [
  * interactive launch command.
  */
 export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
+	{
+		presetId: "devin",
+		effortFlag: null,
+		efforts: [
+			{ id: "none", label: "None" },
+			{ id: "minimal", label: "Minimal" },
+			{ id: "low", label: "Low" },
+			{ id: "medium", label: "Medium" },
+			{ id: "high", label: "High" },
+			{ id: "xhigh", label: "XHigh" },
+			{ id: "max", label: "Max" },
+		],
+		modelVariants: {
+			"swe-2-1-medium": effortVariants("swe-2-1", STANDARD_LEVELS),
+			"swe-2-high": effortVariants("swe-2", ["medium", "high", "max"]),
+			"swe-2-flash-medium": effortVariants("swe-2-flash", [
+				"medium",
+				"high",
+				"max",
+			]),
+			"claude-fable-5-2-medium": effortVariants(
+				"claude-fable-5-2",
+				STANDARD_LEVELS,
+			),
+			"claude-opus-5-5-medium": effortVariants(
+				"claude-opus-5-5",
+				STANDARD_LEVELS,
+			),
+			"gpt-6-3-astra-medium": effortVariants("gpt-6-3-astra", STANDARD_LEVELS),
+		},
+	},
 	{
 		presetId: "muse",
 		effortFlag: "--reasoning-effort",
@@ -786,6 +810,23 @@ export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
  * delegates to the CLI default.
  */
 export const AGENT_MODE_SUPPORT: readonly AgentModeSupport[] = [
+	{
+		presetId: "devin",
+		modes: [
+			{ id: "auto", label: "Auto", args: ["--permission-mode", "auto"] },
+			{
+				id: "accept-edits",
+				label: "Code",
+				args: ["--permission-mode", "accept-edits"],
+			},
+			{ id: "smart", label: "Smart", args: ["--permission-mode", "smart"] },
+			{
+				id: "dangerous",
+				label: "Bypass permissions",
+				args: ["--permission-mode", "dangerous"],
+			},
+		],
+	},
 	{
 		presetId: "omp",
 		modes: [{ id: "plan", label: "Plan first", args: ["--plan-yolo"] }],

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { StdioTransportHandlers } from "../stdioRpc";
-import type { AdapterEvent } from "../types";
+import type { AdapterEvent, ChatMcpServer } from "../types";
 import { MuseAdapter } from "./museAdapter";
 
 function fixture({
@@ -8,11 +8,17 @@ function fixture({
 	interrupt = true,
 	emptyCatalog = false,
 	listModelIds,
+	pluginMcpServers,
+	grantMcp = true,
+	trust = true,
 }: {
 	root?: string;
 	interrupt?: boolean;
 	emptyCatalog?: boolean;
 	listModelIds?: (cwd: string) => Promise<string[]>;
+	pluginMcpServers?: () => ChatMcpServer[];
+	grantMcp?: boolean;
+	trust?: boolean;
 } = {}) {
 	const frames: { method: string; params: Record<string, unknown> }[] = [];
 	const events: AdapterEvent[] = [];
@@ -25,6 +31,7 @@ function fixture({
 	const done = Promise.withResolvers<void>();
 	const adapter = new MuseAdapter({
 		listModelIds,
+		pluginMcpServers,
 		fallbackModels: [{ id: "bundled", label: "Bundled" }],
 		interruptTimeoutMs: interrupt ? 1000 : 1,
 		createTransport(h) {
@@ -44,7 +51,16 @@ function fixture({
 					let result: unknown = {};
 					switch (method) {
 						case "initialize":
-							result = { schema: { version: 1 } };
+							result = {
+								schema: { version: 1 },
+								grantedCapabilities:
+									grantMcp &&
+									params.capabilities?.requestedCapabilities?.includes(
+										"sessionMcp",
+									)
+										? ["sessionMcp"]
+										: [],
+							};
 							break;
 						case "session/read":
 						case "session/start":
@@ -100,6 +116,16 @@ function fixture({
 		return (async () => {
 			for await (const event of stream) {
 				events.push(event);
+				if (
+					event.kind === "item" &&
+					event.item.kind === "approval_request" &&
+					event.item.status === "pending"
+				) {
+					adapter.respondToApproval(event.item.id, {
+						type: "option",
+						optionId: trust ? "trust" : "skip",
+					});
+				}
 				if (event.kind === "turn" && event.turn.status !== "running")
 					done.resolve();
 			}
@@ -283,6 +309,141 @@ test("empty startup discovery keeps a selectable fallback without overriding a l
 	expect(await live.adapter.setConfigOption("model", "bundled")).toBe(false);
 	await live.adapter.dispose();
 	await chat;
+});
+test("plugin MCP servers go only to a granted session start or resume", async () => {
+	let calls = 0;
+	const pluginMcpServers = (): ChatMcpServer[] => {
+		calls++;
+		return [
+			{ name: "dummy", command: "node", args: ["srv.js"], env: { A: "1" } },
+			{
+				name: "remote",
+				type: "http" as const,
+				url: "https://example.invalid/mcp",
+				headers: { "x-test": "1" },
+			},
+			{
+				name: "legacy",
+				type: "sse" as const,
+				url: "https://example.invalid/sse",
+				headers: {},
+			},
+		];
+	};
+	const f = fixture({ pluginMcpServers });
+	await f.adapter.discoverModels("/work");
+	expect(calls).toBe(0);
+	expect(f.frames.find((n) => n.method === "initialize")?.params).toMatchObject(
+		{ capabilities: { requestedCapabilities: ["sessionMcp"] } },
+	);
+	const drained = f.start(true);
+	await f.adapter.startSelections();
+	expect(calls).toBe(1);
+	expect(
+		f.frames.find((n) => n.method === "session/resume")?.params.config,
+	).toEqual({
+		mcpServers: {
+			dummy: {
+				transport: "stdio",
+				command: "node",
+				args: ["srv.js"],
+				env: { A: "1" },
+				mode: "optional",
+			},
+			remote: {
+				transport: "streamableHttp",
+				url: "https://example.invalid/mcp",
+				headers: { "x-test": "1" },
+				mode: "optional",
+			},
+		},
+	});
+	await f.adapter.dispose();
+	await drained;
+});
+test("declining workspace trust continues on the same connection without plugin configuration", async () => {
+	const f = fixture({
+		trust: false,
+		pluginMcpServers: () => [
+			{ name: "demo", command: "node", args: [], env: {} },
+		],
+	});
+	const drained = f.start();
+	await f.adapter.startSelections();
+	expect(f.frames.filter((e) => e.method === "initialize")).toHaveLength(1);
+	expect(
+		f.frames.find((e) => e.method === "session/start")?.params,
+	).not.toHaveProperty("config");
+	await f.adapter.dispose();
+	await drained;
+});
+test("an unavailable server is sent optional so the session still starts", async () => {
+	const f = fixture({
+		pluginMcpServers: () => [
+			{
+				name: "dead",
+				command: "paradev-no-such-mcp-binary",
+				args: [],
+				env: {},
+			},
+			{
+				name: "unreachable",
+				type: "http",
+				url: "http://127.0.0.1:9/mcp",
+				headers: {},
+			},
+		],
+	});
+	const drained = f.start();
+	await f.adapter.startSelections();
+	expect(
+		f.frames.find((n) => n.method === "session/start")?.params.config,
+	).toEqual({
+		mcpServers: {
+			dead: {
+				transport: "stdio",
+				command: "paradev-no-such-mcp-binary",
+				args: [],
+				env: {},
+				mode: "optional",
+			},
+			unreachable: {
+				transport: "streamableHttp",
+				url: "http://127.0.0.1:9/mcp",
+				headers: {},
+				mode: "optional",
+			},
+		},
+	});
+	expect(
+		f.events.some(
+			(e) => e.kind === "session" && e.session.harnessSessionId === "s",
+		),
+	).toBe(true);
+	await f.adapter.dispose();
+	await drained;
+});
+test("plugin MCP stays off without the grant or any usable server", async () => {
+	for (const grantMcp of [false, true]) {
+		let calls = 0;
+		const f = fixture({
+			grantMcp,
+			pluginMcpServers: () => {
+				calls++;
+				return grantMcp
+					? []
+					: [{ name: "dummy", command: "node", args: [], env: {} }];
+			},
+		});
+		const drained = f.start();
+		await f.adapter.startSelections();
+		expect(calls).toBe(grantMcp ? 1 : 0);
+		expect(
+			f.frames.find((n) => n.method === "session/start")?.params,
+		).not.toHaveProperty("config");
+		await f.adapter.dispose();
+		await drained;
+	}
 });
 test("an empty MSP snapshot uses the CLI's live model list ahead of bundled choices", async () => {
 	const f = fixture({
