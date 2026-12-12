@@ -63,6 +63,28 @@ describe("GitSetupRow", () => {
 		expect(screen.getByText("Git still isn't installed.")).toBeTruthy();
 	});
 
+	test("offers winget on Windows when the caller can install with it", () => {
+		const onInstallWithWinget = mock(() => {});
+		render(
+			<GitSetupRow
+				git={{ installed: false, needsCommandLineTools: false, error: null }}
+				install={{
+					phase: { kind: "idle" },
+					openInstaller: async () => {},
+					checkAgain: async () => {},
+					isRequesting: false,
+					stillMissing: false,
+				}}
+				onInstallWithWinget={onInstallWithWinget}
+			/>,
+		);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Install with winget" }),
+		);
+		expect(onInstallWithWinget).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole("button", { name: "Get Git" })).toBeTruthy();
+	});
+
 	test("shows Installed once git works, without a button", () => {
 		render(
 			<GitSetupRow

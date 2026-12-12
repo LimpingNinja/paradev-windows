@@ -11092,6 +11092,9 @@ msgstr "Command Line Tools 설치"
 msgid "Install failed"
 msgstr "설치 실패"
 
+msgid "Install Git"
+msgstr "Git 설치"
+
 msgid "Install Git first. See the message above."
 msgstr "먼저 Git을 설치하세요. 위의 메시지를 참고하세요."
 
@@ -11136,6 +11139,9 @@ msgstr "업데이트를 설치합니다. 세션은 계속 실행됩니다"
 
 msgid "Install them in any coding agent:"
 msgstr "어떤 코딩 에이전트에든 설치하세요:"
+
+msgid "Install with winget"
+msgstr "winget으로 설치"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "모든 워크스페이스의 MCP 서버를 한곳에서 설치하고, 인증하고, 범위를 지정하세요. OAuth도 중앙에서 관리합니다."

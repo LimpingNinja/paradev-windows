@@ -11092,6 +11092,9 @@ msgstr "安裝 Command Line Tools"
 msgid "Install failed"
 msgstr "安裝失敗"
 
+msgid "Install Git"
+msgstr "安裝 Git"
+
 msgid "Install Git first. See the message above."
 msgstr "請先安裝 Git。請參閱上方的訊息。"
 
@@ -11136,6 +11139,9 @@ msgstr "安裝更新。會話會繼續執行"
 
 msgid "Install them in any coding agent:"
 msgstr "在任何程式設計代理程式中安裝："
+
+msgid "Install with winget"
+msgstr "使用 winget 安裝"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "在一處為所有工作區安裝、授權並劃定MCP伺服器的權限範圍，OAuth集中管理。"

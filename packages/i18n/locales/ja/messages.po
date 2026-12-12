@@ -11092,6 +11092,9 @@ msgstr "Command Line Toolsをインストール"
 msgid "Install failed"
 msgstr "インストールに失敗しました"
 
+msgid "Install Git"
+msgstr "Gitをインストール"
+
 msgid "Install Git first. See the message above."
 msgstr "先に Git をインストールしてください。上のメッセージを参照してください。"
 
@@ -11136,6 +11139,9 @@ msgstr "アップデートをインストールします。セッションは実
 
 msgid "Install them in any coding agent:"
 msgstr "どのコーディングエージェントにもインストールできます:"
+
+msgid "Install with winget"
+msgstr "wingetでインストール"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "すべてのワークスペースにまたがるMCPサーバーのインストール、認可、スコープ設定を1か所で。OAuthも一元管理します。"

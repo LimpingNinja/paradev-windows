@@ -24,13 +24,18 @@ interface GitSetupRowProps {
 		isRequesting: boolean;
 		stillMissing: boolean;
 	};
+	onInstallWithWinget?: () => void;
 }
 
 function openExternal(url: string) {
 	window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export function GitSetupRow({ git, install }: GitSetupRowProps) {
+export function GitSetupRow({
+	git,
+	install,
+	onInstallWithWinget,
+}: GitSetupRowProps) {
 	const { t } = useLingui();
 	const { phase, isRequesting } = install;
 
@@ -57,9 +62,20 @@ export function GitSetupRow({ git, install }: GitSetupRowProps) {
 				detail={git.error ?? t`Install Git, then come back.`}
 				done={false}
 				actions={
-					<Button size="sm" onClick={() => openExternal(GIT_DOWNLOAD_URL)}>
-						<Trans>Get Git</Trans>
-					</Button>
+					<>
+						{onInstallWithWinget && (
+							<Button size="sm" onClick={onInstallWithWinget}>
+								<Trans>Install with winget</Trans>
+							</Button>
+						)}
+						<Button
+							size="sm"
+							variant={onInstallWithWinget ? "ghost" : "default"}
+							onClick={() => openExternal(GIT_DOWNLOAD_URL)}
+						>
+							<Trans>Get Git</Trans>
+						</Button>
+					</>
 				}
 			/>
 		);

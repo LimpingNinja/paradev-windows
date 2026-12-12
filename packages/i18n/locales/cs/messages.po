@@ -11092,6 +11092,9 @@ msgstr "Nainstalovat Command Line Tools"
 msgid "Install failed"
 msgstr "Instalace selhala"
 
+msgid "Install Git"
+msgstr "Nainstalovat Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Nejdřív nainstalujte Git. Viz zprávu výše."
 
@@ -11136,6 +11139,9 @@ msgstr "Nainstalujte aktualizaci. Relace poběží dál"
 
 msgid "Install them in any coding agent:"
 msgstr "Nainstalujte je do libovolného programovacího agenta:"
+
+msgid "Install with winget"
+msgstr "Nainstalovat pomocí winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Instalujte, autorizujte a omezujte MCP servery napříč všemi pracovními prostory z jednoho místa, s centrálním OAuth."

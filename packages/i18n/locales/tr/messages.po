@@ -11092,6 +11092,9 @@ msgstr "Command Line Tools'u yükle"
 msgid "Install failed"
 msgstr "Kurulum başarısız"
 
+msgid "Install Git"
+msgstr "Git'i yükle"
+
 msgid "Install Git first. See the message above."
 msgstr "Önce Git'i yükleyin. Yukarıdaki mesaja bakın."
 
@@ -11136,6 +11139,9 @@ msgstr "Güncellemeyi yükleyin. Oturumlar çalışmaya devam eder"
 
 msgid "Install them in any coding agent:"
 msgstr "Bunları herhangi bir kodlama ajanına yükleyin:"
+
+msgid "Install with winget"
+msgstr "winget ile yükle"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "MCP sunucularını tek bir yerden, merkezi OAuth ile tüm çalışma alanlarınıza kurun, yetkilendirin ve kapsamlandırın."

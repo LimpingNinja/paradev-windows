@@ -11092,6 +11092,9 @@ msgstr "Zainstaluj Command Line Tools"
 msgid "Install failed"
 msgstr "Instalacja nie powiodła się"
 
+msgid "Install Git"
+msgstr "Zainstaluj Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Najpierw zainstaluj Git. Zobacz komunikat powyżej."
 
@@ -11136,6 +11139,9 @@ msgstr "Zainstaluj aktualizację. Sesje działają dalej"
 
 msgid "Install them in any coding agent:"
 msgstr "Zainstaluj je w dowolnym agencie kodującym:"
+
+msgid "Install with winget"
+msgstr "Zainstaluj przez winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Instaluj, autoryzuj i ograniczaj zakres serwerów MCP we wszystkich obszarach roboczych z jednego miejsca, ze scentralizowanym OAuth."

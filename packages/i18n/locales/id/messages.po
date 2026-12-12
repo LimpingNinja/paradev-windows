@@ -11092,6 +11092,9 @@ msgstr "Instal Command Line Tools"
 msgid "Install failed"
 msgstr "Pemasangan gagal"
 
+msgid "Install Git"
+msgstr "Instal Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Instal Git terlebih dahulu. Lihat pesan di atas."
 
@@ -11136,6 +11139,9 @@ msgstr "Pasang pembaruan. Sesi tetap berjalan"
 
 msgid "Install them in any coding agent:"
 msgstr "Pasang di agen coding mana pun:"
+
+msgid "Install with winget"
+msgstr "Instal dengan winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Pasang, otorisasi, dan atur cakupan server MCP di semua workspace Anda dari satu tempat, dengan OAuth terpusat."

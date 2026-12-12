@@ -1,0 +1,1 @@
+export { WingetGitInstallDialog } from "./WingetGitInstallDialog";
