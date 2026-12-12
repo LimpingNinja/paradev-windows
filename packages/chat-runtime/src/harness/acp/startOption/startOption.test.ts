@@ -28,6 +28,31 @@ describe("startOptionId", () => {
 		expect(startOptionId(claude, "opus")).toBe("claude-opus-5-5");
 	});
 
+	test("a fused id matches only itself", () => {
+		const fused = [
+			{
+				id: "fusion-claude-opus-5-5-medium-sidekick-swe-2-1-medium",
+				label: "Fusion (Claude Opus 5.5 Medium + SWE-2.1 Medium)",
+			},
+			{
+				id: "fusion-claude-opus-5-5-medium-sidekick-swe-2-medium",
+				label: "Fusion (Claude Opus 5.5 Medium + SWE-2 Medium)",
+			},
+		];
+		expect(
+			startOptionId(
+				fused,
+				"fusion-claude-opus-5-5-medium-sidekick-swe-2-1-medium",
+			),
+		).toBe("fusion-claude-opus-5-5-medium-sidekick-swe-2-1-medium");
+		expect(
+			startOptionId(
+				fused,
+				"fusion-claude-opus-5-5-high-sidekick-swe-2-1-medium",
+			),
+		).toBeUndefined();
+	});
+
 	test("a name two models share picks neither", () => {
 		const both = [...claude, { id: "claude-opus-5", label: "Opus 5" }];
 		expect(startOptionId(both, "opus")).toBeUndefined();

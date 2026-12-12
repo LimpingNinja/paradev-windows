@@ -177,10 +177,19 @@ rollout flag: the desktop gates the chat UI and the API gates automation dispatc
 agents and hosts without the new router return an error; these commands never start a terminal.
 Old hosts produce an update instruction instead of falling back to `agents.run`.
 
-`--agent` takes a preset that has a chat harness: `claude`, `codex`, `opencode`, `pi`, `agy`
-(Antigravity) and `pdev`. It also takes the id of an agent config built from one of them, unless its command
-resolves to a preset with no chat harness (a Pi config that runs `omp`). `ACP_HARNESS_BY_PRESET` in `packages/chat/src/core/harness/harness.ts`
-is the list, and the host's copy in `acpCatalogue.ts` must match it.
+The `--agent` option accepts `claude`, `codex`, `devin`, `muse`, `opencode`, `pi`, `agy`
+(Antigravity), and `pdev`. It also accepts an agent configuration ID if its command
+resolves to a supported chat provider. See `CHAT_HARNESS_BY_PRESET` in
+`packages/chat/src/core/harness/harness.ts`.
+
+Muse uses `muse serve`. Devin uses `devin acp` in a dedicated process.
+For [Devin Fusion](https://docs.devin.ai/cli/fusion), select a lead and sidekick
+from the pairs offered by your account. Chat sends the exact pair ID and the
+lead effort separately. A terminal launch uses the CLI variant for that effort.
+Devin meters each model at its own rate. Daily and weekly quota rings depend
+on a recent matching status snapshot from the Devin CLI.
+
+See [managed plugin tools in Muse and Devin](plugins.md#muse-and-devin-chat).
 
 `sessions read --json` returns the newest page of events, in journal order, with a `nextBefore`
 cursor. To read older events, pass that cursor as JSON to `--before`. `nextBefore` is `null` on the

@@ -11777,6 +11777,10 @@ msgstr "Layout"
 msgid "Lead"
 msgstr "Lead"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Lead"
+
 msgid "Leaderboard"
 msgstr "Leaderboard"
 
@@ -19987,6 +19991,10 @@ msgstr "Sidebar order"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Sidebar pill shown when an app update is ready to install"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Sidekick"
 
 msgid "Sign in"
 msgstr "Sign in"

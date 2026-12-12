@@ -48,6 +48,7 @@ import {
 	discoverCodexHomes,
 	readCodexProfileKind,
 } from "./profiles";
+import { fetchDevinAccounts } from "./quota-devin";
 import { fetchMuseAccounts } from "./quota-muse";
 import { validateSessionAccount } from "./session-account/session-account";
 import type { UsageAccount } from "./types";
@@ -62,36 +63,52 @@ import type { UsageAccount } from "./types";
 // endpoint (ccusage deprecated its live gauge over this; CodexBar #30930).
 const QUOTA_CACHE_TTL_MS = 5 * 60 * 1000;
 
-let cachedQuota: { promise: Promise<UsageAccount[]>; cachedAt: number } | null =
-	null;
+type QuotaIncludes = { muse: boolean; devin: boolean };
 
-function loadAccounts(): Promise<UsageAccount[]> {
-	return Promise.all([
-		fetchClaudeAccounts(),
-		fetchCodexAccounts(),
-		fetchGrokAccounts(),
-		fetchAgyAccounts(),
-		fetchOpencodeAccounts(),
-		fetchMuseAccounts(),
-	]).then((groups) => groups.flat());
-}
+type FetchAccounts = () => Promise<UsageAccount[]>;
 
-function getQuota(forceRefresh: boolean): Promise<UsageAccount[]> {
+const quotaCache = new Map<
+	FetchAccounts,
+	{ promise: Promise<UsageAccount[]>; cachedAt: number }
+>();
+
+function cachedAccounts(fetchAccounts: FetchAccounts, forceRefresh: boolean) {
+	const cached = quotaCache.get(fetchAccounts);
 	if (
 		!forceRefresh &&
-		cachedQuota &&
-		Date.now() - cachedQuota.cachedAt < QUOTA_CACHE_TTL_MS
-	) {
-		return cachedQuota.promise;
-	}
-
-	const promise = loadAccounts();
+		cached &&
+		Date.now() - cached.cachedAt < QUOTA_CACHE_TTL_MS
+	)
+		return cached.promise;
+	const promise = fetchAccounts();
 	const entry = { promise, cachedAt: Date.now() };
-	cachedQuota = entry;
+	quotaCache.set(fetchAccounts, entry);
 	promise.catch(() => {
-		if (cachedQuota === entry) cachedQuota = null;
+		if (quotaCache.get(fetchAccounts) === entry)
+			quotaCache.delete(fetchAccounts);
 	});
 	return promise;
+}
+
+async function getQuota(
+	forceRefresh: boolean,
+	include: QuotaIncludes = { muse: false, devin: false },
+): Promise<UsageAccount[]> {
+	const readers: FetchAccounts[] = [
+		fetchClaudeAccounts,
+		fetchCodexAccounts,
+		fetchGrokAccounts,
+		fetchAgyAccounts,
+		fetchOpencodeAccounts,
+	];
+	if (include.muse) readers.push(fetchMuseAccounts);
+	if (include.devin) readers.push(fetchDevinAccounts);
+	const results = await Promise.allSettled(
+		readers.map((reader) => cachedAccounts(reader, forceRefresh)),
+	);
+	return results.flatMap((result) =>
+		result.status === "fulfilled" ? result.value : [],
+	);
 }
 
 const offUsageWorker = createOffLoop(getUsageWorkerPool);
@@ -165,16 +182,24 @@ export const usageRouter = router({
 				.object({
 					forceRefresh: z.boolean().optional(),
 					includeMuse: z.boolean().optional(),
+					includeDevin: z.boolean().optional(),
 				})
 				.optional(),
 		)
 		.query(async ({ ctx, input }) => {
-			const accounts = await getQuota(input?.forceRefresh ?? false);
+			const accounts = await getQuota(input?.forceRefresh ?? false, {
+				muse: input?.includeMuse ?? false,
+				devin: input?.includeDevin ?? false,
+			});
 			// isDefault is applied per query, not cached with the quota: changing
 			// the default must reflect immediately without re-hitting providers.
 			const defaults = getDefaultAccountSelections(ctx.db);
 			return accounts
-				.filter((account) => input?.includeMuse || account.agent !== "muse")
+				.filter(
+					(account) =>
+						(input?.includeMuse || account.agent !== "muse") &&
+						(input?.includeDevin || account.agent !== "devin"),
+				)
 				.map((account) => ({
 					...account,
 					isDefault:
@@ -339,7 +364,7 @@ export const usageRouter = router({
 			}
 			// The quota cache still lists the removed account; drop it so the
 			// next query re-discovers.
-			cachedQuota = null;
+			quotaCache.clear();
 			return { success: true as const };
 		}),
 

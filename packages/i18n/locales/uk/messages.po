@@ -11771,6 +11771,10 @@ msgstr "Макет"
 msgid "Lead"
 msgstr "Керівник"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Основна модель"
+
 msgid "Leaderboard"
 msgstr "Таблиця лідерів"
 
@@ -19981,6 +19985,10 @@ msgstr "Порядок на бічній панелі"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Позначка на бічній панелі, яка з'являється, коли оновлення застосунку готове до встановлення"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Допоміжна модель"
 
 msgid "Sign in"
 msgstr "Увійти"

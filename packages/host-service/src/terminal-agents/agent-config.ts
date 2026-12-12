@@ -120,6 +120,7 @@ export function chatLaunchPresetId(
 		.replace(/\.exe$/, "");
 	return executable === "claude" ||
 		executable === "codex" ||
+		executable === "devin" ||
 		executable === "muse"
 		? executable
 		: launchPresetId;

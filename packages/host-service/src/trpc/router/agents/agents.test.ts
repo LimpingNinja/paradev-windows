@@ -68,6 +68,36 @@ const RANDOM_ID = "test-1234";
 const DELIMITER = "SUPERSET_PROMPT_test1234";
 
 describe("buildAgentCommandString", () => {
+	it.each([
+		{ args: ["--permission-mode", "dangerous"] },
+		{ args: ["--permission-mode=dangerous"] },
+	])("overrides the Devin terminal mode $args without changing saved arguments", ({
+		args,
+	}) => {
+		const devin = {
+			...argvConfig,
+			presetId: "devin",
+			command: "devin",
+			args: [...args, "--sandbox"],
+			promptArgs: ["--"],
+		};
+		expect(
+			buildAgentCommandString(devin, "hello", ["--permission-mode", "auto"]),
+		).toBe("devin --sandbox --permission-mode auto -- hello");
+		expect(devin.args).toEqual([...args, "--sandbox"]);
+	});
+	it("replaces a saved Devin model when launching a Fusion pair", () => {
+		const devin = {
+			...argvConfig,
+			presetId: "devin",
+			command: "devin",
+			args: ["--model=swe-2-1-medium", "--permission-mode", "auto"],
+		};
+		const pair = "fusion-claude-opus-5-5-high-sidekick-swe-2-1-medium";
+		expect(buildAgentCommandString(devin, "", ["--model", pair])).toBe(
+			`devin --permission-mode auto --model ${pair}`,
+		);
+	});
 	it("appends the prompt as a quoted positional (argv transport)", () => {
 		// Not the shared "$(cat <<…)" form: the command must parse in non-POSIX
 		// shells like fish, which have no heredocs.
@@ -1420,6 +1450,29 @@ describe("continuationTarget", () => {
 			attachments: [],
 		});
 		expect(chat("00000000-0000-0000-0000-0000000000c3")).toBeNull();
+	});
+
+	it("uses the Devin chat modes for saved Windows configurations", () => {
+		const db = createTestDb();
+		const agent = "00000000-0000-0000-0000-0000000000d9";
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: agent,
+				presetId: "custom",
+				label: "Work Devin",
+				command: "C:\\bin\\devin.exe",
+				promptTransport: "argv",
+				displayOrder: 1,
+			})
+			.run();
+		const selection = { agent, surface: "chat" as const, mode: "plan" };
+		expect(() => validateAgentLaunchOptions(db, selection)).not.toThrow();
+		expect(
+			chatLaunchTarget(db, { ...selection, workspaceId, prompt: "go" }),
+		).toMatchObject({ harness: "devin-acp", agentConfigId: agent });
+		expect(() =>
+			validateAgentLaunchOptions(db, { ...selection, mode: "dangerous" }),
+		).toThrow("Unsupported launch mode");
 	});
 
 	it("chats as Muse over the native MSP harness, by preset and by saved config", () => {

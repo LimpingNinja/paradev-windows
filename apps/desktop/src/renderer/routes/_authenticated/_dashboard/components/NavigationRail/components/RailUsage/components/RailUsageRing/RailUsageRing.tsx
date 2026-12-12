@@ -10,12 +10,13 @@ import {
 	useIsDarkTheme,
 } from "renderer/assets/app-icons/preset-icons";
 import { QuotaWindowRow } from "renderer/components/QuotaWindowRow";
-import type { MuseUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
+import type { CliUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
 import { QUOTA_AGENT_LABELS as ACCOUNT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
 import {
 	type QuotaMeterTone,
 	quotaMeterTone,
 } from "renderer/utils/usage/quotaMeterTone";
+import { CLI_QUOTA_LABELS } from "renderer/utils/usage/selectQuotaAccounts";
 import { isModelScopedWindow } from "../../utils/isModelScopedWindow";
 import type { RailUsageEntry } from "../../utils/selectRailUsage";
 
@@ -25,7 +26,7 @@ const SINGLE_RING = { size: 28, stroke: 2.5, iconClassName: "size-3.5" };
 const DOUBLE_RING = { size: 34, stroke: 2.25, iconClassName: "size-3" };
 const RING_SPACING = 4.5;
 
-const QUOTA_AGENT_LABELS = { ...ACCOUNT_LABELS, muse: "Muse Code" };
+const QUOTA_AGENT_LABELS = { ...ACCOUNT_LABELS, ...CLI_QUOTA_LABELS };
 
 const WINDOW_ROW_CLASS = "grid-cols-[minmax(0,7rem)_1fr_2.5rem_4.5rem] gap-2.5";
 
@@ -41,7 +42,7 @@ export function RailUsageRing({
 }: {
 	entry:
 		| RailUsageEntry
-		| { account: MuseUsageAccount; rings: MuseUsageAccount["windows"] };
+		| { account: CliUsageAccount; rings: CliUsageAccount["windows"] };
 	onOpen: () => void;
 }) {
 	const { t } = useLingui();

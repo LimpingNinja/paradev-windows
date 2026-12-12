@@ -26,6 +26,9 @@ export function startOptionId(
 	wanted: string,
 ): string | undefined {
 	if (choices.some((choice) => choice.id === wanted)) return wanted;
+	// A fused id names an exact pair of models; a near namesake runs a
+	// different pair, so it is never a substitute for the one asked for.
+	if (wanted.includes("-sidekick-")) return undefined;
 	const candidates = choices.filter(
 		(choice) => variant(choice.id) === variant(wanted),
 	);

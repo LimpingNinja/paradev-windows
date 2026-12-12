@@ -11777,6 +11777,10 @@ msgstr "Layout"
 msgid "Lead"
 msgstr "Responsável"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Modelo principal"
+
 msgid "Leaderboard"
 msgstr "Ranking"
 
@@ -19987,6 +19991,10 @@ msgstr "Ordem da barra lateral"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Pílula da barra lateral exibida quando há atualização do app pronta para instalar"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Modelo auxiliar"
 
 msgid "Sign in"
 msgstr "Entrar"

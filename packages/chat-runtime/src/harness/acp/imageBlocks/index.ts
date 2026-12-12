@@ -1,2 +1,2 @@
 export type { AcpImageSource } from "./imageBlocks";
-export { imageSourceOf, withoutImageData } from "./imageBlocks";
+export { fileUriOfPath, imageSourceOf, withoutImageData } from "./imageBlocks";

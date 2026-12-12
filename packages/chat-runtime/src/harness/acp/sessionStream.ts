@@ -463,6 +463,7 @@ export class SessionStream {
 			toolName:
 				update.name ??
 				claudeCode?.toolName ??
+				update._meta?.["cognition.ai/inferenceToolName"] ??
 				update.kind ??
 				prior?.toolName ??
 				"tool",

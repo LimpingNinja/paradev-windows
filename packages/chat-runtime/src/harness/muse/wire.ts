@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { SessionConfigOption } from "@superset/chat/protocol";
 import { z } from "zod";
+import type { ChatMcpServer } from "../types";
 
 export function commandId(): string {
 	const bytes = randomBytes(16);
@@ -92,6 +93,45 @@ export const roster = z.object({
 		}),
 	),
 });
+
+type SessionMcpServerConfig =
+	| {
+			transport: "stdio";
+			command: string;
+			args: string[];
+			env: Record<string, string>;
+			mode: "optional";
+	  }
+	| {
+			transport: "streamableHttp";
+			url: string;
+			headers: Record<string, string>;
+			mode: "optional";
+	  };
+
+export function sessionMcpServers(
+	servers: ChatMcpServer[],
+): Record<string, SessionMcpServerConfig> | undefined {
+	const mapped: Record<string, SessionMcpServerConfig> = {};
+	for (const server of servers) {
+		if ("command" in server)
+			mapped[server.name] = {
+				transport: "stdio",
+				command: server.command,
+				args: server.args,
+				env: server.env,
+				mode: "optional",
+			};
+		else if (server.type === "http")
+			mapped[server.name] = {
+				transport: "streamableHttp",
+				url: server.url,
+				headers: server.headers,
+				mode: "optional",
+			};
+	}
+	return Object.keys(mapped).length ? mapped : undefined;
+}
 
 export function modelOptions(
 	models: Model[],

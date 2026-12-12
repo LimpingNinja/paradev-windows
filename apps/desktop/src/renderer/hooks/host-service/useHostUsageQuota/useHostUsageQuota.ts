@@ -4,17 +4,18 @@ import type { inferRouterOutputs } from "@trpc/server";
 import { useCallback } from "react";
 import { getHostServiceClientByUrl } from "renderer/lib/host-service-client";
 import {
+	type CLI_QUOTA_LABELS,
+	selectCliAccounts,
 	selectDisplayUsageAccounts,
-	selectMuseAccounts,
 } from "renderer/utils/usage/selectQuotaAccounts";
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type RawUsageAccount = RouterOutputs["usage"]["quota"][number];
 export type UsageAccount = Omit<RawUsageAccount, "agent"> & {
-	agent: Exclude<RawUsageAccount["agent"], "muse">;
+	agent: Exclude<RawUsageAccount["agent"], CliUsageAccount["agent"]>;
 };
-export type MuseUsageAccount = Omit<RawUsageAccount, "agent"> & {
-	agent: "muse";
+export type CliUsageAccount = Omit<RawUsageAccount, "agent"> & {
+	agent: keyof typeof CLI_QUOTA_LABELS;
 };
 export type UsageQuotaWindow = RawUsageAccount["windows"][number];
 
@@ -42,6 +43,7 @@ function useQuota<T>(
 			if (!hostUrl) return [] as RawUsageAccount[];
 			return getHostServiceClientByUrl(hostUrl).usage.quota.query({
 				includeMuse: true,
+				includeDevin: true,
 			});
 		},
 		select,
@@ -55,6 +57,7 @@ function useQuota<T>(
 		const fresh = await getHostServiceClientByUrl(hostUrl).usage.quota.query({
 			forceRefresh: true,
 			includeMuse: true,
+			includeDevin: true,
 		});
 		queryClient.setQueryData(queryKey, fresh);
 	}, [hostUrl, queryClient, queryKey]);
@@ -64,6 +67,6 @@ function useQuota<T>(
 export function useHostUsageQuota(hostUrl: string | null) {
 	return useQuota(hostUrl, selectDisplayUsageAccounts);
 }
-export function useMuseQuota(hostUrl: string | null) {
-	return useQuota(hostUrl, selectMuseAccounts);
+export function useCliQuota(hostUrl: string | null) {
+	return useQuota(hostUrl, selectCliAccounts);
 }
