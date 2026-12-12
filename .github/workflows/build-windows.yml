@@ -143,8 +143,7 @@ jobs:
         run: bun install --frozen --ignore-scripts
 
       - name: Test renderer build defaults
-        working-directory: apps/desktop
-        run: bun test vite/helpers.test.ts
+        run: bun test apps/desktop/vite/helpers.test.ts
 
       # Windows: the native @parcel/watcher attach/detach stress test is
       # skipped because it segfaults on Windows under both Bun and
