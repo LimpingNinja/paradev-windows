@@ -607,6 +607,10 @@ class TerminalRuntimeRegistryImpl {
 		);
 	}
 
+	getShellKind(terminalId: string, instanceId?: string) {
+		return this.getEntry(terminalId, instanceId)?.transport.shellKind;
+	}
+
 	getTitle(terminalId: string, instanceId?: string): string | null | undefined {
 		return this.getEntry(terminalId, instanceId)?.transport.title;
 	}
