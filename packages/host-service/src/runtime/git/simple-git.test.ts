@@ -111,4 +111,24 @@ describe("createUserSimpleGit", () => {
 			"from-env",
 		);
 	});
+
+	test("enables long paths only on Windows", async () => {
+		const repoPath = join(workRoot, "repo");
+		mkdirSync(repoPath);
+		execSync("git init", { cwd: repoPath, stdio: "ignore" });
+		execSync("git config core.longpaths false", {
+			cwd: repoPath,
+			stdio: "ignore",
+		});
+
+		const windowsGit = createUserSimpleGit(repoPath, { platform: "win32" });
+		const posixGit = createUserSimpleGit(repoPath, { platform: "linux" });
+
+		expect(
+			(await windowsGit.raw(["config", "--get", "core.longpaths"])).trim(),
+		).toBe("true");
+		expect(
+			(await posixGit.raw(["config", "--get", "core.longpaths"])).trim(),
+		).toBe("false");
+	});
 });

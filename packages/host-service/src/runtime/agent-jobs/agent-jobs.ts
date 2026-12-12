@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
 	closeSync,
@@ -14,7 +14,14 @@ import {
 	writeSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	findGitBash,
+	killMsysGroup,
+	readMsysPid,
+	withMsysPidRecord,
+} from "./git-bash";
 import {
 	type AgentJobMeta,
 	type AgentJobStatus,
@@ -63,12 +70,15 @@ interface LiveJob {
 	runningForAt: number;
 	timers: NodeJS.Timeout[];
 	changed: EventEmitter;
+	/** Git Bash on Windows: where the job wrote its MSYS pid. */
+	msys?: { bash: string; pidFile: string };
 }
 
 export interface AgentJobRunnerOptions {
 	rootDir: string;
 	onFinish?: (meta: AgentJobMeta) => void;
 	now?: () => number;
+	killGraceMs?: number;
 }
 
 export class AgentJobNotFoundError extends Error {
@@ -83,6 +93,7 @@ export function jobIdForCall(callId: string): string {
 }
 
 export class AgentJobRunner {
+	private readonly closing = new Set<Promise<void>>();
 	private readonly live = new Map<string, LiveJob>();
 	private readonly now: () => number;
 
@@ -119,11 +130,23 @@ export class AgentJobRunner {
 			logPath,
 		};
 
-		const child = spawn("bash", ["-c", input.command], {
+		const gitBash =
+			process.platform === "win32" ? findGitBash(process.env) : null;
+		const msys = gitBash
+			? {
+					bash: gitBash,
+					pidFile: join(tmpdir(), `paradev-job-${jobId}-${randomUUID()}.pid`),
+				}
+			: undefined;
+		const command = msys
+			? withMsysPidRecord(input.command, msys.pidFile)
+			: input.command;
+		const child = spawn(gitBash ?? "bash", ["-c", command], {
 			cwd: input.cwd,
 			env: process.env,
 			detached: true,
 			stdio: ["ignore", "pipe", "pipe"],
+			windowsHide: true,
 		});
 		meta.pid = child.pid ?? null;
 
@@ -142,6 +165,7 @@ export class AgentJobRunner {
 			runningForAt: header.runningForAt,
 			timers: [],
 			changed: new EventEmitter(),
+			msys,
 		};
 		job.changed.setMaxListeners(0);
 		this.live.set(jobId, job);
@@ -236,10 +260,34 @@ export class AgentJobRunner {
 		const job = this.live.get(jobId);
 		if (!job || job.meta.status !== "running") return;
 		const pid = job.child.pid;
+		const closed = new Promise<void>((resolve) => {
+			job.child.once("close", () => resolve());
+		});
+		this.closing.add(closed);
+		void closed.then(() => this.closing.delete(closed));
+		const msys = job.msys;
+		job.msys = undefined;
 		this.finish(job, status, null);
-		if (pid === undefined) return;
-		signalGroup(pid, "SIGTERM");
-		setTimeout(() => signalGroup(pid, "SIGKILL"), KILL_GRACE_MS).unref();
+		if (pid === undefined) {
+			if (msys) void rm(msys.pidFile, { force: true }).catch(() => {});
+			return;
+		}
+		// The pid is read at each signal: a job killed at once may not have
+		// written it yet when SIGTERM goes out.
+		const signal = (sig: NodeJS.Signals) => {
+			const msysPid = msys ? readMsysPid(msys.pidFile) : null;
+			if (msys && msysPid) killMsysGroup(msys.bash, msysPid, sig);
+			if (
+				process.platform !== "win32" ||
+				(job.child.exitCode === null && job.child.signalCode === null)
+			)
+				signalGroup(pid, sig);
+		};
+		signal("SIGTERM");
+		setTimeout(() => {
+			signal("SIGKILL");
+			if (msys) void rm(msys.pidFile, { force: true }).catch(() => {});
+		}, this.options.killGraceMs ?? KILL_GRACE_MS).unref();
 	}
 
 	// Every host-service process sweeps the same tree, so a sweep can lose an
@@ -265,8 +313,9 @@ export class AgentJobRunner {
 		}
 	}
 
-	stopAll(): void {
+	async stopAll(): Promise<void> {
 		for (const jobId of [...this.live.keys()]) this.kill(jobId);
+		await Promise.all(this.closing);
 	}
 
 	private finish(
@@ -276,6 +325,7 @@ export class AgentJobRunner {
 	) {
 		if (job.meta.status !== "running") return;
 		for (const timer of job.timers) clearInterval(timer);
+		if (job.msys) void rm(job.msys.pidFile, { force: true }).catch(() => {});
 		const endedAt = this.now();
 		job.meta.status = status;
 		job.meta.exitCode = exitCode;
@@ -366,8 +416,6 @@ function padStatus(status: AgentJobStatus): string {
 
 function signalGroup(pid: number, signal: NodeJS.Signals): void {
 	if (process.platform === "win32") {
-		// A detached bash on Windows is still one process tree; taskkill is
-		// the only tree-wide terminate available without POSIX groups.
 		try {
 			spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
 				stdio: "ignore",

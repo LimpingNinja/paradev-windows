@@ -23,6 +23,7 @@ import { track } from "renderer/lib/analytics";
 import { electronTrpc } from "renderer/lib/electron-trpc";
 import { useFolderFirstImport } from "renderer/routes/_authenticated/_dashboard/components/AddRepositoryModals/hooks/useFolderFirstImport";
 import { useWorkspaceCreates } from "renderer/stores/workspace-creates";
+import { shortenHomePath } from "shared/absolute-paths";
 import type { ExternalWorktreeOffer } from "../../hooks/useExternalWorktrees";
 import { ToolIcon } from "../ToolIcon";
 import { ToolIconStack } from "../ToolIconStack";
@@ -54,10 +55,7 @@ export function ImportFromOtherToolsDialog({
 	const { t } = useLingui();
 	const idPrefix = useId();
 	const { data: homeDir } = electronTrpc.window.getHomeDir.useQuery();
-	const displayPath = (path: string) =>
-		homeDir && path.startsWith(`${homeDir}/`)
-			? `~${path.slice(homeDir.length)}`
-			: path;
+	const displayPath = (path: string) => shortenHomePath(path, homeDir);
 	const { submit } = useWorkspaceCreates();
 	const folderImport = useFolderFirstImport({
 		onError: (message) => toast.error(message),

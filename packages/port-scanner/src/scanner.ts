@@ -21,7 +21,11 @@ export interface PortInfo {
 export interface ProcessTableEntry {
 	pid: number;
 	ppid: number;
+	startedAt?: number;
 }
+
+const WINDOWS_COMMAND_TIMEOUT_MS = 10_000;
+const POWERSHELL_ARGS = ["-NoProfile", "-NonInteractive", "-Command"];
 
 /**
  * One system-wide process-table read. Each read spawns a full `ps` (or a
@@ -41,17 +45,32 @@ async function readProcessTableWindows(): Promise<ProcessTableEntry[]> {
 	const { stdout } = await execFileAsync(
 		"powershell",
 		[
-			"-NoProfile",
-			"-NonInteractive",
-			"-Command",
-			'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId -ErrorAction Stop | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }',
+			...POWERSHELL_ARGS,
+			"Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate -ErrorAction Stop | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { '' }) }",
 		],
 		{
 			maxBuffer: 10 * 1024 * 1024,
-			timeout: EXEC_TIMEOUT_MS,
+			timeout: WINDOWS_COMMAND_TIMEOUT_MS,
+			windowsHide: true,
 		},
 	);
-	return parseProcessTable(stdout);
+	return parseWindowsProcessTable(stdout);
+}
+
+export function parseWindowsProcessTable(output: string): ProcessTableEntry[] {
+	const table: ProcessTableEntry[] = [];
+	for (const line of output.split(/\r?\n/)) {
+		const match = line.match(/^\s*(\d+)\s+(\d+)(?:\s+(\d+))?\s*$/);
+		if (!match?.[1] || !match[2]) continue;
+		const pid = Number(match[1]);
+		if (pid <= 0) continue;
+		table.push({
+			pid,
+			ppid: Number(match[2]),
+			...(match[3] ? { startedAt: Number(match[3]) } : {}),
+		});
+	}
+	return table;
 }
 
 async function readProcessTablePs(): Promise<ProcessTableEntry[]> {
@@ -89,10 +108,19 @@ export function buildProcessTrees(
 	const trees = new Map<number, number[]>();
 	if (rootPids.length === 0) return trees;
 
+	const startedAtByPid = new Map(table.map((row) => [row.pid, row.startedAt]));
 	const childrenByPpid = new Map<number, number[]>();
 	const alivePids = new Set<number>();
-	for (const { pid, ppid } of table) {
+	for (const { pid, ppid, startedAt } of table) {
 		alivePids.add(pid);
+		const parentStartedAt = startedAtByPid.get(ppid);
+		if (
+			startedAt !== undefined &&
+			parentStartedAt !== undefined &&
+			startedAt < parentStartedAt
+		) {
+			continue;
+		}
 		const siblings = childrenByPpid.get(ppid);
 		if (siblings) siblings.push(pid);
 		else childrenByPpid.set(ppid, [pid]);
@@ -257,9 +285,6 @@ async function getListeningPortsLsof(
 	}
 }
 
-/**
- * Windows implementation using netstat
- */
 async function getListeningPortsWindows(
 	pids: number[],
 	signal?: AbortSignal,
@@ -269,102 +294,78 @@ async function getListeningPortsWindows(
 			maxBuffer: 10 * 1024 * 1024,
 			timeout: EXEC_TIMEOUT_MS,
 			signal,
+			windowsHide: true,
 		});
+		const listening = parseNetstatListening(output, new Set(pids));
+		if (listening.length === 0) return [];
 
-		const pidSet = new Set(pids);
-		const ports: PortInfo[] = [];
-		const processNames = new Map<number, string>();
-
-		// Collect unique PIDs that we need to look up names for
-		const pidsToLookup: number[] = [];
-
-		for (const line of output.split("\n")) {
-			if (!line.includes("LISTENING")) continue;
-
-			// Format: TCP 0.0.0.0:3000 0.0.0.0:0 LISTENING 12345
-			const columns = line.trim().split(/\s+/);
-			const pidStr = columns[columns.length - 1];
-			if (columns.length < 5 || pidStr === undefined) continue;
-
-			const pid = Number.parseInt(pidStr, 10);
-			if (!pidSet.has(pid)) continue;
-
-			if (!processNames.has(pid) && !pidsToLookup.includes(pid)) {
-				pidsToLookup.push(pid);
-			}
-		}
-
-		// Fetch process names in parallel
-		const nameResults = await Promise.all(
-			pidsToLookup.map(async (pid) => ({
-				pid,
-				name: await getProcessNameWindows(pid, signal),
-			})),
+		const names = await getProcessNamesWindows(
+			[...new Set(listening.map((entry) => entry.pid))],
+			signal,
 		);
-		for (const { pid, name } of nameResults) {
-			processNames.set(pid, name);
-		}
-
-		// Now build the ports array
-		for (const line of output.split("\n")) {
-			if (!line.includes("LISTENING")) continue;
-
-			const columns = line.trim().split(/\s+/);
-			const pidStr = columns[columns.length - 1];
-			const localAddr = columns[1];
-			if (columns.length < 5 || pidStr === undefined || localAddr === undefined)
-				continue;
-
-			const pid = Number.parseInt(pidStr, 10);
-			if (!pidSet.has(pid)) continue;
-
-			// Parse address:port - handles both IPv4 and IPv6
-			// IPv4: 0.0.0.0:3000, IPv6: [::]:3000
-			const match = localAddr.match(/^(?:\[([^\]]+)\]|([^:]+)):(\d+)$/);
-			if (!match) continue;
-
-			const portStr = match[3];
-			if (portStr === undefined) continue;
-			const address = match[1] || match[2] || "0.0.0.0";
-			const port = Number.parseInt(portStr, 10);
-
-			if (port < 1 || port > 65535) continue;
-
-			ports.push({
-				port,
-				pid,
-				address,
-				processName: processNames.get(pid) || "unknown",
-			});
-		}
-
-		return ports;
+		return listening.map((entry) => ({
+			...entry,
+			processName: names.get(entry.pid) ?? "unknown",
+		}));
 	} catch {
 		return [];
 	}
 }
 
-/**
- * Get process name for a PID on Windows
- */
-async function getProcessNameWindows(
-	pid: number,
+const NETSTAT_UNBOUND_REMOTE = /^(?:0\.0\.0\.0|\[::\]):0$/;
+
+// The state column is localized and can contain whitespace, so a listening
+// TCP row is recognized by its unbound remote address instead of the word
+// LISTENING, and the pid comes from the last column.
+export function parseNetstatListening(
+	output: string,
+	pidSet: ReadonlySet<number>,
+): Omit<PortInfo, "processName">[] {
+	const ports: Omit<PortInfo, "processName">[] = [];
+	for (const line of output.split(/\r?\n/)) {
+		const columns = line.trim().split(/\s+/);
+		if (columns.length < 5) continue;
+		const [proto, localAddr, remoteAddr] = columns;
+		const pidStr = columns[columns.length - 1];
+		if (!proto?.toUpperCase().startsWith("TCP")) continue;
+		if (!remoteAddr || !NETSTAT_UNBOUND_REMOTE.test(remoteAddr)) continue;
+
+		const pid = Number.parseInt(pidStr ?? "", 10);
+		if (!pidSet.has(pid)) continue;
+
+		const match = localAddr?.match(/^(?:\[([^\]]+)\]|([^:]+)):(\d+)$/);
+		const portStr = match?.[3];
+		if (!match || portStr === undefined) continue;
+		const port = Number.parseInt(portStr, 10);
+		if (port < 1 || port > 65535) continue;
+
+		ports.push({ port, pid, address: match[1] || match[2] || "0.0.0.0" });
+	}
+	return ports;
+}
+
+async function getProcessNamesWindows(
+	pids: number[],
 	signal?: AbortSignal,
-): Promise<string> {
-	if (!Number.isInteger(pid) || pid <= 0) return "unknown";
+): Promise<Map<number, string>> {
+	const names = new Map<number, string>();
+	const validPids = pids.filter((pid) => Number.isInteger(pid) && pid > 0);
+	if (validPids.length === 0) return names;
 	try {
-		const { stdout: output } = await execFileAsync(
+		const { stdout } = await execFileAsync(
 			"powershell",
 			[
-				"-NoProfile",
-				"-NonInteractive",
-				"-Command",
-				`(Get-Process -Id ${pid} -ErrorAction Stop).ProcessName`,
+				...POWERSHELL_ARGS,
+				`Get-Process -Id ${validPids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { '{0} {1}' -f $_.Id, $_.ProcessName }; exit 0`,
 			],
-			{ timeout: EXEC_TIMEOUT_MS, signal },
+			{ timeout: WINDOWS_COMMAND_TIMEOUT_MS, signal, windowsHide: true },
 		);
-		return output.trim() || "unknown";
+		for (const line of stdout.split(/\r?\n/)) {
+			const match = line.match(/^\s*(\d+)\s+(.+?)\s*$/);
+			if (match?.[1] && match[2]) names.set(Number(match[1]), match[2]);
+		}
 	} catch {
-		return "unknown";
+		// Names are cosmetic; ports still report as "unknown".
 	}
+	return names;
 }

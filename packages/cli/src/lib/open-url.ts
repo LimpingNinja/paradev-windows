@@ -39,13 +39,19 @@ export function workspaceLinks(workspaceId: string): {
 	};
 }
 
+// `cmd /c start` re-parses the URL, so `&` in a query string ends the command.
+export function openUrlCommand(
+	url: string,
+	platform: NodeJS.Platform = process.platform,
+): [string, string[]] {
+	if (platform === "darwin") return ["open", [url]];
+	if (platform === "win32")
+		return ["rundll32.exe", ["url.dll,FileProtocolHandler", url]];
+	return ["xdg-open", [url]];
+}
+
 export function openUrl(url: string): Promise<void> {
-	const [bin, args]: [string, string[]] =
-		process.platform === "darwin"
-			? ["open", [url]]
-			: process.platform === "win32"
-				? ["cmd", ["/c", "start", "", url]]
-				: ["xdg-open", [url]];
+	const [bin, args] = openUrlCommand(url);
 
 	return new Promise((resolve, reject) => {
 		const child = spawn(bin, args, { stdio: "ignore", detached: true });
