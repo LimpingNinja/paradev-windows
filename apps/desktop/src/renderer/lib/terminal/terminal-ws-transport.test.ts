@@ -272,6 +272,20 @@ describe("PTY output write coalescing", () => {
 		) as ArrayBuffer;
 	}
 
+	test("uses the attached host shell for dropped paths and clears it on legacy attaches", () => {
+		const { transport, socket } = connectWithRecordingTerminal();
+		socket.message(
+			JSON.stringify({
+				type: "attached",
+				terminalId: "t1",
+				shellKind: "powershell",
+			}),
+		);
+		expect(transport.shellKind).toBe("powershell");
+		socket.message(JSON.stringify({ type: "attached", terminalId: "t1" }));
+		expect(transport.shellKind).toBeUndefined();
+	});
+
 	test("coalesces binary frames into one terminal.write per frame", () => {
 		const { writes, socket } = connectWithRecordingTerminal();
 

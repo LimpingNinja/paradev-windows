@@ -286,8 +286,41 @@ describe("getShellLaunchArgs", () => {
 
 	test("unsupported shells launch natively without bootstrap", () => {
 		expect(
-			getShellLaunchArgs({ shell: "/usr/bin/pwsh", supersetHomeDir }),
+			getShellLaunchArgs({
+				shell: "/usr/bin/pwsh",
+				supersetHomeDir,
+				platform: "linux",
+			}),
 		).toEqual([]);
+	});
+
+	test("Windows PowerShell gets the prompt marker in its launch args", () => {
+		const shell =
+			"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+		expect(
+			getShellLaunchArgs({ shell, supersetHomeDir, platform: "win32" })[3],
+		).toContain("]133;A");
+		expect(
+			shellLaunchExpectsReadyMarker({
+				shell,
+				supersetHomeDir,
+				platform: "win32",
+			}),
+		).toBe(true);
+	});
+
+	test("Windows cmd keeps native launch with no marker", () => {
+		const shell = "C:\\Windows\\system32\\cmd.exe";
+		expect(
+			getShellLaunchArgs({ shell, supersetHomeDir, platform: "win32" }),
+		).toEqual([]);
+		expect(
+			shellLaunchExpectsReadyMarker({
+				shell,
+				supersetHomeDir,
+				platform: "win32",
+			}),
+		).toBe(false);
 	});
 });
 

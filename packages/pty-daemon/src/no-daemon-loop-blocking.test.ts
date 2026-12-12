@@ -65,7 +65,7 @@ const EXEMPT_FILE_PATTERNS = [/\.test\.ts$/];
 function countMatchingLines(contents: string, pattern: RegExp): number {
 	const stripped = contents.replace(/\/\*[\s\S]*?\*\//g, "");
 	let count = 0;
-	for (const line of stripped.split("\n")) {
+	for (const line of stripped.split(/\r?\n/)) {
 		if (pattern.test(line.replace(/\/\/.*$/, ""))) count++;
 	}
 	return count;

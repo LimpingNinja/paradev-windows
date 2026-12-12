@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cliFloor } from "./acpCatalogue";
@@ -9,6 +15,7 @@ import {
 	clearAgentCliCache,
 	findOnPath,
 	resolveAgentCli,
+	resolveWindowsProgram,
 } from "./agentCli";
 
 describe("agentCliUnsupported", () => {
@@ -106,6 +113,42 @@ describe("resolveAgentCli", () => {
 			const env = { Path: `"${dir}"` };
 			expect(agentCliCommand("paradev-test-agent", env)).toBe(binary);
 			expect(findOnPath("paradev-test-agent", env)).toBe(binary);
+		},
+	);
+
+	it.skipIf(process.platform !== "win32")(
+		"resolveWindowsProgram follows npm shims to the exe and to node scripts",
+		() => {
+			const dir = mkdtempSync(join(tmpdir(), "agent cli-"));
+			dirs.push(dir);
+			const env = { Path: dir };
+
+			const exe = join(dir, "node_modules", "pkg", "agent.exe");
+			mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
+			writeFileSync(exe, "");
+			writeFileSync(
+				join(dir, "native-agent.cmd"),
+				'"%dp0%\\node_modules\\pkg\\agent.exe" %*',
+			);
+			expect(resolveWindowsProgram("native-agent", env)).toEqual({
+				file: exe,
+				args: [],
+			});
+
+			const script = join(dir, "node_modules", "pkg", "cli.js");
+			writeFileSync(script, "");
+			writeFileSync(join(dir, "node.exe"), "");
+			writeFileSync(
+				join(dir, "js-agent.cmd"),
+				'"%dp0%\\node_modules\\pkg\\cli.js" %*',
+			);
+			expect(resolveWindowsProgram("js-agent", env)).toEqual({
+				file: join(dir, "node.exe"),
+				args: [script],
+			});
+
+			expect(resolveWindowsProgram("missing-agent", env)).toBeNull();
+			expect(resolveWindowsProgram(join(dir, "agent.cmd"), env)).toBeNull();
 		},
 	);
 });

@@ -14,8 +14,8 @@ import {
 	handleSubscribe,
 	handleUnsubscribe,
 } from "../handlers/index.ts";
-import { isNamedPipePath } from "../platform.ts";
 import { adoptFromFd } from "../Pty/index.ts";
+import { isNamedPipePath } from "../platform.ts";
 import {
 	type ClientMessage,
 	encodeFrame,
@@ -505,7 +505,30 @@ export class Server {
 				return;
 			}
 			case "open": {
-				conn.send(handleOpen(ctx, msg));
+				const reply = handleOpen(ctx, msg);
+				const session =
+					reply.type === "open-ok" ? this.store.get(msg.id) : undefined;
+				const ready = session?.pty.ready;
+				if (reply.type !== "open-ok" || !session || !ready) {
+					conn.send(reply);
+					return;
+				}
+				// ConPTY publishes its PID after spawn. A recycled ID belongs to a later open.
+				const sendOpenReply = () => {
+					const current = this.store.get(msg.id);
+					if (current && current !== session) return;
+					if (!current || session.exited) {
+						conn.send({
+							type: "error",
+							id: msg.id,
+							message: "Session exited before it was ready",
+							code: "EEXITED",
+						});
+						return;
+					}
+					conn.send({ ...reply, pid: session.pty.pid });
+				};
+				void ready.then(sendOpenReply, sendOpenReply);
 				return;
 			}
 			case "input": {

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { NodeWebSocket } from "@hono/node-ws";
 import { resolveAppHomeDir } from "@superset/agent-setup/paths";
@@ -26,6 +26,7 @@ import {
 	createScanState,
 	type ShellReadyScanState,
 	scanForShellReady,
+	shellNameOf,
 } from "@superset/shared/shell-ready-scanner";
 import {
 	type TerminalColors,
@@ -38,6 +39,7 @@ import {
 } from "@superset/shared/terminal-title-scanner";
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Hono } from "hono";
+import { resolveWindowsProgram } from "../chat-v3/agentCli.ts";
 import { getSupervisor } from "../daemon/index.ts";
 import { isProcessAlive, readPtyDaemonManifest } from "../daemon/manifest.ts";
 import type { HostDb } from "../db/index.ts";
@@ -81,6 +83,11 @@ import {
 	TerminalLifecycleOperations,
 	terminalLifecycleState,
 } from "./lifecycle/lifecycle.ts";
+import {
+	buildPowerShellLaunchScript,
+	parsePosixLaunch,
+	powerShellRunScriptLine,
+} from "./powershell-launch.ts";
 import { repaintNudgeIntermediateSize } from "./repaint-nudge.ts";
 import { listTerminalResourceSessions } from "./resource-sessions.ts";
 import {
@@ -250,7 +257,11 @@ type TerminalClientMessage =
 // on attach) is a binary frame too; the renderer doesn't distinguish it
 // from live data.
 type TerminalServerMessage =
-	| { type: "attached"; terminalId: string }
+	| {
+			type: "attached";
+			terminalId: string;
+			shellKind: "cmd" | "powershell" | "posix";
+	  }
 	// `code: "session-gone"` marks the session as permanently destroyed (not
 	// found / disposed / exited) so the renderer can drop persisted scrollback;
 	// `code: "attach-retryable"` marks a transient host-side failure (pty-daemon
@@ -2615,6 +2626,65 @@ const FISH_PROMPT_STAGE_FAILED_NOTICE = new TextEncoder().encode(
 	"\r\n\x1b[31m[superset] Failed to stage the agent prompt for fish — the agent was not started. Retry the launch; see host-service logs for the cause.\x1b[0m\r\n",
 );
 
+function isPowerShellSession(session: TerminalSession): boolean {
+	return (
+		process.platform === "win32" &&
+		getNativeWindowsShell(session.launchShellName) === "powershell"
+	);
+}
+
+/**
+ * Rewrite a POSIX launch (env prefix, heredoc prompt) for a PowerShell launch
+ * shell as a staged script that starts the program directly. Returns null for
+ * a plain command PowerShell can run as typed, and "failed" when the launch
+ * cannot run on Windows; the caller must not type the POSIX text then.
+ */
+function stagePowerShellLaunch(
+	session: TerminalSession,
+	commandText: string,
+): { typedLine: string; scriptPath: string } | null | "failed" {
+	const parsed = parsePromptHeredocCommand(commandText);
+	const launch = parsePosixLaunch(parsed?.command ?? commandText);
+	if (!parsed && (!launch || Object.keys(launch.env).length === 0)) return null;
+	const suffix = parsed?.suffix ? parsePosixLaunch(parsed.suffix) : null;
+	const [binary, ...args] = launch?.argv ?? [];
+	if (!launch || !binary || (parsed?.suffix && !suffix)) return "failed";
+	const program = resolveWindowsProgram(binary, getTerminalBaseEnv());
+	if (!program) return "failed";
+
+	if (parsed?.transport === "argv") {
+		args.push(parsed.prompt.replace(/\n+$/, ""));
+	}
+	args.push(...(suffix?.argv ?? []));
+	const safeId = session.terminalId.replace(/[^\w-]/g, "_").slice(0, 60);
+	const scriptPath = join(
+		tmpdir(),
+		`superset-launch-${safeId}-${randomBytes(4).toString("hex")}.ps1`,
+	);
+	const script = buildPowerShellLaunchScript({
+		scriptPath,
+		program,
+		args,
+		env: launch.env,
+		stdin: parsed?.transport === "stdin" ? `${parsed.prompt}\n` : undefined,
+	});
+	if (!script) return "failed";
+	try {
+		writeFileSync(scriptPath, script, { mode: 0o600, flag: "wx" });
+	} catch (error) {
+		console.error("[terminal] failed to stage PowerShell launch", {
+			terminalId: session.terminalId,
+			error,
+		});
+		return "failed";
+	}
+	return { typedLine: powerShellRunScriptLine(scriptPath), scriptPath };
+}
+
+const POWERSHELL_LAUNCH_FAILED_NOTICE = new TextEncoder().encode(
+	"\r\n\x1b[31m[superset] This launch command cannot run in PowerShell, so the agent was not started. Check that the agent is installed and on PATH; see host-service logs for the cause.\x1b[0m\r\n",
+);
+
 function queueInitialCommand(
 	session: TerminalSession,
 	initialCommand: string,
@@ -2663,6 +2733,16 @@ function queueInitialCommand(
 				}
 				effectiveCommand = fishStaged.commandText;
 				stagedPaths.push(fishStaged.promptPath);
+			}
+		} else if (isPowerShellSession(session)) {
+			const powerShellStaged = stagePowerShellLaunch(session, commandText);
+			if (powerShellStaged === "failed") {
+				deliverOutput(session, POWERSHELL_LAUNCH_FAILED_NOTICE);
+				return;
+			}
+			if (powerShellStaged) {
+				effectiveCommand = powerShellStaged.typedLine;
+				stagedPaths.push(powerShellStaged.scriptPath);
 			}
 		}
 		// Even after the marker, the TTY is still in canonical mode (the marker
@@ -3449,7 +3529,7 @@ async function createTerminalSessionUnlocked({
 		initialCommandQueued: isAdopted,
 		trackCommandCompletion,
 		commandCompletionArmed: false,
-		launchShellName: basename(shell),
+		launchShellName: shellNameOf(shell),
 		portHintDecoder: new StringDecoder("utf8"),
 		modeTracker,
 		adoptionReplaySettled: Promise.resolve(),
@@ -3771,7 +3851,14 @@ export function registerWorkspaceTerminalRoute({
 			): boolean => {
 				if (session.sockets.has(ws)) return false;
 				session.sockets.add(ws);
-				sendMessage(ws, { type: "attached", terminalId });
+				sendMessage(ws, {
+					type: "attached",
+					terminalId,
+					shellKind:
+						process.platform === "win32"
+							? (getNativeWindowsShell(session.launchShellName) ?? "posix")
+							: "posix",
+				});
 				// Ping straight away so a client that speaks pong declares itself
 				// within a round trip, not after the first sweep interval — a
 				// phone can go half-open inside that window.

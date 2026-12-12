@@ -170,21 +170,20 @@ const WINDOWS_PROCESS_LIST_ARGS = [
 export function readProcessTable(
 	platform: NodeJS.Platform = process.platform,
 ): ProcessInfo[] {
-	if (platform === "win32") {
-		const result = spawnSync(WINDOWS_SHELL, WINDOWS_PROCESS_LIST_ARGS, {
+	const windows = platform === "win32";
+	const result = spawnSync(
+		windows ? WINDOWS_SHELL : "ps",
+		windows ? WINDOWS_PROCESS_LIST_ARGS : PS_TABLE_ARGS,
+		{
 			encoding: "utf8",
 			timeout: PS_TIMEOUT_MS,
 			windowsHide: true,
-		});
-		if (result.error || result.status !== 0) return [];
-		return parseWindowsProcessTable(result.stdout);
-	}
-	const result = spawnSync("ps", PS_TABLE_ARGS, {
-		encoding: "utf8",
-		timeout: PS_TIMEOUT_MS,
-	});
+		},
+	);
 	if (result.error || result.status !== 0) return [];
-	return parseProcessTable(result.stdout);
+	return windows
+		? parseWindowsProcessTable(result.stdout)
+		: parseProcessTable(result.stdout);
 }
 
 /**
