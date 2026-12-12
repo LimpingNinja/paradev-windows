@@ -10,7 +10,8 @@ import {
 	useIsDarkTheme,
 } from "renderer/assets/app-icons/preset-icons";
 import { QuotaWindowRow } from "renderer/components/QuotaWindowRow";
-import { QUOTA_AGENT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
+import type { MuseUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
+import { QUOTA_AGENT_LABELS as ACCOUNT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
 import {
 	type QuotaMeterTone,
 	quotaMeterTone,
@@ -24,6 +25,8 @@ const SINGLE_RING = { size: 28, stroke: 2.5, iconClassName: "size-3.5" };
 const DOUBLE_RING = { size: 34, stroke: 2.25, iconClassName: "size-3" };
 const RING_SPACING = 4.5;
 
+const QUOTA_AGENT_LABELS = { ...ACCOUNT_LABELS, muse: "Muse Code" };
+
 const WINDOW_ROW_CLASS = "grid-cols-[minmax(0,7rem)_1fr_2.5rem_4.5rem] gap-2.5";
 
 const RING_STROKE_CLASS: Record<QuotaMeterTone, string> = {
@@ -36,7 +39,9 @@ export function RailUsageRing({
 	entry,
 	onOpen,
 }: {
-	entry: RailUsageEntry;
+	entry:
+		| RailUsageEntry
+		| { account: MuseUsageAccount; rings: MuseUsageAccount["windows"] };
 	onOpen: () => void;
 }) {
 	const { t } = useLingui();

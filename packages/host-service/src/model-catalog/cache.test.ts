@@ -22,3 +22,11 @@ test("callers share one probe and its result until it expires", async () => {
 	await cache.get("key", load);
 	expect(loads).toBe(2);
 });
+test("a failed discovery does not hide models when the picker reopens", async () => {
+	const cache = new ModelCatalogCache();
+	await cache.get("muse", async () => ({
+		availability: "unknown",
+		models: [],
+	}));
+	expect(await cache.get("muse", async () => catalog)).toEqual(catalog);
+});

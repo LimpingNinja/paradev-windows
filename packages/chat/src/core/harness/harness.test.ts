@@ -2,8 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
 	acpHarnessForPreset,
 	acpStartModes,
+	chatHarnessForPreset,
+	chatStartModes,
+	isChatHarness,
 	presetForAcpHarness,
 	presetForAnyHarness,
+	presetForChatHarness,
 } from "./harness";
 
 describe("acpHarnessForPreset", () => {
@@ -14,6 +18,8 @@ describe("acpHarnessForPreset", () => {
 		expect(acpHarnessForPreset("pi")).toBe("pi-acp");
 		expect(acpHarnessForPreset("pdev")).toBe("pdev-acp");
 		expect(acpHarnessForPreset("agy")).toBe("agy-acp");
+		expect(acpHarnessForPreset("muse")).toBe("muse-msp");
+		expect(chatHarnessForPreset("muse")).toBe("muse-msp");
 	});
 
 	test("anything else is not a chat", () => {
@@ -32,6 +38,13 @@ describe("presetForAcpHarness", () => {
 		expect(presetForAcpHarness("pdev-acp")).toBe("pdev");
 		expect(presetForAcpHarness("claude-code")).toBeUndefined();
 	});
+
+	test("also reverses the native Muse harness", () => {
+		expect(presetForAcpHarness("muse-msp")).toBe("muse");
+		expect(presetForChatHarness("muse-msp")).toBe("muse");
+		expect(isChatHarness("muse-msp")).toBe(true);
+		expect(isChatHarness("claude-code")).toBe(false);
+	});
 });
 
 describe("presetForAnyHarness", () => {
@@ -39,6 +52,7 @@ describe("presetForAnyHarness", () => {
 		expect(presetForAnyHarness("claude-acp")).toBe("claude");
 		expect(presetForAnyHarness("claude-code")).toBe("claude");
 		expect(presetForAnyHarness("codex")).toBe("codex");
+		expect(presetForAnyHarness("muse-msp")).toBe("muse");
 		expect(presetForAnyHarness("unknown")).toBeUndefined();
 	});
 });
@@ -53,5 +67,19 @@ describe("acpStartModes", () => {
 		}
 		expect(acpStartModes("opencode")).toBeUndefined();
 		expect(acpStartModes("omp")).toBeUndefined();
+	});
+
+	test("offers Muse's approval modes, starting on request", () => {
+		const start = chatStartModes("muse");
+		expect(start?.defaultModeId).toBe("onRequest");
+		expect(start?.modes.map((mode) => mode.id)).toEqual([
+			"onRequest",
+			"promptUnmatched",
+			"denyUnmatched",
+			"allowAll",
+		]);
+		expect(start?.modes.filter((mode) => mode.fullAccess)).toHaveLength(1);
+		expect(start?.modes.find((mode) => mode.fullAccess)?.id).toBe("allowAll");
+		expect(acpStartModes("muse")).toEqual(start);
 	});
 });

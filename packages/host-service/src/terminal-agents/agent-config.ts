@@ -118,7 +118,9 @@ export function chatLaunchPresetId(
 	const executable = (commandToken.split(/[\\/]/).pop() ?? "")
 		.toLowerCase()
 		.replace(/\.exe$/, "");
-	return executable === "claude" || executable === "codex"
+	return executable === "claude" ||
+		executable === "codex" ||
+		executable === "muse"
 		? executable
 		: launchPresetId;
 }

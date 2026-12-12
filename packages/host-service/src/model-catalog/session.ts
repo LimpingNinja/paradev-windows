@@ -1,4 +1,4 @@
-import { presetForAcpHarness } from "@superset/chat/core";
+import { presetForChatHarness } from "@superset/chat/core";
 import type { ChatRuntime } from "@superset/chat-runtime";
 import type { AgentModelCatalog } from "@superset/shared/agent-models";
 import { enrichModels } from "./metadata";
@@ -23,7 +23,7 @@ export function sessionModelCatalog(
 	return {
 		models: enrichModels(
 			models ?? [],
-			presetForAcpHarness(session.harness) ?? session.harness,
+			presetForChatHarness(session.harness) ?? session.harness,
 		),
 		availability: models ? "reported" : "unknown",
 	};

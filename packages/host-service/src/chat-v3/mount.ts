@@ -38,6 +38,7 @@ import { buildChatAgentEnv } from "./agentEnv";
 import type { ChatAgentBridge } from "./chatAgentBridge";
 import { type ClosedMidTurnChat, createClosedMidTurn } from "./closedMidTurn";
 import { createGitCheckpoints } from "./gitCheckpoints";
+import { nativeHarnesses } from "./nativeHarnesses";
 import { createAttachmentResolver } from "./resolveAttachment";
 import { createResolveCwd } from "./resolveCwd";
 import {
@@ -128,6 +129,7 @@ function harnessRegistry(
 				}),
 		],
 		...acpHarnessEntries(db, resolveAttachment, agents),
+		...nativeHarnesses(db, resolveAttachment),
 	];
 	return new Map(entries);
 }

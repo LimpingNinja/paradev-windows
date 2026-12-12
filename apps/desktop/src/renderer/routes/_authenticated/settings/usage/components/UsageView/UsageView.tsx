@@ -22,6 +22,7 @@ import {
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
 import { QUOTA_AGENT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
 import { LeaderboardCard } from "../LeaderboardCard";
+import { MuseQuotaSection } from "../MuseQuotaSection";
 import { UsageHistorySection } from "../UsageHistorySection";
 
 export function UsageView({
@@ -147,6 +148,7 @@ export function UsageView({
 			})}
 
 			<UsageHistorySection hostUrl={hostUrl} />
+			<MuseQuotaSection hostUrl={hostUrl} />
 		</div>
 	);
 }

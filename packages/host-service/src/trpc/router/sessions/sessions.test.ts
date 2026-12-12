@@ -58,7 +58,39 @@ beforeEach(() => {
 			displayOrder: 0,
 		})
 		.run();
+	db.insert(schema.hostAgentConfigs)
+		.values({
+			id: "muse-config",
+			presetId: "muse",
+			command: "muse",
+			promptTransport: "argv",
+			label: "Muse Code",
+			displayOrder: 1,
+		})
+		.run();
 	const terminalAgentStore = new TerminalAgentStore();
+	const fakeFactory = (options: HarnessFactoryOptions) => {
+		launches.push(options);
+		const harness = new FakeHarness({
+			start: [
+				{
+					kind: "session",
+					session: {
+						status: startDead ? "dead" : "idle",
+						harnessSessionId:
+							options.resume?.harnessSessionId ?? `native-${options.sessionId}`,
+					},
+				},
+			],
+			turns: [[], []],
+		});
+		const start = harness.start.bind(harness);
+		harness.start = (startOptions) => {
+			starts.push(startOptions);
+			return start(startOptions);
+		};
+		return harness;
+	};
 	runtime = createTestRuntime({
 		observer: {
 			started: (options) => {
@@ -76,32 +108,8 @@ beforeEach(() => {
 			stopped() {},
 		},
 		harnesses: new Map([
-			[
-				"claude-acp",
-				(options: HarnessFactoryOptions) => {
-					launches.push(options);
-					const harness = new FakeHarness({
-						start: [
-							{
-								kind: "session",
-								session: {
-									status: startDead ? "dead" : "idle",
-									harnessSessionId:
-										options.resume?.harnessSessionId ??
-										`native-${options.sessionId}`,
-								},
-							},
-						],
-						turns: [[], []],
-					});
-					const start = harness.start.bind(harness);
-					harness.start = (startOptions) => {
-						starts.push(startOptions);
-						return start(startOptions);
-					};
-					return harness;
-				},
-			],
+			["claude-acp", fakeFactory],
+			["muse-msp", fakeFactory],
 		]),
 	});
 	ctx = {
@@ -218,6 +226,32 @@ describe("sessions router", () => {
 						entry.event.item.kind === "user_message",
 				),
 		).toHaveLength(1);
+	});
+
+	test("creates, lists, and reads a native Muse session in the mode asked for", async () => {
+		expect(await caller.capabilities({ agent: "muse" })).toEqual({
+			supported: true,
+		});
+		const created = await caller.create({
+			workspaceId: WORKSPACE,
+			agent: "muse",
+			prompt: "Review this change",
+			mode: "denyUnmatched",
+		});
+		expect(created.kind).toBe("chat");
+		expect(launches).toHaveLength(1);
+		expect(launches[0]?.harness).toBe("muse-msp");
+		await waitFor(() => starts.length > 0);
+		expect(starts[0]?.modeId).toBe("denyUnmatched");
+		const listed = await caller.list({ workspaceId: WORKSPACE });
+		expect(listed.map((session) => session.sessionId)).toContain(
+			created.sessionId,
+		);
+		const got = await caller.get({
+			workspaceId: WORKSPACE,
+			sessionId: created.sessionId,
+		});
+		expect(got.session?.harness).toBe("muse-msp");
 	});
 
 	test("starts the agent at the reasoning effort the caller asked for", async () => {

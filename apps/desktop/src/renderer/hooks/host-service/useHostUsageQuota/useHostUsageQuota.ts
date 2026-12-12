@@ -3,10 +3,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import { useCallback } from "react";
 import { getHostServiceClientByUrl } from "renderer/lib/host-service-client";
+import {
+	selectDisplayUsageAccounts,
+	selectMuseAccounts,
+} from "renderer/utils/usage/selectQuotaAccounts";
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
-export type UsageAccount = RouterOutputs["usage"]["quota"][number];
-export type UsageQuotaWindow = UsageAccount["windows"][number];
+export type RawUsageAccount = RouterOutputs["usage"]["quota"][number];
+export type UsageAccount = Omit<RawUsageAccount, "agent"> & {
+	agent: Exclude<RawUsageAccount["agent"], "muse">;
+};
+export type MuseUsageAccount = Omit<RawUsageAccount, "agent"> & {
+	agent: "muse";
+};
+export type UsageQuotaWindow = RawUsageAccount["windows"][number];
 
 export const HOST_USAGE_QUOTA_QUERY_KEY = ["host-usage-quota"] as const;
 const USAGE_REFETCH_INTERVAL_MS = 5 * 60_000;
@@ -18,7 +28,10 @@ const USAGE_CACHE_MS = 24 * 60 * 60_000;
  * 429-blacklisted), so the poll here mostly re-reads that cache; `refresh`
  * bypasses it for an explicit user-initiated update.
  */
-export function useHostUsageQuota(hostUrl: string | null) {
+function useQuota<T>(
+	hostUrl: string | null,
+	select: (accounts: RawUsageAccount[]) => T,
+) {
 	const queryClient = useQueryClient();
 	const queryKey = [...HOST_USAGE_QUOTA_QUERY_KEY, hostUrl] as const;
 
@@ -26,12 +39,14 @@ export function useHostUsageQuota(hostUrl: string | null) {
 		queryKey,
 		enabled: !!hostUrl,
 		queryFn: () => {
-			if (!hostUrl) return [] as UsageAccount[];
-			return getHostServiceClientByUrl(hostUrl).usage.quota.query();
+			if (!hostUrl) return [] as RawUsageAccount[];
+			return getHostServiceClientByUrl(hostUrl).usage.quota.query({
+				includeMuse: true,
+			});
 		},
+		select,
 		refetchInterval: USAGE_REFETCH_INTERVAL_MS,
 		staleTime: USAGE_REFETCH_INTERVAL_MS,
-		// Keep the last accounts visible when returning after a long absence.
 		gcTime: USAGE_CACHE_MS,
 	});
 
@@ -39,9 +54,16 @@ export function useHostUsageQuota(hostUrl: string | null) {
 		if (!hostUrl) return;
 		const fresh = await getHostServiceClientByUrl(hostUrl).usage.quota.query({
 			forceRefresh: true,
+			includeMuse: true,
 		});
 		queryClient.setQueryData(queryKey, fresh);
 	}, [hostUrl, queryClient, queryKey]);
 
 	return { ...query, refresh };
+}
+export function useHostUsageQuota(hostUrl: string | null) {
+	return useQuota(hostUrl, selectDisplayUsageAccounts);
+}
+export function useMuseQuota(hostUrl: string | null) {
+	return useQuota(hostUrl, selectMuseAccounts);
 }

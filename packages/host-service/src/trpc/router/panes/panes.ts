@@ -1,4 +1,4 @@
-import { presetForAcpHarness } from "@superset/chat/core";
+import { presetForChatHarness } from "@superset/chat/core";
 import {
 	allLayoutTabs,
 	PANE_AREAS,
@@ -68,11 +68,11 @@ function chatTabTarget(
 	sessionId: string,
 ) {
 	const { chat, session } = requireChatSession(ctx, workspaceId, sessionId);
-	const agentId = presetForAcpHarness(session.harness);
+	const agentId = presetForChatHarness(session.harness);
 	if (!agentId) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: "This is not an ACP chat session.",
+			message: "This is not a chat session.",
 		});
 	}
 	return {
