@@ -24,7 +24,8 @@ export function defineEnv(
 	value: string | undefined,
 	fallback?: string,
 ): string {
-	return JSON.stringify(fallback === undefined ? value : value || fallback);
+	// GitHub Actions exports unset optional secrets as empty strings.
+	return JSON.stringify(value || fallback);
 }
 
 const RESOURCES_TO_COPY = [
