@@ -31,7 +31,7 @@ import {
 import { SiLinear } from "react-icons/si";
 import { MarkdownEditor } from "renderer/components/MarkdownEditor";
 import { useActiveOrganizationId } from "renderer/hooks/useActiveOrganizationId";
-import { PLATFORM } from "renderer/hotkeys";
+import { formatPrimaryModifierChord, PLATFORM } from "renderer/hotkeys";
 import { cloudTrpc } from "renderer/lib/cloud-trpc";
 import { useLinearWorkspace } from "../../../../../../hooks/useLinearWorkspace";
 import { LinearAssigneeMenu } from "../../../../../LinearAssigneeMenu";
@@ -53,7 +53,7 @@ export function CreateLinearIssueDialog({
 	const navigate = useNavigate();
 	const organizationId = useActiveOrganizationId();
 	const utils = cloudTrpc.useUtils();
-	const modKey = PLATFORM === "mac" ? "⌘" : "Ctrl";
+	const submitShortcut = formatPrimaryModifierChord("enter", PLATFORM);
 	const titleInputRef = useRef<HTMLInputElement>(null);
 	const { data: workspace } = useLinearWorkspace({ enabled: open });
 	const [teamId, setTeamId] = useState<string | null>(defaultTeamId);
@@ -236,12 +236,14 @@ export function CreateLinearIssueDialog({
 						)}
 						{!createMutation.isPending && (
 							<KbdGroup className="ml-1.5 opacity-70">
-								<Kbd className="bg-primary-foreground/15 text-primary-foreground h-4 min-w-4 text-[10px]">
-									{modKey}
-								</Kbd>
-								<Kbd className="bg-primary-foreground/15 text-primary-foreground h-4 min-w-4 text-[10px]">
-									↵
-								</Kbd>
+								{submitShortcut.keys.map((key) => (
+									<Kbd
+										key={key}
+										className="bg-primary-foreground/15 text-primary-foreground h-4 min-w-4 text-[10px]"
+									>
+										{key}
+									</Kbd>
+								))}
 							</KbdGroup>
 						)}
 					</Button>

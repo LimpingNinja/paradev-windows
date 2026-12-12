@@ -14,6 +14,7 @@ import { env } from "main/env.main";
 import { focusMainWindow, quitApp } from "main/index";
 import { getAppDisplayName } from "main/lib/app-display-name";
 import { checkForUpdatesInteractive } from "main/lib/auto-updater";
+import { getIconPath } from "main/lib/dock-icon";
 import {
 	getHostServiceCoordinator,
 	type HostServiceStatus,
@@ -21,6 +22,7 @@ import {
 } from "main/lib/host-service-coordinator";
 import { menuEmitter } from "main/lib/menu-events";
 import { confirmAndQuitCompletely } from "main/lib/quit-completely";
+import { createTrayClickHandler, isTraySupported } from "./tray-clicks";
 
 /** Must have "Template" suffix for macOS dark/light mode support */
 const TRAY_ICON_FILENAME = "iconTemplate.png";
@@ -56,7 +58,20 @@ function getTrayIconPath(): string | null {
 
 let tray: Tray | null = null;
 
+// The template glyph is black, which disappears on a dark taskbar.
+function createWindowsTrayIcon(): Electron.NativeImage | null {
+	const iconPath = getIconPath("win32");
+	const image = nativeImage.createFromPath(iconPath);
+	if (image.isEmpty()) {
+		console.warn("[Tray] Failed to load icon from:", iconPath);
+		return null;
+	}
+	return image;
+}
+
 function createTrayIcon(): Electron.NativeImage | null {
+	if (process.platform === "win32") return createWindowsTrayIcon();
+
 	const iconPath = getTrayIconPath();
 	if (!iconPath) {
 		console.warn("[Tray] Icon not found");
@@ -316,7 +331,7 @@ export function initTray(): void {
 		return;
 	}
 
-	if (process.platform !== "darwin") {
+	if (!isTraySupported(process.platform)) {
 		return;
 	}
 
@@ -340,6 +355,17 @@ export function initTray(): void {
 		tray.on("mouse-enter", () => {
 			void updateTrayMenu();
 		});
+
+		if (process.platform === "win32") {
+			const clicks = createTrayClickHandler({
+				onClick: () => tray?.popUpContextMenu(),
+				onDoubleClick: () => focusMainWindow(),
+				schedule: setTimeout,
+				cancel: clearTimeout,
+			});
+			tray.on("click", clicks.click);
+			tray.on("double-click", clicks.doubleClick);
+		}
 
 		console.log("[Tray] Initialized successfully");
 	} catch (error) {

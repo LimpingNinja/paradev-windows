@@ -1009,6 +1009,9 @@ msgstr "{count} хостов работают на более старой ве�
 msgid "{count} selected"
 msgstr "Выбрано: {count}"
 
+msgid "{count} unread"
+msgstr "Непрочитанных: {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "Нельзя сохранить переменные ({count}). См. выделенные строки"
 
@@ -11089,6 +11092,9 @@ msgstr "Установить Command Line Tools"
 msgid "Install failed"
 msgstr "Не удалось установить"
 
+msgid "Install Git"
+msgstr "Установить Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Сначала установите Git. См. сообщение выше."
 
@@ -11133,6 +11139,9 @@ msgstr "Установите обновление. Сессии продолжа
 
 msgid "Install them in any coding agent:"
 msgstr "Установите их в любой агент для кода:"
+
+msgid "Install with winget"
+msgstr "Установить через winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Устанавливайте, авторизуйте и ограничивайте серверы MCP во всех рабочих областях из одного места, с централизованным OAuth."
@@ -12632,8 +12641,8 @@ msgstr "Помечаем как готовый…"
 msgid "Match existing patterns"
 msgstr "Следуй существующим шаблонам"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Привязывать сочетания к обозначениям на вашей клавиатуре (например, ⌘Z всегда срабатывает на клавише с надписью «Z» — физическая KeyY на QWERTZ). Когда выключено, сочетания привязаны к физическим позициям клавиш и не зависят от текущего источника ввода."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Привязывать сочетания к обозначениям на вашей клавиатуре (например, {undoShortcut} всегда срабатывает на клавише с надписью «Z» — физическая KeyY на QWERTZ). Когда выключено, сочетания привязаны к физическим позициям клавиш и не зависят от текущего источника ввода."
 
 msgid "Max"
 msgstr "Макс."
@@ -18677,8 +18686,8 @@ msgstr "Сохранить контрольную точку"
 msgid "Save edits"
 msgstr "Сохранить правки"
 
-msgid "Save edits (⌘S)"
-msgstr "Сохранить правки (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Сохранить правки ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Сохранить окружение"
@@ -23300,6 +23309,9 @@ msgstr "Без места"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Без рейтинга, пока не наберётся дней с активностью: {0}."
+
+msgid "Unread activity"
+msgstr "Непрочитанная активность"
 
 msgid "Unresolve"
 msgstr "Снова открыть"

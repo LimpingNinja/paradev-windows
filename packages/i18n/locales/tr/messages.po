@@ -1009,6 +1009,9 @@ msgstr "{count} ana makine bu uygulamadan daha eski bir ana makine hizmeti çal�
 msgid "{count} selected"
 msgstr "{count} seçildi"
 
+msgid "{count} unread"
+msgstr "{count} okunmamış"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} değişken kaydedilemiyor. Vurgulanan satırlara bakın"
 
@@ -11089,6 +11092,9 @@ msgstr "Command Line Tools'u yükle"
 msgid "Install failed"
 msgstr "Kurulum başarısız"
 
+msgid "Install Git"
+msgstr "Git'i yükle"
+
 msgid "Install Git first. See the message above."
 msgstr "Önce Git'i yükleyin. Yukarıdaki mesaja bakın."
 
@@ -11133,6 +11139,9 @@ msgstr "Güncellemeyi yükleyin. Oturumlar çalışmaya devam eder"
 
 msgid "Install them in any coding agent:"
 msgstr "Bunları herhangi bir kodlama ajanına yükleyin:"
+
+msgid "Install with winget"
+msgstr "winget ile yükle"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "MCP sunucularını tek bir yerden, merkezi OAuth ile tüm çalışma alanlarınıza kurun, yetkilendirin ve kapsamlandırın."
@@ -12632,8 +12641,8 @@ msgstr "Hazır olarak işaretleniyor…"
 msgid "Match existing patterns"
 msgstr "Mevcut desenlere uy"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Kısayolları klavyenizdeki etiketlerle eşleştirin (örn. ⌘Z her zaman \"Z\" etiketli tuşta çalışır — QWERTZ'de fiziksel KeyY). Kapalıyken kısayollar fiziksel tuş konumlarına sabitlenir ve geçerli giriş kaynağını yok sayar."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Kısayolları klavyenizdeki etiketlerle eşleştirin (örn. {undoShortcut} her zaman \"Z\" etiketli tuşta çalışır — QWERTZ'de fiziksel KeyY). Kapalıyken kısayollar fiziksel tuş konumlarına sabitlenir ve geçerli giriş kaynağını yok sayar."
 
 msgid "Max"
 msgstr "En yüksek"
@@ -18677,8 +18686,8 @@ msgstr "Kontrol noktası kaydet"
 msgid "Save edits"
 msgstr "Düzenlemeleri kaydet"
 
-msgid "Save edits (⌘S)"
-msgstr "Düzenlemeleri kaydet (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Düzenlemeleri kaydet ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Ortamı kaydet"
@@ -23300,6 +23309,9 @@ msgstr "Sırasız"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "{0} gün kullanım birikene kadar sıralama dışısın."
+
+msgid "Unread activity"
+msgstr "Okunmamış etkinlik"
 
 msgid "Unresolve"
 msgstr "Çözümü geri al"

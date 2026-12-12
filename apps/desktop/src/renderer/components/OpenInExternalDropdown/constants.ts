@@ -6,6 +6,7 @@ import clionIcon from "renderer/assets/app-icons/clion.svg";
 import cursorIcon from "renderer/assets/app-icons/cursor.svg";
 import datagripIcon from "renderer/assets/app-icons/datagrip.svg";
 import devinIcon from "renderer/assets/app-icons/devin.png";
+import explorerIcon from "renderer/assets/app-icons/explorer.svg";
 import finderIcon from "renderer/assets/app-icons/finder.png";
 import fleetIcon from "renderer/assets/app-icons/fleet.svg";
 import ghosttyIcon from "renderer/assets/app-icons/ghostty.svg";
@@ -23,8 +24,11 @@ import vscodeIcon from "renderer/assets/app-icons/vscode.svg";
 import vscodeInsidersIcon from "renderer/assets/app-icons/vscode-insiders.svg";
 import warpIcon from "renderer/assets/app-icons/warp.png";
 import webstormIcon from "renderer/assets/app-icons/webstorm.svg";
+import windowsTerminalIcon from "renderer/assets/app-icons/windows-terminal.svg";
 import xcodeIcon from "renderer/assets/app-icons/xcode.svg";
 import zedIcon from "renderer/assets/app-icons/zed.png";
+import { PLATFORM } from "renderer/hotkeys/registry";
+import type { Platform } from "renderer/hotkeys/types";
 
 export interface OpenInExternalAppOption {
 	id: ExternalApp;
@@ -32,9 +36,53 @@ export interface OpenInExternalAppOption {
 	lightIcon: string;
 	darkIcon: string;
 	displayLabel?: string;
+	/** Absent means every platform. */
+	platforms?: Platform[];
 }
 
-export const FINDER_OPTIONS: OpenInExternalAppOption[] = [
+const FILE_MANAGER_APP: Record<Platform, { label: string; icon: string }> = {
+	mac: { label: "Finder", icon: finderIcon },
+	windows: { label: "File Explorer", icon: explorerIcon },
+	linux: { label: "Files", icon: finderIcon },
+};
+
+const SYSTEM_TERMINAL_APP: Record<Platform, { label: string; icon: string }> = {
+	mac: { label: "Terminal", icon: terminalIcon },
+	windows: { label: "Windows Terminal", icon: windowsTerminalIcon },
+	linux: { label: "Terminal", icon: terminalIcon },
+};
+
+export function getPlatformAppOptions(
+	options: OpenInExternalAppOption[],
+	platform: Platform,
+): OpenInExternalAppOption[] {
+	return options
+		.filter(
+			(option) => !option.platforms || option.platforms.includes(platform),
+		)
+		.map((option) => withPlatformLabel(option, platform));
+}
+
+function withPlatformLabel(
+	option: OpenInExternalAppOption,
+	platform: Platform,
+): OpenInExternalAppOption {
+	const system =
+		option.id === "finder"
+			? FILE_MANAGER_APP[platform]
+			: option.id === "terminal"
+				? SYSTEM_TERMINAL_APP[platform]
+				: null;
+	if (!system) return option;
+	return {
+		...option,
+		label: system.label,
+		lightIcon: system.icon,
+		darkIcon: system.icon,
+	};
+}
+
+const ALL_FINDER_OPTIONS: OpenInExternalAppOption[] = [
 	{
 		id: "finder",
 		label: "Finder",
@@ -43,7 +91,7 @@ export const FINDER_OPTIONS: OpenInExternalAppOption[] = [
 	},
 ];
 
-export const IDE_OPTIONS: OpenInExternalAppOption[] = [
+const ALL_IDE_OPTIONS: OpenInExternalAppOption[] = [
 	{
 		id: "cursor",
 		label: "Cursor",
@@ -69,11 +117,23 @@ export const IDE_OPTIONS: OpenInExternalAppOption[] = [
 		lightIcon: sublimeIcon,
 		darkIcon: sublimeIcon,
 	},
-	{ id: "xcode", label: "Xcode", lightIcon: xcodeIcon, darkIcon: xcodeIcon },
+	{
+		id: "xcode",
+		label: "Xcode",
+		lightIcon: xcodeIcon,
+		darkIcon: xcodeIcon,
+		platforms: ["mac"],
+	},
 ];
 
-export const TERMINAL_OPTIONS: OpenInExternalAppOption[] = [
-	{ id: "iterm", label: "iTerm", lightIcon: itermIcon, darkIcon: itermIcon },
+const ALL_TERMINAL_OPTIONS: OpenInExternalAppOption[] = [
+	{
+		id: "iterm",
+		label: "iTerm",
+		lightIcon: itermIcon,
+		darkIcon: itermIcon,
+		platforms: ["mac"],
+	},
 	{ id: "warp", label: "Warp", lightIcon: warpIcon, darkIcon: warpIcon },
 	{
 		id: "terminal",
@@ -86,16 +146,11 @@ export const TERMINAL_OPTIONS: OpenInExternalAppOption[] = [
 		label: "Ghostty",
 		lightIcon: ghosttyIcon,
 		darkIcon: ghosttyIcon,
+		platforms: ["mac", "linux"],
 	},
 ];
 
-export const APP_OPTIONS: OpenInExternalAppOption[] = [
-	...FINDER_OPTIONS,
-	...IDE_OPTIONS,
-	...TERMINAL_OPTIONS,
-];
-
-export const VSCODE_OPTIONS: OpenInExternalAppOption[] = [
+const ALL_VSCODE_OPTIONS: OpenInExternalAppOption[] = [
 	{
 		id: "vscode",
 		label: "Standard",
@@ -112,7 +167,7 @@ export const VSCODE_OPTIONS: OpenInExternalAppOption[] = [
 	},
 ];
 
-export const JETBRAINS_OPTIONS: OpenInExternalAppOption[] = [
+const ALL_JETBRAINS_OPTIONS: OpenInExternalAppOption[] = [
 	{
 		id: "intellij",
 		label: "IntelliJ IDEA",
@@ -162,6 +217,7 @@ export const JETBRAINS_OPTIONS: OpenInExternalAppOption[] = [
 		label: "AppCode",
 		lightIcon: appcodeIcon,
 		darkIcon: appcodeIcon,
+		platforms: ["mac"],
 	},
 	{ id: "fleet", label: "Fleet", lightIcon: fleetIcon, darkIcon: fleetIcon },
 	{
@@ -178,11 +234,38 @@ export const JETBRAINS_OPTIONS: OpenInExternalAppOption[] = [
 	},
 ];
 
-const ALL_APP_OPTIONS: OpenInExternalAppOption[] = [
-	...APP_OPTIONS,
-	...VSCODE_OPTIONS,
-	...JETBRAINS_OPTIONS,
+export const FINDER_OPTIONS = getPlatformAppOptions(
+	ALL_FINDER_OPTIONS,
+	PLATFORM,
+);
+export const IDE_OPTIONS = getPlatformAppOptions(ALL_IDE_OPTIONS, PLATFORM);
+export const TERMINAL_OPTIONS = getPlatformAppOptions(
+	ALL_TERMINAL_OPTIONS,
+	PLATFORM,
+);
+export const VSCODE_OPTIONS = getPlatformAppOptions(
+	ALL_VSCODE_OPTIONS,
+	PLATFORM,
+);
+export const JETBRAINS_OPTIONS = getPlatformAppOptions(
+	ALL_JETBRAINS_OPTIONS,
+	PLATFORM,
+);
+
+export const APP_OPTIONS: OpenInExternalAppOption[] = [
+	...FINDER_OPTIONS,
+	...IDE_OPTIONS,
+	...TERMINAL_OPTIONS,
 ];
+
+// Unfiltered, so an app id persisted on another platform still resolves.
+const ALL_APP_OPTIONS: OpenInExternalAppOption[] = [
+	...ALL_FINDER_OPTIONS,
+	...ALL_IDE_OPTIONS,
+	...ALL_TERMINAL_OPTIONS,
+	...ALL_VSCODE_OPTIONS,
+	...ALL_JETBRAINS_OPTIONS,
+].map((option) => withPlatformLabel(option, PLATFORM));
 
 export const getAppOption = (
 	id: ExternalApp,

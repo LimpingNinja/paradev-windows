@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { delimiter } from "node:path";
 import {
 	finishPendingGitSetup,
 	type GhAuthLoginDeps,
@@ -76,7 +77,9 @@ describe("gh sign-in", () => {
 		expect(state.loginArgs).toContain("ssh");
 		expect(state.loginArgs).toContain("--skip-ssh-key");
 		expect(state.loginPath).toBe(
-			"/app-home/gh-git-shim:/opt/homebrew/bin:/usr/bin:/bin",
+			["/app-home/gh-git-shim", "/opt/homebrew/bin:/usr/bin:/bin"].join(
+				delimiter,
+			),
 		);
 		expect(ghCalls).toEqual([
 			["config", "set", "-h", "github.com", "git_protocol", "https"],

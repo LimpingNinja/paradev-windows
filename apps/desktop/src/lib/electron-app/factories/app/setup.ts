@@ -5,8 +5,8 @@ import { isBrowserPanePopup } from "main/lib/browser/popup-window";
 import { loadReactDevToolsExtension } from "main/lib/extensions";
 import { leavesHtmlPreview } from "main/lib/html-preview-protocol";
 import { safeOpenExternal } from "main/lib/safe-url";
+import { getBuilderAppId } from "shared/app-ids";
 import { PLATFORM } from "shared/constants";
-import { makeAppId } from "shared/utils";
 import { ignoreConsoleWarnings } from "../../utils/ignore-console-warnings";
 import { openInitialWindow } from "../../utils/open-initial-window";
 import { isSameAppDocument } from "../../utils/same-app-document";
@@ -93,7 +93,9 @@ export async function makeAppSetup(
 
 PLATFORM.IS_WINDOWS &&
 	app.setAppUserModelId(
-		env.NODE_ENV === "development" ? process.execPath : makeAppId(),
+		env.NODE_ENV === "development"
+			? process.execPath
+			: getBuilderAppId(app.getVersion()),
 	);
 
 app.commandLine.appendSwitch("force-color-profile", "srgb");

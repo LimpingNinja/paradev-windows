@@ -39,6 +39,15 @@ const KEY_DISPLAY: Record<string, string> = {
 	bracketright: "]",
 };
 
+const NON_MAC_KEY_DISPLAY: Record<string, string> = {
+	enter: "Enter",
+	backspace: "Backspace",
+	delete: "Delete",
+	escape: "Esc",
+	tab: "Tab",
+	space: "Space",
+};
+
 // canonical token (e.g. "z", "slash") → event.code (e.g. "KeyZ", "Slash")
 // for keymap lookup against the layout data sourced from native-keymap.
 // Only includes printable keys whose glyph varies by layout. Special keys
@@ -122,8 +131,22 @@ export function formatHotkeyDisplay(
 	// (Enter, arrows, etc. — glyphForCode returns null for these because
 	// PRINTABLE_TO_SCAN_CODE doesn't include them).
 	const keyDisplay =
-		glyphForCode(key, layoutMap) ?? KEY_DISPLAY[key] ?? key.toUpperCase();
+		glyphForCode(key, layoutMap) ??
+		(platform === "mac" ? undefined : NON_MAC_KEY_DISPLAY[key]) ??
+		KEY_DISPLAY[key] ??
+		key.toUpperCase();
 	const displayKeys = [...modSymbols, keyDisplay];
 	const separator = platform === "mac" ? "" : "+";
 	return { keys: displayKeys, text: displayKeys.join(separator) };
+}
+
+/** Display for a hand-coded `metaKey || ctrlKey` shortcut: ⌘ on macOS, Ctrl elsewhere. */
+export function formatPrimaryModifierChord(
+	key: string,
+	platform: Platform,
+): HotkeyDisplay {
+	return formatHotkeyDisplay(
+		`${platform === "mac" ? "meta" : "ctrl"}+${key}`,
+		platform,
+	);
 }

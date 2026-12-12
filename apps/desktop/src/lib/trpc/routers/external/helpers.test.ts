@@ -7,6 +7,7 @@ import {
 	pathIsMissing,
 	RelativePathWithoutCwdError,
 	resolvePath,
+	spawnAsync,
 	stripPathWrappers,
 } from "./helpers";
 
@@ -286,6 +287,40 @@ describe("getAppCommand", () => {
 			{ command: "intellij-idea-community", args: ["/path/to/file"] },
 		]);
 	});
+
+	test("uses the Windows lookup on win32", () => {
+		const result = getAppCommand("sublime", "C:\\repo", "win32", {
+			env: { ProgramFiles: "C:\\Program Files" },
+			fileExists: (p) => p === "C:\\Program Files\\Sublime Text\\subl.exe",
+			isDirectory: () => true,
+			listDir: () => [],
+		});
+		expect(result).toEqual([
+			{
+				command: "C:\\Program Files\\Sublime Text\\subl.exe",
+				args: ["C:\\repo"],
+				detached: true,
+				windowsHide: true,
+			},
+		]);
+	});
+});
+
+describe("spawnAsync", () => {
+	test("a detached command resolves once the process starts", async () => {
+		await expect(
+			spawnAsync(process.execPath, ["-e", ""], { detached: true }),
+		).resolves.toBeUndefined();
+	});
+
+	test("a missing detached command reports APP_NOT_INSTALLED", async () => {
+		await expect(
+			spawnAsync("superset-missing-editor-binary", [], { detached: true }),
+		).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+			cause: { kind: "APP_NOT_INSTALLED" },
+		});
+	});
 });
 
 describe("resolvePath", () => {
@@ -297,7 +332,8 @@ describe("resolvePath", () => {
 	});
 
 	afterEach(() => {
-		process.env.HOME = originalHome;
+		if (originalHome === undefined) delete process.env.HOME;
+		else process.env.HOME = originalHome;
 	});
 
 	describe("home directory expansion", () => {
@@ -342,7 +378,9 @@ describe("resolvePath", () => {
 
 		test("resolves ../prefixed path against cwd", () => {
 			const result = resolvePath("../sibling/file.ts", "/project/subdir");
-			expect(result).toBe(path.resolve("/project/subdir", "../sibling/file.ts"));
+			expect(result).toBe(
+				path.resolve("/project/subdir", "../sibling/file.ts"),
+			);
 		});
 
 		test("throws RelativePathWithoutCwdError when no cwd provided", () => {
@@ -383,6 +421,25 @@ describe("resolvePath", () => {
 				"/ignored/cwd",
 			);
 			expect(result).toBe(path.normalize("/absolute/path/file.ts"));
+		});
+
+		test("preserves the server and share in a Windows file URL", () => {
+			expect(
+				resolvePath(
+					"file://files.example/team/Project%20A",
+					undefined,
+					"win32",
+				),
+			).toBe("\\\\files.example\\team\\Project A");
+		});
+
+		test("converts a Windows file:// URL to a drive path on win32", () => {
+			const result = resolvePath(
+				"file:///C:/Users/me/My%20Repo/file.ts",
+				undefined,
+				"win32",
+			);
+			expect(result).toBe("C:\\Users\\me\\My Repo\\file.ts");
 		});
 	});
 
@@ -595,6 +652,13 @@ describe("stripPathWrappers", () => {
 
 		test("extracts path from prefix (path) suffix with spaces", () => {
 			expect(stripPathWrappers("see (src/file.ts) for")).toBe("src/file.ts");
+		});
+
+		test("extracts Windows paths from parentheses", () => {
+			expect(stripPathWrappers("see (C:\\repo\\file.ts) for")).toBe(
+				"C:\\repo\\file.ts",
+			);
+			expect(stripPathWrappers("in (src\\file.ts)")).toBe("src\\file.ts");
 		});
 
 		test("extracts path from 'applied to (path)' pattern", () => {
