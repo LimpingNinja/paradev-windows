@@ -1422,6 +1422,102 @@ describe("continuationTarget", () => {
 		expect(chat("00000000-0000-0000-0000-0000000000c3")).toBeNull();
 	});
 
+	it("chats as Muse over the native MSP harness, by preset and by saved config", () => {
+		const db = createTestDb();
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: "00000000-0000-0000-0000-0000000000m1",
+				presetId: "muse",
+				label: "Muse Code",
+				command: "muse",
+				argsJson: "[]",
+				promptTransport: "argv",
+				promptArgsJson: "[]",
+				envJson: "{}",
+				displayOrder: 0,
+			})
+			.run();
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: "00000000-0000-0000-0000-0000000000m2",
+				presetId: "custom",
+				label: "Work Muse",
+				command: "/opt/bin/muse",
+				argsJson: "[]",
+				promptTransport: "argv",
+				promptArgsJson: "[]",
+				envJson: "{}",
+				displayOrder: 1,
+			})
+			.run();
+		expect(() =>
+			validateAgentLaunchOptions(db, {
+				agent: "00000000-0000-0000-0000-0000000000m2",
+				surface: "chat",
+				mode: "denyUnmatched",
+			}),
+		).not.toThrow();
+		const museChat = {
+			harness: "muse-msp",
+			label: "Muse Code",
+			agentConfigId: "00000000-0000-0000-0000-0000000000m1",
+			attachments: [],
+		};
+
+		expect(
+			chatLaunchTarget(db, {
+				workspaceId,
+				agent: "muse",
+				prompt: "go",
+				surface: "chat",
+			}),
+		).toEqual(museChat);
+		for (const mode of [
+			"onRequest",
+			"promptUnmatched",
+			"denyUnmatched",
+			"allowAll",
+		]) {
+			expect(
+				chatLaunchTarget(db, {
+					workspaceId,
+					agent: "muse",
+					prompt: "go",
+					surface: "chat",
+					mode,
+				}),
+			).toEqual(museChat);
+		}
+		expect(() =>
+			chatLaunchTarget(db, {
+				workspaceId,
+				agent: "muse",
+				prompt: "go",
+				surface: "chat",
+				mode: "bypassPermissions",
+			}),
+		).toThrow('Unsupported launch mode "bypassPermissions" for Muse Code');
+		expect(
+			chatLaunchTarget(db, {
+				workspaceId,
+				agent: "00000000-0000-0000-0000-0000000000m2",
+				prompt: "",
+				surface: "chat",
+			}),
+		).toEqual({
+			harness: "muse-msp",
+			label: "Work Muse",
+			agentConfigId: "00000000-0000-0000-0000-0000000000m2",
+			attachments: [],
+		});
+		expect(
+			validateAgentModeSelection("muse", "Muse Code", "allowAll", "chat"),
+		).toBeUndefined();
+		expect(() =>
+			validateAgentModeSelection("muse", "Muse Code", "allowAll"),
+		).toThrow("Muse Code does not support a launch mode override");
+	});
+
 	// A hook-recorded binding carries only the binary's builtin id, while a
 	// client persists an instance id as the agent when a preset is not unique
 	// on the host. Comparing instances made those two never match, so a pinned

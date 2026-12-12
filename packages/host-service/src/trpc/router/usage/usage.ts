@@ -48,6 +48,7 @@ import {
 	discoverCodexHomes,
 	readCodexProfileKind,
 } from "./profiles";
+import { fetchMuseAccounts } from "./quota-muse";
 import { validateSessionAccount } from "./session-account/session-account";
 import type { UsageAccount } from "./types";
 
@@ -71,6 +72,7 @@ function loadAccounts(): Promise<UsageAccount[]> {
 		fetchGrokAccounts(),
 		fetchAgyAccounts(),
 		fetchOpencodeAccounts(),
+		fetchMuseAccounts(),
 	]).then((groups) => groups.flat());
 }
 
@@ -158,21 +160,30 @@ export const usageRouter = router({
 		}),
 	quota: queryProcedure
 		.meta({ timeoutMs: 15_000 })
-		.input(z.object({ forceRefresh: z.boolean().optional() }).optional())
+		.input(
+			z
+				.object({
+					forceRefresh: z.boolean().optional(),
+					includeMuse: z.boolean().optional(),
+				})
+				.optional(),
+		)
 		.query(async ({ ctx, input }) => {
 			const accounts = await getQuota(input?.forceRefresh ?? false);
 			// isDefault is applied per query, not cached with the quota: changing
 			// the default must reflect immediately without re-hitting providers.
 			const defaults = getDefaultAccountSelections(ctx.db);
-			return accounts.map((account) => ({
-				...account,
-				isDefault:
-					account.agent === "claude"
-						? account.selection === defaults.claudeConfigDir
-						: account.agent === "codex"
-							? account.selection === defaults.codexHome
-							: false,
-			}));
+			return accounts
+				.filter((account) => input?.includeMuse || account.agent !== "muse")
+				.map((account) => ({
+					...account,
+					isDefault:
+						account.agent === "claude"
+							? account.selection === defaults.claudeConfigDir
+							: account.agent === "codex"
+								? account.selection === defaults.codexHome
+								: false,
+				}));
 		}),
 
 	/**

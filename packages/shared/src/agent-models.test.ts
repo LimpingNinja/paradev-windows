@@ -305,6 +305,12 @@ describe("buildAgentModelArgs", () => {
 });
 
 describe("AGENT_EFFORT_SUPPORT", () => {
+	it("uses the Muse effort flag and respects Spark 1.2's limit", () => {
+		expect(buildAgentEffortArgs("muse", "max", "muse-wonder-full-1.0")).toEqual(
+			["--reasoning-effort", "max"],
+		);
+		expect(buildAgentEffortArgs("muse", "max", "muse-spark-1.2")).toEqual([]);
+	});
 	it("only references builtin presets", () => {
 		const validIds = new Set<string>([...BUILTIN_TERMINAL_AGENT_TYPES, "omp"]);
 		for (const entry of AGENT_EFFORT_SUPPORT) {
