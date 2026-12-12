@@ -1009,6 +1009,9 @@ msgstr "{count}台のホストがこのアプリより古いホストサービ�
 msgid "{count} selected"
 msgstr "{count}件を選択中"
 
+msgid "{count} unread"
+msgstr "{count}件の未読"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} 個の変数を保存できません。強調表示された行を確認してください"
 
@@ -12632,8 +12635,8 @@ msgstr "準備完了にしています…"
 msgid "Match existing patterns"
 msgstr "既存のパターンに合わせて"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "ショートカットをキーボードの刻印に合わせます(例: ⌘Zは常に「Z」と刻印されたキーで発火 — QWERTZでは物理KeyY)。オフの場合、ショートカットは物理キー位置に固定され、現在の入力ソースを無視します。"
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "ショートカットをキーボードの刻印に合わせます(例: {undoShortcut}は常に「Z」と刻印されたキーで発火 — QWERTZでは物理KeyY)。オフの場合、ショートカットは物理キー位置に固定され、現在の入力ソースを無視します。"
 
 msgid "Max"
 msgstr "最大"
@@ -18677,8 +18680,8 @@ msgstr "チェックポイントを保存"
 msgid "Save edits"
 msgstr "編集を保存"
 
-msgid "Save edits (⌘S)"
-msgstr "編集を保存 (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "編集を保存 ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "環境を保存"
@@ -23300,6 +23303,9 @@ msgstr "ランク外"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "{0}日分の使用実績がそろうまではランク外です。"
+
+msgid "Unread activity"
+msgstr "未読のアクティビティ"
 
 msgid "Unresolve"
 msgstr "解決を取り消す"

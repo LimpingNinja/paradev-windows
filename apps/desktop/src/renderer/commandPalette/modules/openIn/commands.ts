@@ -6,6 +6,7 @@ import { toast } from "@superset/ui/sonner";
 import { ArrowUpRightIcon } from "lucide-react";
 import {
 	APP_OPTIONS,
+	getAppOption,
 	type OpenInExternalAppOption,
 } from "renderer/components/OpenInExternalDropdown/constants";
 import { getHostServiceClientByUrl } from "renderer/lib/host-service-client";
@@ -85,7 +86,7 @@ async function openIn(
 				...msg({
 					message: "Failed to open in {app}: {message}",
 				}),
-				values: { app, message },
+				values: { app: getAppOption(app)?.label ?? app, message },
 			}),
 		);
 	}
@@ -153,7 +154,7 @@ export const openInProvider: CommandProvider = {
 			title: msg({ message: "Open in…" }),
 			section: "workspace",
 			icon: ArrowUpRightIcon,
-			keywords: ["editor", "finder", "cursor", "vscode"],
+			keywords: ["editor", "finder", "explorer", "cursor", "vscode"],
 			children: submenuChildren,
 		});
 

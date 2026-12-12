@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
 	captureHotkeyFromEvent,
+	isOsReservedChord,
 	resolveCapturedBinding,
 } from "./useRecordHotkeys";
 
@@ -240,5 +241,26 @@ describe("resolveCapturedBinding", () => {
 		const resolved = resolveCapturedBinding(captured, "physical");
 		expect(resolved.mode).toBe("physical");
 		expect(resolved.chord).toBe("meta+r");
+	});
+});
+
+describe("isOsReservedChord", () => {
+	it("flags Windows system shortcuts in any modifier order", () => {
+		for (const chord of [
+			"shift+ctrl+escape",
+			"ctrl+esc",
+			"meta+v",
+			"meta+period",
+			"shift+meta+s",
+			"meta+x",
+			"meta+i",
+			"meta+a",
+			"alt+f4",
+			"alt+tab",
+		]) {
+			expect(isOsReservedChord(chord, "windows")).toBe(true);
+		}
+		expect(isOsReservedChord("ctrl+shift+v", "windows")).toBe(false);
+		expect(isOsReservedChord("meta+v", "mac")).toBe(false);
 	});
 });

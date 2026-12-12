@@ -101,6 +101,9 @@ export function OpenInExternalDropdownItems({
 	const activeTerminalOption = activeApp
 		? TERMINAL_OPTIONS.find((app) => app.id === activeApp)
 		: undefined;
+	const defaultTerminalIcon =
+		TERMINAL_OPTIONS.find((app) => app.id === "terminal")?.lightIcon ??
+		terminalIcon;
 
 	return (
 		<>
@@ -197,7 +200,7 @@ export function OpenInExternalDropdownItems({
 									? isDark
 										? activeTerminalOption.darkIcon
 										: activeTerminalOption.lightIcon
-									: terminalIcon
+									: defaultTerminalIcon
 							}
 							alt=""
 							className={cn("size-4 object-contain", subTriggerIconClassName)}

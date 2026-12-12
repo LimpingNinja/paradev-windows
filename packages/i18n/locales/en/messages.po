@@ -1009,6 +1009,9 @@ msgstr "{count} hosts run an older host service than this app"
 msgid "{count} selected"
 msgstr "{count} selected"
 
+msgid "{count} unread"
+msgstr "{count} unread"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} variables can't be saved. See the highlighted rows"
 
@@ -12632,8 +12635,8 @@ msgstr "Marking ready…"
 msgid "Match existing patterns"
 msgstr "Match existing patterns"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
 
 msgid "Max"
 msgstr "Max"
@@ -18677,8 +18680,8 @@ msgstr "Save checkpoint"
 msgid "Save edits"
 msgstr "Save edits"
 
-msgid "Save edits (⌘S)"
-msgstr "Save edits (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Save edits ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Save environment"
@@ -23300,6 +23303,9 @@ msgstr "Unranked"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Unranked until {0} days carry usage."
+
+msgid "Unread activity"
+msgstr "Unread activity"
 
 msgid "Unresolve"
 msgstr "Unresolve"

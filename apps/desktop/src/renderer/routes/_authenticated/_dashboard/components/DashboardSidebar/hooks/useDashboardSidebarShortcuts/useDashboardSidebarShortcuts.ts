@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useMemo, useRef } from "react";
 import { useMatchRoute } from "renderer/hooks/useMatchRoute";
-import { useHotkey } from "renderer/hotkeys";
+import { type HotkeyId, useHotkey, useHotkeyDisplays } from "renderer/hotkeys";
 import { reportRendererError } from "renderer/lib/report-renderer-error";
 import { useDeletingWorkspacesStore } from "renderer/routes/_authenticated/_dashboard/stores/deletingWorkspacesStore";
 import { navigateToWorkspaceAndThen } from "renderer/routes/_authenticated/_dashboard/utils/workspace-navigation";
@@ -20,7 +20,17 @@ interface WorkspaceLocation {
 	sectionId: string | null;
 }
 
-const MAX_SHORTCUT_COUNT = 9;
+const JUMP_TO_WORKSPACE_IDS = [
+	"JUMP_TO_WORKSPACE_1",
+	"JUMP_TO_WORKSPACE_2",
+	"JUMP_TO_WORKSPACE_3",
+	"JUMP_TO_WORKSPACE_4",
+	"JUMP_TO_WORKSPACE_5",
+	"JUMP_TO_WORKSPACE_6",
+	"JUMP_TO_WORKSPACE_7",
+	"JUMP_TO_WORKSPACE_8",
+	"JUMP_TO_WORKSPACE_9",
+] as const satisfies readonly HotkeyId[];
 
 function haveSameIds(left: string[], right: string[]): boolean {
 	return (
@@ -32,26 +42,36 @@ function haveSameIds(left: string[], right: string[]): boolean {
 function useStableWorkspaceShortcutLabels(
 	workspaces: Array<{ id: string }>,
 ): Map<string, string> {
+	const shortcutDisplays = useHotkeyDisplays(JUMP_TO_WORKSPACE_IDS);
 	const previousRef = useRef<{
 		workspaceIds: string[];
+		shortcutDisplays: typeof shortcutDisplays;
 		labels: Map<string, string>;
 	} | null>(null);
 
 	return useMemo(() => {
 		const workspaceIds = workspaces
-			.slice(0, MAX_SHORTCUT_COUNT)
+			.slice(0, JUMP_TO_WORKSPACE_IDS.length)
 			.map((workspace) => workspace.id);
 		const previous = previousRef.current;
-		if (previous && haveSameIds(previous.workspaceIds, workspaceIds)) {
+		if (
+			previous &&
+			previous.shortcutDisplays === shortcutDisplays &&
+			haveSameIds(previous.workspaceIds, workspaceIds)
+		) {
 			return previous.labels;
 		}
 
-		const labels = new Map(
-			workspaceIds.map((workspaceId, index) => [workspaceId, `⌘${index + 1}`]),
-		);
-		previousRef.current = { workspaceIds, labels };
+		const labels = new Map<string, string>();
+		workspaceIds.forEach((workspaceId, index) => {
+			const display = shortcutDisplays[index];
+			if (display && display.keys[0] !== "Unassigned") {
+				labels.set(workspaceId, display.text);
+			}
+		});
+		previousRef.current = { workspaceIds, shortcutDisplays, labels };
 		return labels;
-	}, [workspaces]);
+	}, [workspaces, shortcutDisplays]);
 }
 
 interface UseDashboardSidebarShortcutsOptions {

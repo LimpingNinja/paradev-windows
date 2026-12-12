@@ -1009,6 +1009,9 @@ msgstr "{count} hosts executam um serviço de host mais antigo que este app"
 msgid "{count} selected"
 msgstr "{count} selecionadas"
 
+msgid "{count} unread"
+msgstr "{count} não lidos"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} variáveis não podem ser salvas. Veja as linhas destacadas"
 
@@ -12632,8 +12635,8 @@ msgstr "Marcando como pronto…"
 msgid "Match existing patterns"
 msgstr "Siga os padrões existentes"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Faz os atalhos seguirem os rótulos do seu teclado (ex.: ⌘Z sempre dispara na tecla marcada \"Z\" — a KeyY física no QWERTZ). Quando desligado, os atalhos ficam presos às posições físicas e ignoram a fonte de entrada atual."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Faz os atalhos seguirem os rótulos do seu teclado (ex.: {undoShortcut} sempre dispara na tecla marcada \"Z\" — a KeyY física no QWERTZ). Quando desligado, os atalhos ficam presos às posições físicas e ignoram a fonte de entrada atual."
 
 msgid "Max"
 msgstr "Máx."
@@ -18677,8 +18680,8 @@ msgstr "Salvar checkpoint"
 msgid "Save edits"
 msgstr "Salvar as edições"
 
-msgid "Save edits (⌘S)"
-msgstr "Salvar as edições (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Salvar as edições ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Salvar ambiente"
@@ -23300,6 +23303,9 @@ msgstr "Sem posição"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Sem classificação até que {0} dias tenham atividade."
+
+msgid "Unread activity"
+msgstr "Atividade não lida"
 
 msgid "Unresolve"
 msgstr "Reabrir"

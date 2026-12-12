@@ -19,6 +19,7 @@ import { distDirName } from "./scripts/dist-dir";
 import { LINUX_LIBC_DEPENDS } from "./scripts/linux-libc-floor";
 import { localizeMacDisplayName } from "./scripts/localize-display-name";
 import { normalizeLinuxFileModes } from "./scripts/normalize-linux-file-modes";
+import { STABLE_APP_ID } from "./src/shared/app-ids";
 
 const currentYear = new Date().getFullYear();
 const productName = pkg.productName;
@@ -57,7 +58,7 @@ const macElectronLanguages = SUPPORTED_LOCALES.flatMap((locale) => {
 });
 
 const config: Configuration = {
-	appId: "com.superset.desktop",
+	appId: STABLE_APP_ID,
 	productName: builderProductName({
 		productName,
 		legacyProductName: legacyAppName,
@@ -274,6 +275,13 @@ const config: Configuration = {
 
 	// Windows
 	win: {
+		files: [
+			{
+				from: join(pkg.resources, "build/icons"),
+				to: "resources/build/icons",
+				filter: ["icon.ico", "icon-canary.ico"],
+			},
+		],
 		...(existsSync(winIconPath) ? { icon: winIconPath } : {}),
 		target: [
 			{

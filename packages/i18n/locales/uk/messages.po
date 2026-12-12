@@ -1003,6 +1003,9 @@ msgstr "Хостів зі старішою службою хоста, ніж у 
 msgid "{count} selected"
 msgstr "Вибрано: {count}"
 
+msgid "{count} unread"
+msgstr "Непрочитаних: {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "Не можна зберегти змінні ({count}). Див. виділені рядки"
 
@@ -12626,8 +12629,8 @@ msgstr "Позначаємо як готовий…"
 msgid "Match existing patterns"
 msgstr "Дотримуватися наявних патернів"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Зіставляти комбінації клавіш із позначками на клавіатурі (наприклад, ⌘Z завжди спрацьовує на клавіші з позначкою «Z» — фізична KeyY на QWERTZ). Якщо вимкнено, комбінації прив'язані до фізичного розташування клавіш і не враховують поточне джерело введення."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Зіставляти комбінації клавіш із позначками на клавіатурі (наприклад, {undoShortcut} завжди спрацьовує на клавіші з позначкою «Z» — фізична KeyY на QWERTZ). Якщо вимкнено, комбінації прив'язані до фізичного розташування клавіш і не враховують поточне джерело введення."
 
 msgid "Max"
 msgstr "Макс."
@@ -18671,8 +18674,8 @@ msgstr "Зберегти контрольну точку"
 msgid "Save edits"
 msgstr "Зберегти правки"
 
-msgid "Save edits (⌘S)"
-msgstr "Зберегти правки (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Зберегти правки ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Зберегти середовище"
@@ -23294,6 +23297,9 @@ msgstr "Без рейтингу"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Без рейтингу, доки кількість днів із використанням не досягне {0}."
+
+msgid "Unread activity"
+msgstr "Непрочитана активність"
 
 msgid "Unresolve"
 msgstr "Позначити як невирішене"

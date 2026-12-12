@@ -1009,6 +1009,9 @@ msgstr "{count} máy chủ đang chạy dịch vụ máy chủ cũ hơn ứng d�
 msgid "{count} selected"
 msgstr "Đã chọn {count}"
 
+msgid "{count} unread"
+msgstr "{count} chưa đọc"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "Không thể lưu {count} biến. Xem các dòng được đánh dấu"
 
@@ -12632,8 +12635,8 @@ msgstr "Đang đánh dấu sẵn sàng…"
 msgid "Match existing patterns"
 msgstr "Bám theo mẫu hiện có"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Khớp phím tắt với ký tự in trên bàn phím của bạn (ví dụ ⌘Z luôn kích hoạt ở phím có nhãn \"Z\" — tức phím vật lý KeyY trên QWERTZ). Khi tắt, phím tắt gắn với vị trí phím vật lý và bỏ qua nguồn nhập hiện tại."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Khớp phím tắt với ký tự in trên bàn phím của bạn (ví dụ {undoShortcut} luôn kích hoạt ở phím có nhãn \"Z\" — tức phím vật lý KeyY trên QWERTZ). Khi tắt, phím tắt gắn với vị trí phím vật lý và bỏ qua nguồn nhập hiện tại."
 
 msgid "Max"
 msgstr "Tối đa"
@@ -18677,8 +18680,8 @@ msgstr "Lưu checkpoint"
 msgid "Save edits"
 msgstr "Lưu chỉnh sửa"
 
-msgid "Save edits (⌘S)"
-msgstr "Lưu chỉnh sửa (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Lưu chỉnh sửa ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Lưu môi trường"
@@ -23300,6 +23303,9 @@ msgstr "Chưa xếp hạng"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Chưa xếp hạng cho đến khi có {0} ngày hoạt động."
+
+msgid "Unread activity"
+msgstr "Hoạt động chưa đọc"
 
 msgid "Unresolve"
 msgstr "Bỏ giải quyết"

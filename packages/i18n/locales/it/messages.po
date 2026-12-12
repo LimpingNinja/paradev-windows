@@ -1009,6 +1009,9 @@ msgstr "{count} host eseguono un servizio host più vecchio di questa app"
 msgid "{count} selected"
 msgstr "{count} selezionate"
 
+msgid "{count} unread"
+msgstr "Non letti: {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} variabili non possono essere salvate. Vedi le righe evidenziate"
 
@@ -12632,8 +12635,8 @@ msgstr "Contrassegno come pronta…"
 msgid "Match existing patterns"
 msgstr "Segui i pattern esistenti"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Adatta le scorciatoie alle etichette della tua tastiera (es. ⌘Z si attiva sempre sul tasto etichettato \"Z\" — fisicamente KeyY su QWERTZ). Quando è disattivata, le scorciatoie sono ancorate alle posizioni fisiche dei tasti e ignorano la sorgente di input attuale."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Adatta le scorciatoie alle etichette della tua tastiera (es. {undoShortcut} si attiva sempre sul tasto etichettato \"Z\" — fisicamente KeyY su QWERTZ). Quando è disattivata, le scorciatoie sono ancorate alle posizioni fisiche dei tasti e ignorano la sorgente di input attuale."
 
 msgid "Max"
 msgstr "Max"
@@ -18677,8 +18680,8 @@ msgstr "Salva checkpoint"
 msgid "Save edits"
 msgstr "Salva le modifiche"
 
-msgid "Save edits (⌘S)"
-msgstr "Salva le modifiche (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Salva le modifiche ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Salva ambiente"
@@ -23300,6 +23303,9 @@ msgstr "Non classificato"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Non classificato finché {0} giorni non registrano attività."
+
+msgid "Unread activity"
+msgstr "Attività non letta"
 
 msgid "Unresolve"
 msgstr "Riapri"

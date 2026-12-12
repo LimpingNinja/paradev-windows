@@ -1009,6 +1009,9 @@ msgstr "{count} hôtes exécutent un service d'hôte plus ancien que cette appli
 msgid "{count} selected"
 msgstr "{count} sélectionnée(s)"
 
+msgid "{count} unread"
+msgstr "Non lus : {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} variables ne peuvent pas être enregistrées. Voir les lignes en surbrillance"
 
@@ -12632,8 +12635,8 @@ msgstr "Marquage comme prête…"
 msgid "Match existing patterns"
 msgstr "Suivre les modèles existants"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Faire correspondre les raccourcis aux libellés de votre clavier (par ex. ⌘Z se déclenche toujours sur la touche marquée « Z » — physiquement KeyY sur un clavier QWERTZ). Lorsque cette option est désactivée, les raccourcis sont liés aux positions physiques des touches et ignorent la source de saisie actuelle."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Faire correspondre les raccourcis aux libellés de votre clavier (par ex. {undoShortcut} se déclenche toujours sur la touche marquée « Z » — physiquement KeyY sur un clavier QWERTZ). Lorsque cette option est désactivée, les raccourcis sont liés aux positions physiques des touches et ignorent la source de saisie actuelle."
 
 msgid "Max"
 msgstr "Max"
@@ -18677,8 +18680,8 @@ msgstr "Enregistrer un point de contrôle"
 msgid "Save edits"
 msgstr "Enregistrer les modifications"
 
-msgid "Save edits (⌘S)"
-msgstr "Enregistrer les modifications (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Enregistrer les modifications ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Enregistrer l’environnement"
@@ -23300,6 +23303,9 @@ msgstr "Non classé"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Non classé tant que {0} jours n'ont pas d'activité."
+
+msgid "Unread activity"
+msgstr "Activité non lue"
 
 msgid "Unresolve"
 msgstr "Rouvrir"

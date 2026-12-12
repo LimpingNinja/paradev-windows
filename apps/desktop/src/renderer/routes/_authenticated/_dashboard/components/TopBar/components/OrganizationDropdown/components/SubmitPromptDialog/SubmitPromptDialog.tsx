@@ -13,7 +13,10 @@ import { Label } from "@superset/ui/label";
 import { toast } from "@superset/ui/sonner";
 import { Textarea } from "@superset/ui/textarea";
 import { useState } from "react";
+import { formatPrimaryModifierChord, PLATFORM } from "renderer/hotkeys";
 import { apiTrpcClient } from "renderer/lib/api-trpc-client";
+
+const SUBMIT_SHORTCUT = formatPrimaryModifierChord("enter", PLATFORM);
 
 interface SubmitPromptDialogProps {
 	open: boolean;
@@ -134,8 +137,9 @@ export function SubmitPromptDialog({
 							<Trans>Submit prompt</Trans>
 						)}
 						<span className="ml-2 inline-flex items-center gap-1 text-base font-mono tabular-nums opacity-80">
-							<span>⌘</span>
-							<span>↵</span>
+							{SUBMIT_SHORTCUT.keys.map((key) => (
+								<span key={key}>{key}</span>
+							))}
 						</span>
 					</Button>
 				</DialogFooter>
