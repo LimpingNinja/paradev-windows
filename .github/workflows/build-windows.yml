@@ -1,8 +1,6 @@
 name: Build Windows desktop and bridge
 
-# Unsigned x64 build. It uploads workflow artifacts only and never
-# publishes a release. Secrets are optional: the desktop falls back to its
-# public defaults, and the bridge treats an empty env value as unset.
+# Unsigned x64 build. Release-based runs publish after both artifacts upload.
 on:
   workflow_dispatch:
   workflow_call:
@@ -29,6 +27,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       upstream_commit: ${{ steps.upstream.outputs.commit }}
+      revision: ${{ steps.upstream.outputs.revision }}
     defaults:
       run:
         shell: pwsh
@@ -90,7 +89,8 @@ jobs:
             git diff --binary --full-index --no-renames "$1" "$2" -- . \
               ':(exclude).github/workflows/build-windows.yml' \
               ':(exclude).github/workflows/build-upstream-windows.yml' \
-              ':(exclude)scripts/release/plan-windows-builds.mjs'
+              ':(exclude)scripts/release/plan-windows-builds.mjs' \
+              ':(exclude)scripts/release/publish-windows-build.mjs'
           }
           create_patch "$WINDOWS_PORT_BASE" "$WINDOWS_COMMIT" > "$patches/windows.patch"
           version=${UPSTREAM_TAG#desktop-v}
@@ -229,12 +229,42 @@ jobs:
           if-no-files-found: error
 
   record:
-    if: inputs.upstream_tag != ''
+    if: inputs.upstream_tag != '' && github.repository == 'LimpingNinja/paradev-windows'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Checkout release tooling
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Download desktop build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-windows-x64-${{ needs.build.outputs.revision }}
+          path: release-assets/desktop
+
+      - name: Download bridge build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bridge-windows-x64-${{ needs.build.outputs.revision }}
+          path: release-assets/bridge
+
+      - name: Publish Windows revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
+          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
+          QOL_COMMIT: ${{ inputs.qol_commit }}
+          WINDOWS_REVISION: ${{ needs.build.outputs.revision }}
+        run: |
+          release_url=$(node scripts/release/publish-windows-build.mjs release-assets)
+          echo "[Windows release]($release_url)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record successful upstream build
         shell: bash
         env:
