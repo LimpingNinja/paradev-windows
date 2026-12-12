@@ -9,6 +9,7 @@ import {
 	resolveProjectConfig,
 } from "@superset/shared/project-config";
 import { resolveProjectConfigDir } from "@superset/shared/project-config/dir";
+import { getNativeWindowsShell } from "../../terminal/user-shell";
 import {
 	configEnvironment,
 	findTomlConfigPath,
@@ -325,31 +326,60 @@ export interface PhaseCommand {
 	cwd?: string;
 }
 
+function chainPowerShellCommands(commands: string[]): string {
+	return commands.reduceRight(
+		(next, command) => `${command}; if ($?) { ${next} }`,
+	);
+}
+
+function setPowerShellLocation(directory: string): string {
+	return `Set-Location -LiteralPath '${directory.replaceAll("'", "''")}'`;
+}
+
 /**
- * Phases as one `&&` chain. When they name different directories, each
+ * Phases chained so the next command only runs after success. When phases name different directories, each
  * command enters its own, resolved against `root`.
  */
 export function chainPhases(
 	phases: ResolvedPhase[],
 	root: string,
+	options: { shell?: string; after?: string } = {},
 ): PhaseCommand | null {
 	const active = phases.filter((phase) => phase.commands.length > 0);
 	if (active.length === 0) return null;
+	const powerShell =
+		getNativeWindowsShell(options.shell ?? "") === "powershell";
+	const after = options.after ? [options.after] : [];
 	const cwds = new Set(active.map((phase) => phase.cwd));
 	if (cwds.size === 1) {
 		const cwd = active[0]?.cwd;
+		const commands = [...active.flatMap((phase) => phase.commands), ...after];
 		return {
-			command: active.flatMap((phase) => phase.commands).join(" && "),
+			command: powerShell
+				? chainPowerShellCommands(commands)
+				: commands.join(" && "),
 			...(cwd && { cwd }),
 		};
 	}
+
+	if (powerShell) {
+		const restore = setPowerShellLocation(root);
+		const commands = active.flatMap((phase) => [
+			setPowerShellLocation(resolve(root, phase.cwd ?? ".")),
+			...phase.commands,
+		]);
+		if (after.length > 0) commands.push(restore, ...after);
+		return {
+			command: `try { ${chainPowerShellCommands(commands)} } finally { ${restore} }`,
+		};
+	}
+
+	const commands = active.flatMap((phase) => {
+		const dir = shellSingleQuote(resolve(root, phase.cwd ?? "."));
+		return phase.commands.map((command) => `(cd ${dir} && ${command})`);
+	});
 	return {
-		command: active
-			.flatMap((phase) => {
-				const dir = shellSingleQuote(resolve(root, phase.cwd ?? "."));
-				return phase.commands.map((command) => `(cd ${dir} && ${command})`);
-			})
-			.join(" && "),
+		command: [...commands, ...after].join(" && "),
 	};
 }
 

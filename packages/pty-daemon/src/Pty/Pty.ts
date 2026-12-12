@@ -71,7 +71,7 @@ class TreeKiller {
 	private ttyName: string | null = null;
 	private readonly knownPgids = new Set<number>();
 	private killChain: Promise<void> | null = null;
-	private readonly rootPid: number;
+	private readonly getRootPid: () => number;
 	private readonly isRootAlive: () => boolean;
 	/** Best-effort signal to the root process itself; must not throw. */
 	private readonly signalRoot: (signal: NodeJS.Signals) => void;
@@ -79,11 +79,11 @@ class TreeKiller {
 	// No parameter properties: the daemon runs under node's strip-only TS
 	// mode, which rejects them.
 	constructor(
-		rootPid: number,
+		getRootPid: () => number,
 		isRootAlive: () => boolean,
 		signalRoot: (signal: NodeJS.Signals) => void,
 	) {
-		this.rootPid = rootPid;
+		this.getRootPid = getRootPid;
 		this.isRootAlive = isRootAlive;
 		this.signalRoot = signalRoot;
 	}
@@ -94,7 +94,7 @@ class TreeKiller {
 	 * by every volley from its own table. Async — session-open path.
 	 */
 	async captureIdentity(): Promise<void> {
-		const { pgid, tty } = await getProcessGroupAndTty(this.rootPid);
+		const { pgid, tty } = await getProcessGroupAndTty(this.getRootPid());
 		if (tty !== null) this.ttyName = tty;
 		if (pgid !== null) this.knownPgids.add(pgid);
 	}
@@ -126,13 +126,14 @@ class TreeKiller {
 		signal: NodeJS.Signals,
 		table?: ProcessInfo[],
 	): { survivors: boolean } {
+		const rootPid = this.getRootPid();
 		const psTable = table ?? readProcessTable();
-		const rootRow = psTable.find((r) => r.pid === this.rootPid);
+		const rootRow = psTable.find((r) => r.pid === rootPid);
 		if (rootRow) {
 			if (rootRow.tty !== null) this.ttyName = rootRow.tty;
 			this.knownPgids.add(rootRow.pgid);
 		}
-		const targets = collectProcessSignalTargets(this.rootPid, {
+		const targets = collectProcessSignalTargets(rootPid, {
 			includeRoot: false,
 			// tty targeting only while the root is alive in this same snapshot:
 			// the kernel recycles the pty slot the moment the master fd closes,
@@ -169,14 +170,15 @@ class TreeKiller {
 		// Let the final volley's SIGKILLs land before declaring survivors.
 		await delay(300);
 		const finalTable = await readProcessTableAsync();
+		const rootPid = this.getRootPid();
 		if (finalTable === null) {
 			process.stderr.write(
-				`[pty-daemon] kill escalation for pid ${this.rootPid}: final ps failed, survivor state unknown\n`,
+				`[pty-daemon] kill escalation for pid ${rootPid}: final ps failed, survivor state unknown\n`,
 			);
 			return;
 		}
-		const finalRootRow = finalTable.find((r) => r.pid === this.rootPid);
-		const leftovers = collectProcessSignalTargets(this.rootPid, {
+		const finalRootRow = finalTable.find((r) => r.pid === rootPid);
+		const leftovers = collectProcessSignalTargets(rootPid, {
 			includeRoot: false,
 			ttyName: finalRootRow ? this.ttyName : null,
 			knownPgids: this.knownPgids,
@@ -184,7 +186,7 @@ class TreeKiller {
 		}).filter((t) => t.target === "pid");
 		if (leftovers.length > 0 || this.isRootAlive()) {
 			process.stderr.write(
-				`[pty-daemon] kill escalation for pid ${this.rootPid} left survivors: ` +
+				`[pty-daemon] kill escalation for pid ${rootPid} left survivors: ` +
 					`root=${this.isRootAlive()} pids=[${leftovers.map((t) => t.id).join(",")}]\n`,
 			);
 		}
@@ -242,7 +244,6 @@ export interface SpawnOptions {
 }
 
 class NodePtyAdapter implements Pty {
-	readonly pid: number;
 	meta: SessionMeta;
 	private term: nodePty.IPty;
 	private exited = false;
@@ -254,10 +255,9 @@ class NodePtyAdapter implements Pty {
 
 	constructor(term: nodePty.IPty, meta: SessionMeta) {
 		this.term = term;
-		this.pid = term.pid;
 		this.meta = meta;
 		this.killer = new TreeKiller(
-			this.pid,
+			() => this.pid,
 			() => !this.exited,
 			(sig) => {
 				try {
@@ -285,6 +285,11 @@ class NodePtyAdapter implements Pty {
 			this.dispose();
 			for (const cb of this.exitCallbacks) cb(this.exitInfo);
 		});
+	}
+
+	// ConPTY reports zero until node-pty has connected to the child.
+	get pid(): number {
+		return this.term.pid;
 	}
 
 	dispose(_options?: DisposeOptions): void {
@@ -502,7 +507,7 @@ class AdoptedPty implements Pty {
 		this.pid = pid;
 		this.meta = meta;
 		this.killer = new TreeKiller(
-			pid,
+			() => pid,
 			() => !this.exitFired && isPidAlive(pid),
 			(sig) => {
 				// No node-pty here — signal the adopted root directly.
@@ -669,7 +674,9 @@ export function adoptFromFd({ fd, pid, meta }: AdoptOptions): Pty {
 	// Windows ConPTY is a pair of pipe handles, not a tty, so the adapter
 	// below cannot represent it.
 	if (process.platform === "win32") {
-		throw new Error("adopting a PTY from an inherited fd is not supported on Windows");
+		throw new Error(
+			"adopting a PTY from an inherited fd is not supported on Windows",
+		);
 	}
 	if (!Number.isInteger(fd) || fd < 0) {
 		throw new Error(`invalid fd: ${fd}`);

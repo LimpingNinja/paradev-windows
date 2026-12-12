@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { SHELL_EXIT_MARKER_SCRIPT } from "@superset/shared/shell-exit-marker";
 import {
+	getNativeWindowsShell,
 	type ResolveConfiguredShellOptions,
 	resolveConfiguredShell,
 } from "./user-shell.ts";
@@ -147,16 +148,7 @@ export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 
 	// Windows shells take no POSIX login flags. cmd.exe and PowerShell load
 	// their profiles themselves; passing `-l` (or `-lc`) makes them exit.
-	if (
-		shellName === "cmd" ||
-		shellName === "cmd.exe" ||
-		shellName === "powershell" ||
-		shellName === "powershell.exe" ||
-		shellName === "pwsh" ||
-		shellName === "pwsh.exe"
-	) {
-		return [];
-	}
+	if (getNativeWindowsShell(shell)) return [];
 
 	if (shellName === "zsh") {
 		return ["-l"];
@@ -169,9 +161,7 @@ export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 			// slashes survive MSYS path translation, backslashes do not.
 			return [
 				"--rcfile",
-				process.platform === "win32"
-					? rcfile.replaceAll("\\", "/")
-					: rcfile,
+				process.platform === "win32" ? rcfile.replaceAll("\\", "/") : rcfile,
 			];
 		}
 		return ["-l"];

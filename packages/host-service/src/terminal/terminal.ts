@@ -94,6 +94,7 @@ import {
 	type TerminalSnapshot,
 } from "./terminal-mode-tracker.ts";
 import { reconstructTerminalTranscript } from "./terminal-transcript.ts";
+import { getNativeWindowsShell } from "./user-shell.ts";
 import { toWsCloseReason } from "./ws-close-reason.ts";
 
 /**
@@ -2621,6 +2622,9 @@ function queueInitialCommand(
 	if (session.initialCommandQueued || session.exited) return;
 	session.initialCommandQueued = true;
 	const commandText = initialCommand.replace(/[\r\n]+$/, "");
+	const nativeWindowsShell =
+		process.platform === "win32" &&
+		getNativeWindowsShell(session.launchShellName);
 	// Marker-backed shells can run interactive startup hooks that read or flush
 	// PTY input before the first prompt (direnv/devenv is one example). Wait for
 	// that prompt so the command cannot be consumed as startup input. Launches
@@ -2667,8 +2671,9 @@ function queueInitialCommand(
 		// to disk; only a short source line is typed.
 		let typedText = effectiveCommand;
 		if (
+			!nativeWindowsShell &&
 			Buffer.byteLength(effectiveCommand, "utf8") >
-			MAX_TYPED_INITIAL_COMMAND_BYTES
+				MAX_TYPED_INITIAL_COMMAND_BYTES
 		) {
 			const staged = stageInitialCommandScript(session, effectiveCommand);
 			if (staged) {
@@ -2679,21 +2684,20 @@ function queueInitialCommand(
 		// A grace-window timeout typed on learned evidence alone — no marker, no
 		// observed prompt — so startup may still be reading stdin. That path
 		// must verify its own echo instead of trusting the write.
+		const probe = nativeWindowsShell ? null : commandEchoProbe(typedText);
 		if (
 			session.shellReadyState === "timed_out" &&
-			session.usedMissingMarkerGrace
+			session.usedMissingMarkerGrace &&
+			probe
 		) {
-			const probe = commandEchoProbe(typedText);
-			if (probe) {
-				void typeInitialCommandVerifyingEcho(
-					session,
-					typedText,
-					probe,
-					dropStagedFiles,
-					isDefunct,
-				);
-				return;
-			}
+			void typeInitialCommandVerifyingEcho(
+				session,
+				typedText,
+				probe,
+				dropStagedFiles,
+				isDefunct,
+			);
+			return;
 		}
 		// No marker was ever expected for this launch (unwrapped bash, sh/ksh,
 		// nushell): quiesce, type, and echo-verify instead of typing blind into
@@ -2703,7 +2707,7 @@ function queueInitialCommand(
 			void typeInitialCommandUngated(
 				session,
 				typedText,
-				commandEchoProbe(typedText),
+				probe,
 				dropStagedFiles,
 				isDefunct,
 			);
@@ -3463,7 +3467,11 @@ async function createTerminalSessionUnlocked({
 	};
 	reclaimSession = session;
 	sessions.set(terminalId, session);
-	portManager.upsertSession(terminalId, workspaceId, pty.pid);
+	portManager.upsertSession(
+		terminalId,
+		workspaceId,
+		pty.pid > 0 ? pty.pid : null,
+	);
 	if (session.listed) announceListed(session);
 
 	if (session.shellReadyState === "pending") {
@@ -3482,6 +3490,7 @@ async function createTerminalSessionUnlocked({
 		);
 	}
 
+	let pidRefreshPending = false;
 	// Replay carries screen contents; the following checkpoint restores modes
 	// even when the program set them before the retained output begins.
 	session.unsubscribeDaemon = daemon.subscribe(
@@ -3492,6 +3501,33 @@ async function createTerminalSessionUnlocked({
 				session.modeTracker.restoreModes(modes);
 			},
 			onOutput(chunk) {
+				if (
+					process.platform === "win32" &&
+					pty.pid <= 0 &&
+					!pidRefreshPending
+				) {
+					pidRefreshPending = true;
+					void daemon
+						.list()
+						.then((entries) => {
+							const live = entries.find(
+								(entry) =>
+									entry.id === terminalId && entry.alive && entry.pid > 0,
+							);
+							if (
+								!live ||
+								sessions.get(terminalId) !== session ||
+								session.exited
+							)
+								return;
+							pty.pid = live.pid;
+							portManager.upsertSession(terminalId, workspaceId, live.pid);
+						})
+						.catch(() => {})
+						.finally(() => {
+							pidRefreshPending = false;
+						});
+				}
 				// Bytes flow daemon → host → xterm without UTF-8 decoding;
 				// per-chunk `.toString("utf8")` here would mangle codepoints
 				// straddling chunk boundaries. (See no-encoding-hops.test.ts.)
