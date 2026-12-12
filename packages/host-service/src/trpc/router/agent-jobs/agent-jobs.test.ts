@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { AgentJobRunner } from "../../../runtime/agent-jobs";
 import type { HostServiceContext } from "../../../types";
 import { agentJobsRouter } from "./agent-jobs";
@@ -29,8 +29,8 @@ beforeEach(() => {
 	});
 });
 
-afterEach(() => {
-	runner.stopAll();
+afterEach(async () => {
+	await runner.stopAll();
 	rmSync(root, { recursive: true, force: true });
 	rmSync(cwd, { recursive: true, force: true });
 });
@@ -61,7 +61,7 @@ describe("agentJobs router", () => {
 			text += out.chunk;
 		}
 		expect(out.status).toBe("done");
-		expect(text.trim().endsWith(cwd.split("/").pop() ?? "")).toBe(true);
+		expect(text.trim().endsWith(basename(cwd))).toBe(true);
 	});
 
 	it("reads and writes files by absolute path", async () => {
