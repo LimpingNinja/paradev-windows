@@ -9,7 +9,7 @@ import { createTrpcContext } from "lib/trpc/context";
 import { createAppRouter } from "lib/trpc/routers";
 import { getProductDisplayName } from "main/lib/app-display-name";
 import { resolveDevWorkspaceName } from "main/lib/dev-workspace-name";
-import { getIconPath } from "main/lib/dock-icon";
+import { applyTaskbarBadge, getIconPath } from "main/lib/dock-icon";
 import { isExpectedRendererExit } from "main/lib/renderer-exit";
 import {
 	APP_PARTITION,
@@ -316,6 +316,8 @@ export async function createPlatformWindow({
 
 	registerWindow({ window, orgId, key: key ?? randomUUID() });
 	window.on("focus", () => markFocused(window.id));
+	// The taskbar button, and with it the overlay, exists only once shown.
+	window.on("show", () => applyTaskbarBadge(window));
 
 	attachEditContextMenu(window.webContents);
 

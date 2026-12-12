@@ -12,6 +12,7 @@ import {
 	signalProcessTargets,
 } from "../process-tree.ts";
 import type { SessionMeta } from "../protocol/index.ts";
+import { ptySpawnArgs } from "../pty-args.ts";
 
 const KILL_ESCALATION_TIMEOUT_MS = 1000;
 /**
@@ -207,6 +208,13 @@ export interface DisposeOptions {
 export interface Pty {
 	readonly pid: number;
 	readonly meta: SessionMeta;
+	/**
+	 * Settles once `pid` is usable. ConPTY reports the shell pid after spawn
+	 * returns, so Windows adapters expose this and the Server holds `open-ok`
+	 * until it settles. It never rejects: an early exit or the pid timeout
+	 * also settle it, and the caller decides from `pid` and the session state.
+	 */
+	readonly ready?: Promise<void>;
 	write(data: Buffer): void;
 	resize(cols: number, rows: number): void;
 	kill(signal?: NodeJS.Signals): void;
@@ -243,8 +251,39 @@ export interface SpawnOptions {
 	meta: SessionMeta;
 }
 
+const WINDOWS_PID_POLL_MS = 10;
+const WINDOWS_PID_TIMEOUT_MS = 5_000;
+
+/**
+ * ConPTY connects to the child after `nodePty.spawn` returns, so `pid` reads
+ * 0 until then. Poll until the pid lands, the shell exits, or the timeout
+ * passes; on timeout the caller still proceeds with pid 0 rather than
+ * wedging the open. The poll timer is unref'd so a held `ready` never keeps
+ * a shutting-down daemon alive on its own.
+ */
+export async function waitForWindowsPid(
+	term: { pid: number },
+	hasExited: () => boolean,
+	timeoutMs: number = WINDOWS_PID_TIMEOUT_MS,
+	pollMs: number = WINDOWS_PID_POLL_MS,
+): Promise<void> {
+	const deadline = Date.now() + timeoutMs;
+	while (term.pid <= 0 && !hasExited() && Date.now() < deadline) {
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, pollMs);
+			timer.unref();
+		});
+	}
+	if (term.pid <= 0 && !hasExited()) {
+		process.stderr.write(
+			`[pty-daemon] ConPTY pid not reported within ${timeoutMs}ms; continuing with pid 0\n`,
+		);
+	}
+}
+
 class NodePtyAdapter implements Pty {
 	meta: SessionMeta;
+	readonly ready: Promise<void> | undefined;
 	private term: nodePty.IPty;
 	private exited = false;
 	private readonly killer: TreeKiller;
@@ -252,19 +291,27 @@ class NodePtyAdapter implements Pty {
 		null;
 	private exitCallbacks: PtyOnExit[] = [];
 	private disposed = false;
+	private nativeKillSent = false;
 
 	constructor(term: nodePty.IPty, meta: SessionMeta) {
 		this.term = term;
 		this.meta = meta;
+		this.ready =
+			process.platform === "win32"
+				? waitForWindowsPid(term, () => this.exited || this.disposed)
+				: undefined;
 		this.killer = new TreeKiller(
 			() => this.pid,
 			() => !this.exited,
 			(sig) => {
+				// WindowsTerminal.kill(signal) throws for any signal; the
+				// no-argument form closes the console and terminates the shell.
+				if (process.platform === "win32") {
+					this.killNativeTerminal();
+					return;
+				}
 				try {
-					// WindowsTerminal.kill(signal) throws for any signal; the
-					// no-argument form closes the console and terminates the shell.
-					if (process.platform === "win32") this.term.kill();
-					else this.term.kill(sig);
+					this.term.kill(sig);
 				} catch {
 					// PTY root may have already exited; detached targets still matter.
 				}
@@ -292,12 +339,34 @@ class NodePtyAdapter implements Pty {
 		return this.term.pid;
 	}
 
+	/**
+	 * The one native Windows kill. node-pty's ConPTY agent frees the native
+	 * pty on kill, so a second call (kill then destroy, which kills again,
+	 * or a repeated close) corrupts the heap and crashes the daemon.
+	 */
+	private killNativeTerminal(): void {
+		if (this.nativeKillSent) return;
+		this.nativeKillSent = true;
+		try {
+			this.term.kill();
+		} catch {
+			// PTY root may have already exited; detached targets still matter.
+		}
+	}
+
 	dispose(_options?: DisposeOptions): void {
 		if (this.disposed) return;
 		this.disposed = true;
 		// Keep TreeKiller's escalation chain intact. A root shell can exit while
 		// a detached descendant that ignored SIGHUP is still alive; the kill
 		// chain's later snapshots are what find and reap those survivors.
+		if (process.platform === "win32") {
+			// WindowsTerminal.destroy() only defers to kill(), and the native
+			// kill above is the full teardown. A shell that already exited
+			// released its handles on node-pty's exit path.
+			if (!this.exited) this.killNativeTerminal();
+			return;
+		}
 		try {
 			// UnixTerminal.destroy() closes the read socket/master fd and its
 			// write stream. node-pty omits destroy() from IPty's public typings.
@@ -420,7 +489,7 @@ export function spawn({ meta }: SpawnOptions): Pty {
 	}
 	let term: nodePty.IPty;
 	try {
-		term = nodePty.spawn(meta.shell, meta.argv, {
+		term = nodePty.spawn(meta.shell, ptySpawnArgs(meta.shell, meta.argv), {
 			name: "xterm-256color",
 			cols: meta.cols,
 			rows: meta.rows,

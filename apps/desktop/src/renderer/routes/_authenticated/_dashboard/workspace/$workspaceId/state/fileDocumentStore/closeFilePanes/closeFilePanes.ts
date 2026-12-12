@@ -1,4 +1,5 @@
 import type { WorkspaceStore } from "@superset/panes";
+import { isPathInside, isSamePath } from "shared/absolute-paths";
 import type { StoreApi } from "zustand/vanilla";
 import type { FilePaneData, PaneViewerData } from "../../../types";
 
@@ -13,8 +14,8 @@ export function closeFilePanes(
 			if (pane.kind !== "file") continue;
 			const { filePath } = pane.data as FilePaneData;
 			const deleted =
-				filePath === absolutePath ||
-				(isDirectory && filePath.startsWith(`${absolutePath}/`));
+				isSamePath(filePath, absolutePath) ||
+				(isDirectory && isPathInside(absolutePath, filePath));
 			if (deleted) state.closePane({ tabId: tab.id, paneId: pane.id });
 		}
 	}

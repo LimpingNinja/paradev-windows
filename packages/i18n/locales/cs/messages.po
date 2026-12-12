@@ -1009,6 +1009,9 @@ msgstr "{count} hostitelů používá starší službu hostitele než tato aplik
 msgid "{count} selected"
 msgstr "Vybráno: {count}"
 
+msgid "{count} unread"
+msgstr "Nepřečteno: {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "Proměnné nelze uložit ({count}). Podívejte se na zvýrazněné řádky"
 
@@ -11089,6 +11092,9 @@ msgstr "Nainstalovat Command Line Tools"
 msgid "Install failed"
 msgstr "Instalace selhala"
 
+msgid "Install Git"
+msgstr "Nainstalovat Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Nejdřív nainstalujte Git. Viz zprávu výše."
 
@@ -11133,6 +11139,9 @@ msgstr "Nainstalujte aktualizaci. Relace poběží dál"
 
 msgid "Install them in any coding agent:"
 msgstr "Nainstalujte je do libovolného programovacího agenta:"
+
+msgid "Install with winget"
+msgstr "Nainstalovat pomocí winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Instalujte, autorizujte a omezujte MCP servery napříč všemi pracovními prostory z jednoho místa, s centrálním OAuth."
@@ -12632,8 +12641,8 @@ msgstr "Označuje se jako připravený…"
 msgid "Match existing patterns"
 msgstr "Dodrž stávající vzory"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Přiřadit zkratky k popiskům na vaší klávesnici (např. ⌘Z se vždy spustí na klávese označené „Z“ — fyzicky KeyY na QWERTZ). Když je vypnuto, zkratky se vážou k fyzickým pozicím kláves a ignorují aktuální vstupní zdroj."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Přiřadit zkratky k popiskům na vaší klávesnici (např. {undoShortcut} se vždy spustí na klávese označené „Z“ — fyzicky KeyY na QWERTZ). Když je vypnuto, zkratky se vážou k fyzickým pozicím kláves a ignorují aktuální vstupní zdroj."
 
 msgid "Max"
 msgstr "Max"
@@ -18677,8 +18686,8 @@ msgstr "Uložit checkpoint"
 msgid "Save edits"
 msgstr "Uložit úpravy"
 
-msgid "Save edits (⌘S)"
-msgstr "Uložit úpravy (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Uložit úpravy ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Uložit prostředí"
@@ -23300,6 +23309,9 @@ msgstr "Bez pořadí"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Bez pořadí, dokud nebude dní s aktivitou: {0}."
+
+msgid "Unread activity"
+msgstr "Nepřečtená aktivita"
 
 msgid "Unresolve"
 msgstr "Zrušit vyřešení"

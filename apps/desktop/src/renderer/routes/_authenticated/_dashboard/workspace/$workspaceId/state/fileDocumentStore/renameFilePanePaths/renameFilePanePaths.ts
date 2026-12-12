@@ -1,5 +1,6 @@
 import type { WorkspaceStore } from "@superset/panes";
 import type { FsWatchEvent } from "@superset/workspace-fs/client";
+import { isPathInside, isSamePath } from "shared/absolute-paths";
 import type { StoreApi } from "zustand/vanilla";
 import type { FilePaneData, PaneViewerData } from "../../../types";
 
@@ -15,10 +16,10 @@ export function renameFilePanePaths(
 			const data = pane.data as FilePaneData;
 			const source = data.filePath;
 			if (
-				source !== event.oldAbsolutePath &&
+				!isSamePath(source, event.oldAbsolutePath) &&
 				!(
 					event.isDirectory === true &&
-					source.startsWith(`${event.oldAbsolutePath}/`)
+					isPathInside(event.oldAbsolutePath, source)
 				)
 			)
 				continue;

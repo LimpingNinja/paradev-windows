@@ -1,6 +1,6 @@
 export { HotkeyLabel } from "./components/HotkeyLabel";
 export { HotkeyTooltip } from "./components/HotkeyTooltip";
-export { formatHotkeyDisplay } from "./display";
+export { formatHotkeyDisplay, formatPrimaryModifierChord } from "./display";
 export {
 	getBinding,
 	getDispatchChord,
@@ -9,6 +9,7 @@ export {
 	useFormatBinding,
 	useHotkey,
 	useHotkeyDisplay,
+	useHotkeyDisplays,
 	useRecordHotkeys,
 } from "./hooks";
 export { HOTKEYS, type HotkeyId, PLATFORM } from "./registry";

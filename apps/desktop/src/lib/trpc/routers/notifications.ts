@@ -4,6 +4,7 @@ import type {
 	Notification as ElectronNotification,
 } from "electron";
 import { app, Notification } from "electron";
+import { flashForAttention } from "main/lib/attention-flash";
 import { setBadgeCount } from "main/lib/dock-icon";
 import { notificationsEmitter } from "main/lib/notifications/server";
 import { NOTIFICATION_EVENTS } from "shared/constants";
@@ -50,7 +51,7 @@ const showNativeInputSchema = z.object({
 	id: z.string().min(1).optional(),
 	/** Stacks a conversation's notifications; `closeGroup` removes them. */
 	groupId: z.string().min(1).optional(),
-	/** Adds an inline Reply; `replyTarget` comes back with the typed text. */
+	/** macOS: adds an inline Reply; `replyTarget` comes back with the typed text. */
 	replyTarget: z.string().min(1).optional(),
 });
 type ShowNativeInput = z.infer<typeof showNativeInputSchema>;
@@ -102,6 +103,9 @@ export const createNotificationsRouter = (
 					return { success: false as const, reason: "unsupported" as const };
 				}
 
+				// Only macOS has an inline reply; elsewhere a click opens the conversation.
+				const replyTarget =
+					process.platform === "darwin" ? input.replyTarget : undefined;
 				const notification = new Notification({
 					title: input.title,
 					subtitle: process.platform === "darwin" ? input.subtitle : undefined,
@@ -112,12 +116,11 @@ export const createNotificationsRouter = (
 					silent: input.silent,
 					id: input.id,
 					groupId: input.groupId,
-					hasReply: input.replyTarget !== undefined,
+					hasReply: replyTarget !== undefined,
 				});
 				const key = getNativeNotificationKey(input);
 				trackNativeNotification(key, notification);
 
-				const { replyTarget } = input;
 				if (replyTarget) {
 					notification.on("reply", (details) => {
 						const text = details.reply.trim();
@@ -144,6 +147,10 @@ export const createNotificationsRouter = (
 				});
 
 				notification.show();
+				if (process.platform === "win32") {
+					const window = getWindow();
+					if (window) flashForAttention(window, { untilFocused: false });
+				}
 				return { success: true as const };
 			}),
 
@@ -156,10 +163,15 @@ export const createNotificationsRouter = (
 				return { success: true as const };
 			}),
 
-		/** macOS only: once, or until the app is focused. */
+		/** Once, or until the app is focused: bounces the Dock on macOS, flashes the taskbar button on Windows. */
 		bounceDock: publicProcedure
 			.input(z.object({ untilFocused: z.boolean() }))
 			.mutation(({ input }) => {
+				if (process.platform === "win32") {
+					const window = getWindow();
+					if (window) flashForAttention(window, input);
+					return { success: true as const };
+				}
 				app.dock?.bounce(input.untilFocused ? "critical" : "informational");
 				return { success: true as const };
 			}),
@@ -168,7 +180,7 @@ export const createNotificationsRouter = (
 			.input(
 				z.object({
 					count: z.number().int().min(0),
-					/** A dot when the count is 0; macOS only. */
+					/** A dot when the count is 0; macOS and Windows only. */
 					dot: z.boolean().optional(),
 				}),
 			)

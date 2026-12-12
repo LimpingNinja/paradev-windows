@@ -1,1 +1,5 @@
-export { useFormatBinding, useHotkeyDisplay } from "./useHotkeyDisplay";
+export {
+	useFormatBinding,
+	useHotkeyDisplay,
+	useHotkeyDisplays,
+} from "./useHotkeyDisplay";

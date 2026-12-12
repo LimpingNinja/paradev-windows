@@ -15,6 +15,7 @@ import { externalUrlLogLabel, isSafeExternalUrl } from "main/lib/safe-url";
 import { z } from "zod";
 import { publicProcedure, router } from "../..";
 import {
+	appNotInstalledError,
 	type ExternalApp,
 	getAppCommand,
 	pathIsMissing,
@@ -99,16 +100,19 @@ async function openPathInApp(
 
 	const candidates = getAppCommand(app, filePath);
 	if (candidates) {
+		if (candidates.length === 0) {
+			throw appNotInstalledError(app, `${app} is not installed.`);
+		}
 		let lastError: Error | undefined;
-		for (const cmd of candidates) {
+		for (const { command, args, ...options } of candidates) {
 			try {
-				await spawnAsync(cmd.command, cmd.args);
+				await spawnAsync(command, args, options);
 				return;
 			} catch (error) {
 				lastError = error instanceof Error ? error : new Error(String(error));
 				if (candidates.length > 1) {
 					console.warn(
-						`[external/openInApp] ${cmd.args[1]} not found, trying next candidate`,
+						`[external/openInApp] ${command} ${args[1] ?? ""} failed, trying next candidate`,
 					);
 				}
 			}

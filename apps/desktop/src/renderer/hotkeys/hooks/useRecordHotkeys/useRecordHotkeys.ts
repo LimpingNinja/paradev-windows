@@ -107,15 +107,27 @@ const OS_RESERVED: Record<Platform, Set<string>> = {
 			"alt+f4",
 			"alt+tab",
 			"ctrl+alt+delete",
+			"ctrl+shift+escape", // Task Manager
+			"ctrl+escape", // Start menu
+			"meta+a", // Quick Settings
 			"meta+d", // Show desktop
 			"meta+e", // Explorer
+			"meta+i", // Settings
 			"meta+l", // Lock
+			"meta+period", // Emoji panel
 			"meta+r", // Run
+			"meta+shift+s", // Snipping Tool
 			"meta+tab", // Task view
+			"meta+v", // Clipboard history
+			"meta+x", // Quick Link menu
 		].map(canonicalizeChord),
 	),
 	linux: new Set(["alt+f4", "alt+tab"].map(canonicalizeChord)),
 };
+
+export function isOsReservedChord(keys: string, platform: Platform): boolean {
+	return OS_RESERVED[platform].has(canonicalizeChord(keys));
+}
 
 function isMacAltOnlyChord(canonical: string): boolean {
 	const mods = new Set(canonical.split("+").slice(0, -1));
@@ -135,7 +147,7 @@ function checkReserved(
 			),
 			severity: "error",
 		};
-	if (OS_RESERVED[PLATFORM].has(canonical))
+	if (isOsReservedChord(canonical, PLATFORM))
 		return {
 			reason: i18n._(
 				msg({

@@ -1,8 +1,25 @@
 import { describe, expect, it } from "bun:test";
-import { createScanState, scanForShellReady } from "./shell-ready-scanner";
+import {
+	createScanState,
+	scanForShellReady,
+	shellNameOf,
+} from "./shell-ready-scanner";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+describe("shellNameOf", () => {
+	it("strips directories, .exe and case on both separators", () => {
+		expect(shellNameOf("/bin/zsh")).toBe("zsh");
+		expect(
+			shellNameOf(
+				"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+			),
+		).toBe("powershell");
+		expect(shellNameOf("PwSh.EXE")).toBe("pwsh");
+		expect(shellNameOf("cmd.exe")).toBe("cmd");
+	});
+});
 
 describe("shell-ready scanner (bytes)", () => {
 	it("strips the OSC 133;A marker from a single chunk", () => {

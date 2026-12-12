@@ -1,7 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "@superset/ui/button";
 import { Spinner } from "@superset/ui/spinner";
+import { useState } from "react";
+import { electronTrpc } from "renderer/lib/electron-trpc";
+import { WingetGitInstallDialog } from "../../../components/WingetGitInstallDialog";
 import { useCommandLineToolsInstall } from "../../../hooks/useCommandLineToolsInstall";
+
+const isWindows = navigator.platform.toLowerCase().startsWith("win");
 
 const GIT_DOWNLOAD_URL = "https://git-scm.com/downloads";
 const GIT_MAC_DOWNLOAD_URL = "https://git-scm.com/downloads/mac";
@@ -24,24 +29,51 @@ export function GitMissingNotice({
 	const { t } = useLingui();
 	const { phase, openInstaller, isRequesting } =
 		useCommandLineToolsInstall(installerRunning);
+	const [wingetDialogOpen, setWingetDialogOpen] = useState(false);
+	const { data: packageManager } = electronTrpc.system.detectBrew.useQuery(
+		undefined,
+		{ enabled: isWindows && !needsCommandLineTools },
+	);
+	const wingetAvailable =
+		isWindows &&
+		packageManager?.manager === "winget" &&
+		packageManager.installed;
 
 	if (!needsCommandLineTools) {
 		return (
-			<NoticeRow
-				title={t`Paradev needs Git to add a project.`}
-				detail={error ?? t`Install Git, then come back.`}
-				actions={
-					!error && (
-						<Button
-							size="sm"
-							className="shrink-0"
-							onClick={() => openExternal(GIT_DOWNLOAD_URL)}
-						>
-							{t`Get Git`}
-						</Button>
-					)
-				}
-			/>
+			<>
+				<NoticeRow
+					title={t`Paradev needs Git to add a project.`}
+					detail={error ?? t`Install Git, then come back.`}
+					actions={
+						!error && (
+							<>
+								{wingetAvailable && (
+									<Button
+										size="sm"
+										className="shrink-0"
+										onClick={() => setWingetDialogOpen(true)}
+									>
+										{t`Install with winget`}
+									</Button>
+								)}
+								<Button
+									size="sm"
+									variant={wingetAvailable ? "ghost" : "default"}
+									className="shrink-0"
+									onClick={() => openExternal(GIT_DOWNLOAD_URL)}
+								>
+									{t`Get Git`}
+								</Button>
+							</>
+						)
+					}
+				/>
+				<WingetGitInstallDialog
+					open={wingetDialogOpen}
+					onOpenChange={setWingetDialogOpen}
+				/>
+			</>
 		);
 	}
 

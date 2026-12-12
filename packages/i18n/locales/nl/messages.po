@@ -1009,6 +1009,9 @@ msgstr "{count} hosts draaien een oudere hostservice dan deze app"
 msgid "{count} selected"
 msgstr "{count} geselecteerd"
 
+msgid "{count} unread"
+msgstr "{count} ongelezen"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} variabelen kunnen niet worden opgeslagen. Zie de gemarkeerde rijen"
 
@@ -11089,6 +11092,9 @@ msgstr "Command Line Tools installeren"
 msgid "Install failed"
 msgstr "Installeren mislukt"
 
+msgid "Install Git"
+msgstr "Git installeren"
+
 msgid "Install Git first. See the message above."
 msgstr "Installeer eerst Git. Zie het bericht hierboven."
 
@@ -11133,6 +11139,9 @@ msgstr "Installeer de update. Sessies blijven actief"
 
 msgid "Install them in any coding agent:"
 msgstr "Installeer ze in elke codeeragent:"
+
+msgid "Install with winget"
+msgstr "Installeren met winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Installeer, autoriseer en begrens MCP-servers voor al je werkruimtes vanaf één plek, met centrale OAuth."
@@ -12632,8 +12641,8 @@ msgstr "Markeren als klaar…"
 msgid "Match existing patterns"
 msgstr "Volg bestaande patronen"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Koppel sneltoetsen aan de opschriften op je toetsenbord (bijv. ⌘Z werkt altijd op de toets met \"Z\" — fysiek KeyY op QWERTZ). Staat dit uit, dan zijn sneltoetsen aan fysieke toetsposities gekoppeld en negeren ze de huidige invoerbron."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Koppel sneltoetsen aan de opschriften op je toetsenbord (bijv. {undoShortcut} werkt altijd op de toets met \"Z\" — fysiek KeyY op QWERTZ). Staat dit uit, dan zijn sneltoetsen aan fysieke toetsposities gekoppeld en negeren ze de huidige invoerbron."
 
 msgid "Max"
 msgstr "Max"
@@ -18677,8 +18686,8 @@ msgstr "Checkpoint opslaan"
 msgid "Save edits"
 msgstr "Bewerkingen opslaan"
 
-msgid "Save edits (⌘S)"
-msgstr "Bewerkingen opslaan (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Bewerkingen opslaan ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Omgeving opslaan"
@@ -23300,6 +23309,9 @@ msgstr "Geen positie"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Geen positie tot {0} dagen gebruik tonen."
+
+msgid "Unread activity"
+msgstr "Ongelezen activiteit"
 
 msgid "Unresolve"
 msgstr "Heropenen"

@@ -38,8 +38,13 @@ const frames: FrameRequestCallback[] = [];
 const originalFrame = globalThis.requestAnimationFrame;
 const expandProject = mock(() => {});
 const expandSection = mock(() => {});
+const jumpDisplays = Array.from({ length: 9 }, (_, index) => ({
+	keys: ["⌘", `${index + 1}`],
+	text: `⌘${index + 1}`,
+}));
 mock.module("renderer/hotkeys", () => ({
 	useHotkey: (id: string, callback: () => void) => hotkeys.set(id, callback),
+	useHotkeyDisplays: () => jumpDisplays,
 }));
 mock.module("@tanstack/react-router", () => ({
 	useRouter: () => router,

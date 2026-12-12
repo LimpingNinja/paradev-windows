@@ -1009,6 +1009,9 @@ msgstr "{count}개의 호스트가 이 앱보다 오래된 호스트 서비스�
 msgid "{count} selected"
 msgstr "{count}개 선택됨"
 
+msgid "{count} unread"
+msgstr "읽지 않음 {count}개"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "변수 {count}개를 저장할 수 없습니다. 강조 표시된 행을 확인하세요"
 
@@ -11089,6 +11092,9 @@ msgstr "Command Line Tools 설치"
 msgid "Install failed"
 msgstr "설치 실패"
 
+msgid "Install Git"
+msgstr "Git 설치"
+
 msgid "Install Git first. See the message above."
 msgstr "먼저 Git을 설치하세요. 위의 메시지를 참고하세요."
 
@@ -11133,6 +11139,9 @@ msgstr "업데이트를 설치합니다. 세션은 계속 실행됩니다"
 
 msgid "Install them in any coding agent:"
 msgstr "어떤 코딩 에이전트에든 설치하세요:"
+
+msgid "Install with winget"
+msgstr "winget으로 설치"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "모든 워크스페이스의 MCP 서버를 한곳에서 설치하고, 인증하고, 범위를 지정하세요. OAuth도 중앙에서 관리합니다."
@@ -12632,8 +12641,8 @@ msgstr "준비 완료로 표시하는 중…"
 msgid "Match existing patterns"
 msgstr "기존 패턴을 따라 주세요"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "키보드에 인쇄된 문자에 맞춰 단축키를 매핑합니다(예: ⌘Z는 항상 \"Z\"라고 적힌 키에서 동작하며, QWERTZ에서는 물리 키 KeyY입니다). 끄면 단축키가 물리적 키 위치에 고정되며 현재 입력 소스를 무시합니다."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "키보드에 인쇄된 문자에 맞춰 단축키를 매핑합니다(예: {undoShortcut}은(는) 항상 \"Z\"라고 적힌 키에서 동작하며, QWERTZ에서는 물리 키 KeyY입니다). 끄면 단축키가 물리적 키 위치에 고정되며 현재 입력 소스를 무시합니다."
 
 msgid "Max"
 msgstr "최대"
@@ -18677,8 +18686,8 @@ msgstr "체크포인트 저장"
 msgid "Save edits"
 msgstr "편집 저장"
 
-msgid "Save edits (⌘S)"
-msgstr "편집 저장 (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "편집 저장 ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "환경 저장"
@@ -23300,6 +23309,9 @@ msgstr "순위 없음"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "{0}일치 사용 기록이 쌓이기 전까지는 순위가 없습니다."
+
+msgid "Unread activity"
+msgstr "읽지 않은 활동"
 
 msgid "Unresolve"
 msgstr "해결 취소"

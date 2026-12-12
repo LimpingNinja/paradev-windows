@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { formatHotkeyDisplay, glyphForCode } from "./display";
+import {
+	formatHotkeyDisplay,
+	formatPrimaryModifierChord,
+	glyphForCode,
+} from "./display";
 
 describe("formatHotkeyDisplay", () => {
 	it("formats a mac chord with modifier glyphs and no separator", () => {
@@ -142,6 +146,29 @@ describe("formatHotkeyDisplay — layout-aware", () => {
 		// special keys since glyphForCode returns null for them.
 		const weird = new Map<string, string>([["Enter", "X"]]);
 		expect(formatHotkeyDisplay("meta+enter", "mac", weird).text).toBe("⌘↵");
+	});
+
+	it("formats hand-coded primary-modifier shortcuts per platform", () => {
+		expect(formatPrimaryModifierChord("s", "mac").text).toBe("⌘S");
+		expect(formatPrimaryModifierChord("enter", "windows").text).toBe(
+			"Ctrl+Enter",
+		);
+	});
+
+	it("spells out special keys on Windows and Linux", () => {
+		expect(formatHotkeyDisplay("ctrl+enter", "windows").text).toBe(
+			"Ctrl+Enter",
+		);
+		expect(formatHotkeyDisplay("ctrl+shift+esc", "windows").keys).toEqual([
+			"Ctrl",
+			"Shift",
+			"Esc",
+		]);
+		expect(formatHotkeyDisplay("alt+backspace", "linux").text).toBe(
+			"Alt+Backspace",
+		);
+		expect(formatHotkeyDisplay("ctrl+tab", "windows").text).toBe("Ctrl+Tab");
+		expect(formatHotkeyDisplay("ctrl+arrowup", "windows").text).toBe("Ctrl+↑");
 	});
 
 	it("falls back to KEY_DISPLAY when layoutMap is missing the code (e.g. Numpad)", () => {

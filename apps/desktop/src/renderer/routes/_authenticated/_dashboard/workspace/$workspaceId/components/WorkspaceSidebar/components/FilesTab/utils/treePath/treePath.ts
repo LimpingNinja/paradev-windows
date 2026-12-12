@@ -3,6 +3,7 @@ import type {
 	FileTreeItemHandle,
 } from "@pierre/trees";
 import { stripTrailingSlash } from "renderer/lib/pierreTree";
+import { isPathInside, isSamePath } from "shared/absolute-paths";
 
 export { stripTrailingSlash };
 
@@ -12,9 +13,9 @@ function toPosix(p: string): string {
 
 export function toRel(rootPath: string, abs: string): string {
 	const a = toPosix(abs);
-	const r = toPosix(rootPath);
-	if (a === r) return "";
-	if (a.startsWith(`${r}/`)) return a.slice(r.length + 1);
+	const r = stripTrailingSlash(toPosix(rootPath));
+	if (isSamePath(r, a)) return "";
+	if (isPathInside(r, a)) return a.slice(r.length + 1);
 	return a;
 }
 
