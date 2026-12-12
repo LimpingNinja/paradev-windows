@@ -1,4 +1,4 @@
-const WINDOWS_DRIVE_PREFIX = /^([A-Z]):/;
+const WINDOWS_DRIVE_PREFIX = /^([A-Za-z]):/;
 
 function isRemotePath(path: string): boolean {
 	return path.startsWith("https://") || path.startsWith("http://");
@@ -44,11 +44,11 @@ export function toRelativeWorkspacePath(
 	const normalizedRoot = normalizeComparablePath(worktreePath);
 	const normalizedFile = normalizeComparablePath(filePath);
 
-	if (normalizedFile === normalizedRoot) {
+	if (isSamePath(filePath, worktreePath)) {
 		return ".";
 	}
 
-	if (normalizedFile.startsWith(`${normalizedRoot}/`)) {
+	if (isPathInside(worktreePath, filePath)) {
 		return normalizedFile.slice(normalizedRoot.length + 1);
 	}
 
@@ -78,14 +78,41 @@ export function isWithinWorkspacePath(
 	worktreePath: string,
 	path: string,
 ): boolean {
-	const normalizedRoot = collapseDotSegments(
-		normalizeComparablePath(worktreePath),
-	);
-	const normalizedPath = collapseDotSegments(normalizeComparablePath(path));
-	return (
-		normalizedPath === normalizedRoot ||
-		normalizedPath.startsWith(`${normalizedRoot}/`)
-	);
+	const root = collapseDotSegments(comparablePathKey(worktreePath));
+	const target = collapseDotSegments(comparablePathKey(path));
+	return target === root || target.startsWith(`${root}/`);
+}
+
+function isWindowsStylePath(path: string): boolean {
+	return /^[A-Za-z]:([\\/]|$)/.test(path) || /^(?:\\\\|\/\/)[^\\/]/.test(path);
+}
+
+/** Windows paths compare case-insensitively; POSIX paths compare exactly. */
+function comparablePathKey(path: string): string {
+	const normalized = normalizeComparablePath(path);
+	if (!isWindowsStylePath(path)) return normalized;
+	const key = normalized.toLowerCase();
+	return key.startsWith("/") ? `/${key}` : key;
+}
+
+export function isSamePath(a: string, b: string): boolean {
+	return comparablePathKey(a) === comparablePathKey(b);
+}
+
+/** True when `path` is strictly inside `directory`. */
+export function isPathInside(directory: string, path: string): boolean {
+	const directoryKey = comparablePathKey(directory);
+	const pathKey = comparablePathKey(path);
+	const prefix = directoryKey.endsWith("/") ? directoryKey : `${directoryKey}/`;
+	return pathKey !== directoryKey && pathKey.startsWith(prefix);
+}
+
+export function shortenHomePath(
+	path: string,
+	homeDir: string | null | undefined,
+): string {
+	if (!homeDir || !isPathInside(homeDir, path)) return path;
+	return `~${path.slice(homeDir.replace(/[\\/]+$/, "").length)}`;
 }
 
 export function getPathDirectory(path: string): string {
