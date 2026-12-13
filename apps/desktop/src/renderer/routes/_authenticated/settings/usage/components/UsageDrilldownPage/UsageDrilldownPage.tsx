@@ -13,15 +13,13 @@ import { LuArrowLeft, LuCheck, LuCopy } from "react-icons/lu";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useHostUsageHistory } from "../../hooks/useHostUsageHistory";
 import type { HistoryMetric } from "../UsageHistorySection/constants";
-import {
-	AGENT_CHART_CONFIG,
-	RANGE_OPTIONS,
-} from "../UsageHistorySection/constants";
+import { RANGE_OPTIONS } from "../UsageHistorySection/constants";
 import {
 	formatDayLabel,
 	formatTokens,
 	formatUsd,
 } from "../UsageHistorySection/utils/formatUsage";
+import { historyAgentColor } from "../UsageHistorySection/utils/historyAgents";
 
 type DrilldownKind = "workspace" | "model";
 
@@ -62,15 +60,9 @@ export function UsageDrilldownPage({
 				: history.modelDetails[entityKey]) ?? null)
 		: null;
 
-	const agent =
-		kind === "model"
-			? (entityKey.split("|")[0] as keyof typeof AGENT_CHART_CONFIG)
-			: null;
+	const agent = kind === "model" ? entityKey.split("|")[0] : null;
 	const title = kind === "model" ? entityKey.split("|")[1] : entityKey;
-	const seriesColor =
-		agent && AGENT_CHART_CONFIG[agent]
-			? AGENT_CHART_CONFIG[agent].color
-			: "#d06a48";
+	const seriesColor = agent ? historyAgentColor(agent) : "#d06a48";
 	const chartConfig = {
 		value: {
 			label:
@@ -295,7 +287,7 @@ export function UsageDrilldownPage({
 											<span
 												className="size-1.5 shrink-0 rounded-[2px]"
 												style={{
-													background: AGENT_CHART_CONFIG[row.agent]?.color,
+													background: historyAgentColor(row.agent),
 												}}
 											/>
 											{rowTitle}
@@ -312,7 +304,7 @@ export function UsageDrilldownPage({
 											className="h-full rounded-full"
 											style={{
 												width: `${breakdownMax > 0 ? Math.max(1, (100 * row.usd) / breakdownMax) : 0}%`,
-												background: AGENT_CHART_CONFIG[row.agent]?.color,
+												background: historyAgentColor(row.agent),
 												opacity: 0.6,
 											}}
 										/>
@@ -372,8 +364,7 @@ export function UsageDrilldownPage({
 													<span
 														className="size-1.5 shrink-0 rounded-[2px]"
 														style={{
-															background:
-																AGENT_CHART_CONFIG[session.agent]?.color,
+															background: historyAgentColor(session.agent),
 														}}
 													/>
 													<span className="truncate">
@@ -409,8 +400,7 @@ export function UsageDrilldownPage({
 													className="h-full rounded-full"
 													style={{
 														width: `${sessionMax > 0 ? Math.max(1, (100 * session.usd) / sessionMax) : 0}%`,
-														background:
-															AGENT_CHART_CONFIG[session.agent]?.color,
+														background: historyAgentColor(session.agent),
 														opacity: 0.6,
 													}}
 												/>

@@ -31,6 +31,7 @@ import {
 	isPositiveInteger,
 	signalProcessTreeAndGroups,
 } from "@superset/pty-daemon/process-tree";
+import { publicEnvPair } from "@superset/shared/public-env";
 import { app } from "electron";
 import { SUPERSET_HOME_DIR } from "../app-environment";
 import { throwIfAborted } from "../terminal/abort";
@@ -569,10 +570,7 @@ export class TerminalHostClient extends EventEmitter {
 			{ encoding: "utf8", windowsHide: true, timeout: 5000 },
 		);
 		if (result.error || result.status !== 0) return false;
-		return isTerminalHostCommandLine(
-			result.stdout,
-			this.getDaemonScriptPath(),
-		);
+		return isTerminalHostCommandLine(result.stdout, this.getDaemonScriptPath());
 	}
 
 	private signalDaemonProcessTreeAndGroups(
@@ -1327,6 +1325,7 @@ export class TerminalHostClient extends EventEmitter {
 					stdio: logFd >= 0 ? ["ignore", logFd, logFd] : "ignore",
 					env: {
 						...process.env,
+						...publicEnvPair("HOME_DIR", SUPERSET_HOME_DIR),
 						ELECTRON_RUN_AS_NODE: "1",
 						NODE_ENV: process.env.NODE_ENV,
 					},

@@ -55,3 +55,66 @@ export const Muse: Story = {
 		await expect(args.onOpen).toHaveBeenCalledOnce();
 	},
 };
+
+export const ProvisionalUnknownSingleRing: Story = {
+	args: {
+		entry: {
+			account: {
+				agent: "acme-cli",
+				credentialKind: "subscription",
+				accountKey: "acme-cli-default",
+				sourceLabel: "Acme CLI",
+				email: null,
+				plan: null,
+				status: "ok",
+				statusDetail: null,
+				windows: [currentWindow],
+				creditsBalance: null,
+				extraUsage: null,
+				selection: null,
+				isDefault: false,
+				fetchedAt: new Date(NOW),
+			},
+			rings: [currentWindow],
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const ring = within(canvasElement).getByRole("button", {
+			name: "acme-cli quota used: Current window 12%. Open usage settings",
+		});
+		await userEvent.click(ring);
+		await expect(args.onOpen).toHaveBeenCalledOnce();
+	},
+};
+
+export const UnknownProvider: Story = {
+	args: {
+		label: "Acme Code",
+		entry: {
+			account: {
+				agent: "acme",
+				credentialKind: "subscription",
+				accountKey: "acme-cli",
+				sourceLabel: "Acme CLI",
+				email: null,
+				plan: "Pro",
+				status: "ok",
+				statusDetail: null,
+				windows: [currentWindow, weekly],
+				creditsBalance: null,
+				extraUsage: null,
+				selection: null,
+				isDefault: false,
+				fetchedAt: new Date(NOW),
+			},
+			rings: [currentWindow, weekly],
+		},
+	},
+	play: async ({ canvasElement, args }) => {
+		const ring = within(canvasElement).getByRole("button", {
+			name: "Acme Code quota used: Current window 12%, Weekly 34%. Open usage settings",
+		});
+		await userEvent.click(ring);
+		await expect(args.onOpen).toHaveBeenCalledOnce();
+	},
+};

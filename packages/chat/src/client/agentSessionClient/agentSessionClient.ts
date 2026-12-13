@@ -222,6 +222,12 @@ export function createAgentSessionClient(
 		async respondToUsageLimit() {},
 		async setMode() {},
 		async setConfigOption() {},
+		async resumeRecovered() {
+			return "unsupported" as const;
+		},
+		async discardRecoveryOperation() {
+			return "unsupported" as const;
+		},
 
 		subscribe(subscribeOptions) {
 			const deltas = subscribeOptions.deltas ?? [];

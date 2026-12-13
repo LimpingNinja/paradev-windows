@@ -181,11 +181,18 @@ const UNKNOWN_MODEL_RATES: Partial<Record<UsageAgent, ModelRate>> = {
 	agy: AGY_RATES["gemini-3.1-pro"],
 };
 
-const cheapestByAgent = new Map<UsageAgent, ModelRate>();
-function cheapestRate(agent: UsageAgent): ModelRate {
+const cheapestByAgent = new Map<string, ModelRate>();
+function ratesForAgent(agent: string): Record<string, ModelRate> {
+	return (
+		(RATES_BY_AGENT as Partial<Record<string, Record<string, ModelRate>>>)[
+			agent
+		] ?? MULTI_AGENT_RATES
+	);
+}
+function cheapestRate(agent: string): ModelRate {
 	let cheapest = cheapestByAgent.get(agent);
 	if (!cheapest) {
-		for (const rate of Object.values(RATES_BY_AGENT[agent])) {
+		for (const rate of Object.values(ratesForAgent(agent))) {
 			if (
 				!cheapest ||
 				rate.inputPerM + rate.outputPerM <
@@ -205,11 +212,11 @@ export interface MatchedRate extends ModelRate {
 }
 
 export function matchModelRate(
-	agent: UsageAgent,
+	agent: string,
 	model: string,
 	promptTokens = 0,
 ): MatchedRate {
-	const rates = RATES_BY_AGENT[agent];
+	const rates = ratesForAgent(agent);
 	const normalized = model.toLowerCase();
 	// Multi-model harnesses vendor-qualify ids ("anthropic/claude-sonnet-4");
 	// also match on the segment after the last slash so those don't fall
@@ -239,7 +246,8 @@ export function matchModelRate(
 		return { ...rate, approximate: false };
 	}
 	return {
-		...(UNKNOWN_MODEL_RATES[agent] ?? cheapestRate(agent)),
+		...((UNKNOWN_MODEL_RATES as Partial<Record<string, ModelRate>>)[agent] ??
+			cheapestRate(agent)),
 		approximate: true,
 	};
 }

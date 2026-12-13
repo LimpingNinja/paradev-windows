@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import {
 	getDefaultSeedPresets,
 	getPresetById,
@@ -10,7 +11,11 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import * as schema from "../../../db/schema";
 import type { HostServiceContext } from "../../../types";
-import { agentConfigsRouter, ensurePresetRow } from "./agent-configs";
+import {
+	agentConfigsRouter,
+	ensurePresetRow,
+	reconcileProviderConfigs,
+} from "./agent-configs";
 
 function presetBody(presetId: string) {
 	const preset = getPresetById(presetId);
@@ -649,6 +654,114 @@ describe("agentConfigsRouter", () => {
 			// extra row added above is dropped.
 			expect(result.filter((row) => row.presetId === "omp")).toHaveLength(1);
 		});
+	});
+});
+
+function descriptor(
+	patch: Partial<ProviderDescriptor> = {},
+): ProviderDescriptor {
+	return {
+		id: "example.studio",
+		harness: "example-studio",
+		label: "Example Studio",
+		version: "1.0.0",
+		description: "",
+		publisher: "example",
+		capabilities: ["chat"],
+		access: [],
+		binary: "studio",
+		source: "installed",
+		state: "ready",
+		digest: "digest-1",
+		...patch,
+	};
+}
+
+describe("reconcileProviderConfigs", () => {
+	it("creates a usable config for a new installed provider id", async () => {
+		const { caller, db } = createCallerWithDb();
+		const hostDb = db as unknown as HostServiceContext["db"];
+		await caller.list();
+		reconcileProviderConfigs(hostDb, [descriptor()]);
+		const rows = await caller.list();
+		const created = rows.find((row) => row.presetId === "example.studio");
+		expect(created?.label).toBe("Example Studio");
+		expect(created?.command).toBe("studio");
+		expect(created?.order).toBe(DEFAULT_PRESET_IDS.length);
+	});
+
+	it("seeds defaults first on an empty table, then appends providers", async () => {
+		const { caller, db } = createCallerWithDb();
+		const hostDb = db as unknown as HostServiceContext["db"];
+		reconcileProviderConfigs(hostDb, [descriptor()]);
+		const rows = await caller.list();
+		expect(rows.map((row) => row.presetId)).toEqual([
+			...DEFAULT_PRESET_IDS,
+			"example.studio",
+		]);
+	});
+
+	it("does not override or duplicate an edited config bound to the provider", async () => {
+		const { caller, db } = createCallerWithDb();
+		const hostDb = db as unknown as HostServiceContext["db"];
+		await caller.list();
+		const custom = await caller.add({
+			label: "Studio work",
+			command: "studio-work",
+			args: ["--flag"],
+			promptTransport: "argv",
+			promptArgs: [],
+			env: { STUDIO_PROFILE: "work" },
+			presetId: "example.studio",
+		});
+		reconcileProviderConfigs(hostDb, [descriptor()]);
+		reconcileProviderConfigs(hostDb, [descriptor()]);
+		const matches = (await caller.list()).filter(
+			(row) => row.presetId === "example.studio",
+		);
+		expect(matches).toHaveLength(1);
+		expect(matches[0]?.id).toBe(custom.id);
+		expect(matches[0]?.label).toBe("Studio work");
+		expect(matches[0]?.command).toBe("studio-work");
+		expect(matches[0]?.env).toEqual({ STUDIO_PROFILE: "work" });
+	});
+
+	it("never deletes custom configs and skips catalog or unavailable providers", async () => {
+		const { caller, db } = createCallerWithDb();
+		const hostDb = db as unknown as HostServiceContext["db"];
+		await caller.list();
+		const custom = await caller.add({
+			label: "Mine",
+			command: "mine",
+			args: [],
+			promptTransport: "argv",
+			promptArgs: [],
+			env: {},
+		});
+		reconcileProviderConfigs(hostDb, [
+			descriptor({ source: "catalog", state: "available" }),
+			descriptor({ id: "gone", harness: "gone", state: "unavailable" }),
+			descriptor(),
+			descriptor({ id: "EXAMPLE.STUDIO", harness: "other" }),
+		]);
+		const rows = await caller.list();
+		expect(rows.find((row) => row.id === custom.id)).toBeDefined();
+		expect(
+			rows.filter((row) => row.presetId.toLowerCase() === "example.studio"),
+		).toHaveLength(1);
+		expect(rows.find((row) => row.presetId === "gone")).toBeUndefined();
+	});
+
+	it("creates a dormant config for a disabled installed provider once", async () => {
+		const { caller, db } = createCallerWithDb();
+		const hostDb = db as unknown as HostServiceContext["db"];
+		await caller.list();
+		reconcileProviderConfigs(hostDb, [descriptor({ state: "disabled" })]);
+		reconcileProviderConfigs(hostDb, [descriptor({ state: "ready" })]);
+		const matches = (await caller.list()).filter(
+			(row) => row.presetId === "example.studio",
+		);
+		expect(matches).toHaveLength(1);
 	});
 });
 

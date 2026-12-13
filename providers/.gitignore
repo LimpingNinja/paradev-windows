@@ -1,0 +1,5 @@
+dist/
+artifacts/
+*/worker.mjs
+*/src/**/*.d.ts
+*/src/**/*.d.ts.map

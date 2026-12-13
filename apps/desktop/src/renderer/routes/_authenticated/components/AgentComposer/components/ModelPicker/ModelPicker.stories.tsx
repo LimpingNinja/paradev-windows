@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { ModelPicker } from "./ModelPicker";
 
 const meta = {
@@ -30,17 +30,52 @@ const meta = {
 					{ id: "xhigh", label: "XHigh" },
 				],
 			},
-			{
-				id: "speed",
-				category: "model_config",
-				label: "Speed",
-				currentValue: "standard",
-				options: [
-					{ id: "standard", label: "Standard" },
-					{ id: "ultrafast", label: "Ultrafast" },
-				],
-			},
 		],
+		agentSwitcher: {
+			currentPresetId: "acme",
+			agents: [
+				{
+					presetId: "acme",
+					label: "Acme",
+					models: [
+						{
+							id: "pair-a",
+							label: "Pair A",
+							facets: [
+								{ role: "Lead", value: "Claude Opus 5.5 Medium" },
+								{ role: "Sidekick", value: "SWE-2.1 Medium" },
+							],
+						},
+						{
+							id: "pair-b",
+							label: "Pair B",
+							facets: [
+								{ role: "Lead", value: "Claude Opus 5.5 Medium" },
+								{ role: "Sidekick", value: "GPT-5.6 High" },
+							],
+						},
+						{
+							id: "pair-c",
+							label: "Pair C",
+							facets: [
+								{ role: "Lead", value: "GPT-5.6" },
+								{ role: "Sidekick", value: "SWE-2.1 Medium" },
+							],
+						},
+						{
+							id: "pair-d",
+							label: "Pair D",
+							facets: [
+								{ role: "Lead", value: "GPT-5.6" },
+								{ role: "Sidekick", value: "GPT-6.1 Terra High Thinking" },
+							],
+						},
+						{ id: "swe-2-1-medium", label: "SWE-2.1" },
+					],
+				},
+			],
+			onSwitch: fn(),
+		},
 	},
 	decorators: [
 		(Story) => (
@@ -54,31 +89,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const DevinFusionPairs: Story = {
+export const FacetPairs: Story = {
 	args: {
 		configOptions: [
 			{
 				id: "model",
 				category: "model",
 				label: "Model",
-				currentValue: "fusion-claude-opus-5-5-medium-sidekick-swe-2-1-medium",
+				currentValue: "pair-a",
 				options: [
-					{
-						id: "fusion-claude-opus-5-5-medium-sidekick-swe-2-1-medium",
-						label: "Fusion (Claude Opus 5.5 Medium + SWE-2.1 Medium)",
-					},
-					{
-						id: "fusion-claude-opus-5-5-medium-sidekick-gpt-5-6-high",
-						label: "Fusion (Claude Opus 5.5 Medium + GPT-5.6 High)",
-					},
-					{
-						id: "fusion-gpt-5-6-sidekick-swe-2-1-medium",
-						label: "Fusion (GPT-5.6 + SWE-2.1 Medium)",
-					},
-					{
-						id: "fusion-gpt-5-6-sidekick-gpt-6-1-terra-high",
-						label: "Fusion (GPT-5.6 + GPT-6.1 Terra High Thinking)",
-					},
+					{ id: "pair-a", label: "Pair A" },
+					{ id: "pair-b", label: "Pair B" },
+					{ id: "pair-c", label: "Pair C" },
+					{ id: "pair-d", label: "Pair D" },
 					{ id: "swe-2-1-medium", label: "SWE-2.1" },
 				],
 			},
@@ -101,20 +124,125 @@ export const DevinFusionPairs: Story = {
 		await userEvent.click(
 			await page.findByRole("menuitem", { name: /SWE-2\.1 Medium/ }),
 		);
-		await expect(args.onSelect).toHaveBeenCalledWith(
-			"model",
-			"fusion-gpt-5-6-sidekick-swe-2-1-medium",
-		);
+		await expect(args.onSelect).toHaveBeenCalledWith("model", "pair-c");
 	},
 };
 
-export const DevinSpeed: Story = {
+const fastModeToggle = {
+	id: "fast-mode",
+	category: "model_config",
+	label: "Fast mode",
+	currentValue: "off",
+	options: [
+		{ id: "on", label: "On" },
+		{ id: "off", label: "Off" },
+	],
+};
+
+const pickerModel = {
+	id: "model",
+	category: "model",
+	label: "Model",
+	currentValue: "gpt-5.6",
+	options: [
+		{ id: "gpt-5.6", label: "GPT-5.6" },
+		{ id: "gpt-5.6-mini", label: "GPT-5.6 Mini" },
+	],
+};
+
+export const CodexFastModeWithEffort: Story = {
+	args: {
+		configOptions: [
+			pickerModel,
+			{
+				id: "thought_level",
+				category: "thought_level",
+				label: "Reasoning effort",
+				currentValue: "high",
+				options: [
+					{ id: "medium", label: "Medium" },
+					{ id: "high", label: "High" },
+				],
+			},
+			fastModeToggle,
+		],
+	},
 	play: async ({ canvasElement, args }) => {
 		const page = within(canvasElement.ownerDocument.body);
-		await userEvent.click(await page.findByRole("menuitem", { name: /Speed/ }));
-		await userEvent.click(
-			await page.findByRole("menuitem", { name: "Ultrafast" }),
+		const fastButtons = await page.findAllByRole("button", { name: "Fast" });
+		await expect(fastButtons).toHaveLength(1);
+		await expect(fastButtons[0]).toHaveAttribute("aria-pressed", "false");
+		await userEvent.click(fastButtons[0] as HTMLElement);
+		await expect(args.onSelect).toHaveBeenCalledWith("fast-mode", "on");
+	},
+};
+
+export const CodexFastModeWithoutEffort: Story = {
+	args: {
+		configOptions: [pickerModel, fastModeToggle],
+	},
+	play: async ({ canvasElement, args }) => {
+		const page = within(canvasElement.ownerDocument.body);
+		const row = await page.findByRole("menuitem", { name: /Fast mode/ });
+		await userEvent.hover(row);
+		await userEvent.click(row);
+		const on = await page.findByRole("menuitem", { name: /^On/ });
+		await userEvent.click(on);
+		await expect(args.onSelect).toHaveBeenCalledWith("fast-mode", "on");
+	},
+};
+
+export const UnknownProviderFacetPairs: Story = {
+	args: {
+		configOptions: [
+			{
+				id: "model",
+				category: "model",
+				label: "Model",
+				currentValue: "acme-combo-1",
+				options: [
+					{ id: "acme-combo-1", label: "Combo 1" },
+					{ id: "acme-combo-2", label: "Combo 2" },
+				],
+			},
+		],
+		agentSwitcher: {
+			currentPresetId: "acme",
+			agents: [
+				{
+					presetId: "acme",
+					label: "Acme",
+					models: [
+						{
+							id: "acme-combo-1",
+							label: "Combo 1",
+							facets: [
+								{ role: "Primary", value: "Acme-1" },
+								{ role: "Reviewer", value: "Helper-2" },
+							],
+						},
+						{
+							id: "acme-combo-2",
+							label: "Combo 2",
+							facets: [
+								{ role: "Primary", value: "Acme-1" },
+								{ role: "Reviewer", value: "Helper-3" },
+							],
+						},
+					],
+				},
+			],
+			onSwitch: fn(),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const page = within(canvasElement.ownerDocument.body);
+		await waitFor(() =>
+			expect(page.getByRole("button", { name: "Helper-3" })).toBeVisible(),
 		);
-		await expect(args.onSelect).toHaveBeenCalledWith("speed", "ultrafast");
+		await userEvent.click(page.getByRole("button", { name: "Helper-3" }));
+		await waitFor(() =>
+			expect(page.getByRole("menuitem", { name: /Helper-3/ })).toBeVisible(),
+		);
 	},
 };

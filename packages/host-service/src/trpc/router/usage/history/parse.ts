@@ -15,11 +15,11 @@
 
 import { createReadStream } from "node:fs";
 import { basename } from "node:path";
-import type { UsageAgent } from "../types";
+import type { UsageHistoryAgent } from "../types";
 import type { LogFile } from "./logs";
 
 export interface UsageLogEntry {
-	agent: UsageAgent;
+	agent: UsageHistoryAgent;
 	model: string;
 	timestampMs: number;
 	cwd: string | null;

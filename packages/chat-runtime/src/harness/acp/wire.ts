@@ -160,8 +160,6 @@ export const acpToolCallUpdateSchema = z.looseObject({
 	rawOutput: z.unknown().optional(),
 	_meta: z
 		.looseObject({
-			"cognition.ai/editableCommand": z.string().optional(),
-			"cognition.ai/inferenceToolName": z.string().optional(),
 			claudeCode: z
 				.looseObject({
 					toolName: z.string().optional(),
@@ -335,24 +333,18 @@ export const acpSessionInfoUpdateSchema = z.looseObject({
 });
 
 /** A selectable value, or — when it carries `options` — a group of them. */
-const acpConfigSelectOptionMetaSchema = z
-	.looseObject({
-		"cognition.ai/supportsImages": z.boolean().optional(),
-	})
-	.optional();
-
 const acpConfigSelectOptionSchema = z.looseObject({
 	value: z.string().optional(),
 	name: z.string(),
 	description: z.string().nullable().optional(),
-	_meta: acpConfigSelectOptionMetaSchema,
+	_meta: z.looseObject({}).optional(),
 	options: z
 		.array(
 			z.looseObject({
 				value: z.string(),
 				name: z.string(),
 				description: z.string().nullable().optional(),
-				_meta: acpConfigSelectOptionMetaSchema,
+				_meta: z.looseObject({}).optional(),
 			}),
 		)
 		.optional(),
@@ -398,26 +390,6 @@ export const acpMessageSchema = z.looseObject({
 // Only the discriminator is validated here; each variant carries different
 // shapes for `content` (object for message chunks, array for tool calls), so
 // the per-variant handlers parse their own fields from the raw update.
-export const devinUpdateMetaSchema = z.object({
-	"cognition.ai/subagent_started": z
-		.object({
-			agentId: z.string().min(1),
-			title: z.string().optional(),
-			task: z.string().optional(),
-		})
-		.optional(),
-	"cognition.ai/subagent_completed": z
-		.object({
-			agentId: z.string().min(1),
-			success: z.boolean(),
-			summary: z.string().optional(),
-		})
-		.optional(),
-	"cognition.ai/subagent_context": z
-		.object({ parentAgentId: z.string() })
-		.optional(),
-});
-
 export const acpSessionUpdateSchema = z.looseObject({
 	sessionUpdate: z.string(),
 	currentModeId: z.string().optional(),

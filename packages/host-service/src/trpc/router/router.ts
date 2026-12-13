@@ -1,3 +1,4 @@
+import { providerSnapshot } from "../../chat-v3/providers";
 import { router } from "../index";
 import { agentJobsRouter } from "./agent-jobs";
 import { agentRouterRouter } from "./agent-router";
@@ -19,10 +20,12 @@ import { pageWatchRouter } from "./page-watch";
 import { panesRouter } from "./panes";
 import { portsRouter } from "./ports";
 import { projectRouter } from "./project";
+import { providersRouter } from "./providers";
 import { pullRequestsRouter } from "./pull-requests";
 import { sandboxRouter } from "./sandbox";
 import { sessionsRouter } from "./sessions";
 import { settingsRouter } from "./settings";
+import { createSubagentsRouter } from "./subagents";
 import { systemRouter } from "./system";
 import { tagFoldersRouter } from "./tag-folders";
 import { teleportRouter } from "./teleport";
@@ -35,10 +38,14 @@ import { workspaceCreationRouter } from "./workspace-creation";
 import { workspacesRouter } from "./workspaces";
 
 export const appRouter = router({
+	providers: providersRouter,
 	agents: agentsRouter,
 	agentJobs: agentJobsRouter,
 	agentRouter: agentRouterRouter,
 	sessions: sessionsRouter,
+	subagents: createSubagentsRouter({
+		providers: (db) => providerSnapshot(db).providers,
+	}),
 	agentTooling: agentToolingRouter,
 	attachments: attachmentsRouter,
 	browser: browserRouter,

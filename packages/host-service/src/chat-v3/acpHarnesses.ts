@@ -7,6 +7,7 @@ import { type AcpLaunch, resolveAcpLaunch } from "./acpLaunch";
 import { storeAgentImage } from "./agentImages";
 import type { ChatAgentBridge } from "./chatAgentBridge";
 import { pluginMcpServers } from "./pluginMcpServers";
+import { enabledSubagentServers } from "./subagentServers";
 
 export function acpHarnessFactory(
 	harness: string,
@@ -21,7 +22,14 @@ export function acpHarnessFactory(
 	return (options) =>
 		createAcpAdapter({
 			command: entry.binary,
-			...(entry.pluginMcpServers && !discovery ? { pluginMcpServers } : {}),
+			...(!discovery
+				? {
+						pluginMcpServers: () => [
+							...(entry.pluginMcpServers ? pluginMcpServers() : []),
+							...enabledSubagentServers(options),
+						],
+					}
+				: {}),
 			...(discovery ? { startupTimeoutMs: discovery.startupTimeoutMs } : {}),
 			cwd: options.cwd,
 			resolveAttachment,
@@ -36,12 +44,17 @@ export function acpHarnessFactory(
 			...(entry.protocolVersion
 				? { protocolVersion: entry.protocolVersion }
 				: {}),
-			onSpawn: (pid) => agents?.spawned(options.sessionId, pid),
+			onSpawn: (pid) => {
+				if (!discovery) agents?.spawned(options.sessionId, pid);
+			},
 			launch: async () => {
 				const launch =
 					discovery?.launch ?? (await resolveAcpLaunch(db, options));
 				const env = launch.env;
-				if (!discovery)
+				if (
+					!discovery &&
+					(entry.binary === "codex" || entry.binary === "claude")
+				)
 					void captureSessionAccount(
 						entry.binary,
 						(entry.binary === "codex"

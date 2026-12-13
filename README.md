@@ -1,3 +1,92 @@
+> [!CAUTION]
+> **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
+> **This is the [`Paradev-windows-QoL`](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) branch.** QoL releases from this branch pair the [Windows port][port] with downloadable chat provider packages. The base Windows download below is a separate build without those packages.
+
+## Chat Agent Marketplace
+
+In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**.
+
+1. Download the `.pack.json` file for an optional provider from the [QoL release](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol). The release also includes `provider-author-kit.zip` for authors. To build packs locally, run `bun run providers/build.ts --pack` at the repository root after installing dependencies.
+2. Open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
+3. Stage and install the package. Follow the provider’s setup instructions if it requires a separate CLI or sign-in.
+
+Compatible providers can be added and updated without rebuilding Paradev. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
+
+The branch also adds recovery for interrupted chats and [cross-provider delegation](docs/agent-tooling.md). Supported agents can start a linked child session, follow its work in the parent transcript and receive its result. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
+
+## Download Paradev for Windows
+
+| Edition | What you get |
+| --- | --- |
+| [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with additional chat integrations. GitHub lists this edition as a prerelease. |
+
+Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches. For the QoL additions, see the [QoL history](QoL-History.md) and the static [patch inventory](QoL-Features/patches.md).
+
+## Windows x64 desktop and bridge
+
+The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding.
+
+### Build from source
+
+Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. In PowerShell, build the bridge before the desktop, because the desktop build recompiles native modules for Electron.
+
+```powershell
+git clone --branch Paradev-windows-QoL https://github.com/LimpingNinja/paradev-windows.git
+Set-Location paradev-windows
+bun install --frozen --ignore-scripts
+bun run --cwd packages/cli build:dist --target=win32-x64
+```
+
+Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
+
+### Merge `feat/windows` into an upstream checkout
+
+On a clean topic branch based on the [upstream snapshot][snapshot], merge the feature tip.
+
+```sh
+git fetch https://github.com/LimpingNinja/paradev-windows.git feat/windows
+git merge --no-ff FETCH_HEAD
+```
+
+[upstream]: https://github.com/ParadevAI/Paradev
+
+[snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
+
+[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
+
+## Shared chat core
+
+[feat/chat-core][core] provides the shared infrastructure for chat providers.
+
+- **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
+- **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
+- **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
+- **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
+
+### Use the core alone
+
+On a clean topic branch based on the [upstream snapshot][snapshot], merge the core to develop another provider.
+
+```sh
+git fetch https://github.com/LimpingNinja/paradev-windows.git feat/chat-core
+git merge --no-ff FETCH_HEAD
+```
+
+Use the Bun version in `.bun-version`. To check the shared pieces, run the following from the repository root.
+
+```sh
+bun install --frozen --ignore-scripts
+bun test packages/chat-runtime/src/harness/acp packages/chat/src/core/harness
+bun run --cwd packages/cli test src/commands/mcp/
+```
+
+[core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
+
+---
+
+## Upstream README
+
 <div align="center">
 
 <a href="https://paradev.com"><img width="100%" alt="Paradev: run many coding agents in parallel. The Paradev desktop app with a sidebar of agent sessions grouped by project, and Claude Code finishing one task while other agents work." src="apps/marketing/public/images/readme/banner.gif" /></a>

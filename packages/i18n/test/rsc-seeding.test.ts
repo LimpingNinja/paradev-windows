@@ -39,10 +39,11 @@ async function scan(app: string) {
 	const glob = new Bun.Glob("**/*.{ts,tsx}");
 	for await (const file of glob.scan({ cwd: srcDir })) {
 		const source = await Bun.file(join(srcDir, file)).text();
+		const rel = file.replaceAll("\\", "/");
 		const isClient = CLIENT_COMPONENT.test(source);
 		if (!isClient && USES_I18N.test(source)) hasServerI18n = true;
-		if (file.startsWith("app/") && ROUTE_ENTRY.test(file) && !isClient) {
-			entries.push({ file, source });
+		if (rel.startsWith("app/") && ROUTE_ENTRY.test(rel) && !isClient) {
+			entries.push({ file: rel, source });
 		}
 	}
 	return { entries, hasServerI18n };
@@ -77,10 +78,11 @@ test("marketing does not import the global translation instance", async () => {
 	for await (const file of new Bun.Glob("**/*.{ts,tsx}").scan({
 		cwd: srcDir,
 	})) {
+		const rel = file.replaceAll("\\", "/");
 		if (
-			file.includes(".test.") ||
-			file.includes("/test-utils/") ||
-			file.includes("/_test-utils/")
+			rel.includes(".test.") ||
+			rel.includes("/test-utils/") ||
+			rel.includes("/_test-utils/")
 		)
 			continue;
 		const source = await Bun.file(join(srcDir, file)).text();
@@ -89,7 +91,7 @@ test("marketing does not import the global translation instance", async () => {
 				source,
 			)
 		) {
-			offenders.push(file);
+			offenders.push(rel);
 		}
 	}
 	expect(offenders).toEqual([]);

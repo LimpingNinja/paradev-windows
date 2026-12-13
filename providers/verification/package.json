@@ -1,0 +1,18 @@
+{
+	"name": "@paradev/provider-verification",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "bun test --pass-with-no-tests",
+		"typecheck": "tsc --noEmit --emitDeclarationOnly false",
+		"verify": "bun run run.ts",
+		"check": "bun run test && bun run typecheck && bun run verify"
+	},
+	"devDependencies": {
+		"@superset/typescript": "workspace:*",
+		"@types/bun": "1.4.3",
+		"@types/node": "24.12.0",
+		"typescript": "7.0.2"
+	}
+}

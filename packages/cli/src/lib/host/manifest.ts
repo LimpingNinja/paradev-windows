@@ -6,7 +6,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { resolveAppHomeDir } from "@superset/agent-setup/paths";
 
 /**
@@ -20,6 +20,16 @@ export interface HostServiceManifest {
 	authToken: string;
 	startedAt: number;
 	organizationId: string;
+	homeDir?: string;
+}
+
+/** True when a manifest was stamped by an instance using another app home. */
+export function isForeignManifest(manifest: HostServiceManifest): boolean {
+	return (
+		typeof manifest.homeDir === "string" &&
+		manifest.homeDir.trim() !== "" &&
+		resolve(manifest.homeDir) !== resolve(resolveAppHomeDir())
+	);
 }
 
 function manifestDir(organizationId: string): string {
@@ -45,7 +55,15 @@ export function hostServiceLogPath(organizationId: string): string {
 export function writeManifest(manifest: HostServiceManifest): void {
 	ensureManifestDir(manifest.organizationId);
 	const path = manifestPath(manifest.organizationId);
-	writeFileSync(path, JSON.stringify(manifest, null, 2), { mode: 0o600 });
+	writeFileSync(
+		path,
+		JSON.stringify(
+			{ ...manifest, homeDir: resolve(resolveAppHomeDir()) },
+			null,
+			2,
+		),
+		{ mode: 0o600 },
+	);
 	chmodSync(path, 0o600);
 }
 
@@ -70,7 +88,10 @@ export function removeManifestIfOwnedBy(
 	organizationId: string,
 	pid: number,
 ): void {
-	if (readManifest(organizationId)?.pid === pid) removeManifest(organizationId);
+	const manifest = readManifest(organizationId);
+	if (manifest?.pid !== pid) return;
+	if (isForeignManifest(manifest)) return;
+	removeManifest(organizationId);
 }
 
 export function isProcessAlive(pid: number): boolean {

@@ -16,11 +16,41 @@ import type {
 } from "../subscribeToSession";
 import { buildStreamUrl, subscribeToSession } from "../subscribeToSession";
 
+/** Procedures a host may predate; callers guard for their absence. */
+export type RecoveryProcedure =
+	| "listRecoveryOffers"
+	| "discardRecoveryOperation"
+	| "resumeRecoveredSession";
+
+type Procedure = keyof ChatRouterInputs & keyof ChatRouterOutputs;
+
 export type ChatTransport = {
-	[Procedure in keyof ChatRouterInputs & keyof ChatRouterOutputs]: (
-		input: ChatRouterInputs[Procedure],
-	) => Promise<ChatRouterOutputs[Procedure]>;
+	[P in Exclude<Procedure, RecoveryProcedure>]: (
+		input: ChatRouterInputs[P],
+	) => Promise<ChatRouterOutputs[P]>;
+} & {
+	[P in RecoveryProcedure]?: (
+		input: ChatRouterInputs[P],
+	) => Promise<ChatRouterOutputs[P]>;
 };
+
+export type RecoveryOffers = ChatRouterOutputs["listRecoveryOffers"];
+
+/** Recovery offers of one workspace, or "unsupported" on a host that predates them. */
+export async function listRecoveryOffers(
+	transport: ChatTransport,
+	workspaceId?: string,
+): Promise<RecoveryOffers | "unsupported"> {
+	if (!transport.listRecoveryOffers) return "unsupported";
+	try {
+		return await transport.listRecoveryOffers(
+			workspaceId ? { workspaceId } : undefined,
+		);
+	} catch (error) {
+		if (isMissingProcedureError(error)) return "unsupported";
+		throw error;
+	}
+}
 
 export type SteerSubagentResult = "steered" | "finished" | "unsupported";
 export type BackgroundSubagentResult = "moved" | "refused" | "unsupported";
@@ -115,6 +145,15 @@ export type SessionClient = {
 		value: string,
 		options?: { confirm?: boolean },
 	): Promise<void>;
+	/** "unsupported" when the host predates durable recovery. */
+	resumeRecovered(input: {
+		workspaceId: string;
+		sendContinue?: boolean;
+		accountConfirmed?: boolean;
+	}): Promise<ChatRouterOutputs["resumeRecoveredSession"] | "unsupported">;
+	discardRecoveryOperation(
+		operationId: string,
+	): Promise<ChatRouterOutputs["discardRecoveryOperation"] | "unsupported">;
 	subscribe(options: SessionSubscribeOptions): SessionStream;
 	close(): void;
 };
@@ -126,6 +165,14 @@ export function createSessionClient(
 	const sessionId = options.sessionId;
 	const streams = new Set<SessionStream>();
 	const nested = options.nestedSubagents ? { nestedSubagents: true } : {};
+	let modeChange: Promise<void> | undefined;
+	const changeMode = async (send: () => Promise<void>) => {
+		const change = modeChange ? modeChange.then(send, send) : send();
+		modeChange = change;
+		// Keep a rejected request until another explicit choice confirms the mode.
+		await change;
+		if (modeChange === change) modeChange = undefined;
+	};
 
 	return {
 		sessionId,
@@ -167,15 +214,17 @@ export function createSessionClient(
 			}
 		},
 
-		prompt: (promptOptions) =>
-			options.transport.prompt({
+		prompt: async (promptOptions) => {
+			while (modeChange) await modeChange;
+			return options.transport.prompt({
 				commandId: promptOptions.commandId ?? mintId(),
 				sessionId,
 				clientId: promptOptions.clientId,
 				content: promptOptions.content,
 				...steerFields(promptOptions.steer),
 				...(promptOptions.snapshotWorktree ? { snapshotWorktree: true } : {}),
-			}),
+			});
+		},
 
 		removeQueuedPrompt: async (itemId) => {
 			await options.transport.removeQueuedPrompt({
@@ -186,6 +235,7 @@ export function createSessionClient(
 		},
 
 		steerQueuedPrompt: async (itemId) => {
+			while (modeChange) await modeChange;
 			await options.transport.steerQueuedPrompt({
 				commandId: mintId(),
 				sessionId,
@@ -203,6 +253,7 @@ export function createSessionClient(
 		},
 
 		resumeQueue: async () => {
+			while (modeChange) await modeChange;
 			await options.transport.resumeQueue({ commandId: mintId(), sessionId });
 		},
 
@@ -258,22 +309,53 @@ export function createSessionClient(
 			});
 		},
 
-		setMode: async (modeId) => {
-			await options.transport.setMode({
-				commandId: mintId(),
-				sessionId,
-				modeId,
-			});
-		},
+		setMode: (modeId) =>
+			changeMode(async () => {
+				await options.transport.setMode({
+					commandId: mintId(),
+					sessionId,
+					modeId,
+				});
+			}),
 
 		setConfigOption: async (configId, value, setOptions) => {
-			await options.transport.setConfigOption({
-				commandId: mintId(),
-				sessionId,
-				configId,
-				value,
-				...(setOptions?.confirm ? { confirm: true } : {}),
-			});
+			const send = async () => {
+				await options.transport.setConfigOption({
+					commandId: mintId(),
+					sessionId,
+					configId,
+					value,
+					...(configId === "mode" || setOptions?.confirm
+						? { confirm: true }
+						: {}),
+				});
+			};
+			await (configId === "mode" ? changeMode(send) : send());
+		},
+
+		resumeRecovered: async (input) => {
+			if (!options.transport.resumeRecoveredSession) return "unsupported";
+			try {
+				return await options.transport.resumeRecoveredSession({
+					sessionId,
+					...input,
+				});
+			} catch (error) {
+				if (isMissingProcedureError(error)) return "unsupported";
+				throw error;
+			}
+		},
+
+		discardRecoveryOperation: async (operationId) => {
+			if (!options.transport.discardRecoveryOperation) return "unsupported";
+			try {
+				return await options.transport.discardRecoveryOperation({
+					operationId,
+				});
+			} catch (error) {
+				if (isMissingProcedureError(error)) return "unsupported";
+				throw error;
+			}
 		},
 
 		subscribe(subscribeOptions) {

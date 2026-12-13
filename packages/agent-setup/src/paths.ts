@@ -11,8 +11,11 @@ export const APP_HOME_DIR_NAME = ".paradev";
  * pty daemon). Resolved lazily because the desktop rewrites SUPERSET_HOME_DIR
  * into process.env during boot, and headless hosts may not have it set at all.
  */
-export function resolveAppHomeDir(): string {
-	return readPublicEnv("HOME_DIR")?.trim() || defaultAppHomeDir();
+export function resolveAppHomeDir(
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	const explicit = readPublicEnv("HOME_DIR", env)?.trim();
+	return explicit ? path.resolve(explicit) : defaultAppHomeDir();
 }
 
 export function defaultAppHomeDir(): string {

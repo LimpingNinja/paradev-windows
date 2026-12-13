@@ -15,6 +15,7 @@ import type {
 	Decision,
 	SessionConfigOption,
 	SessionState,
+	ToolCall,
 	UserContent,
 	UserMessage,
 } from "@superset/chat/protocol";
@@ -43,6 +44,7 @@ import { usePluginMentionOptions } from "renderer/hooks/usePluginMentionOptions"
 import { useStableList } from "renderer/hooks/useStableList";
 import { useChatTurnSnapshotsEnabled } from "renderer/stores/chat-turn-snapshots";
 import type { OpenFile } from "../../../../../../types";
+import { useLinkedSubagents } from "../../hooks/useLinkedSubagents";
 import {
 	ChatPaneActionsProvider,
 	type OpenDiff,
@@ -54,6 +56,10 @@ import { TurnFailureActionsProvider } from "../../providers/TurnFailureActionsPr
 import type { ChatEditRequest, ChatForkTarget } from "../../types";
 import { buildChatHandoffTranscript } from "../../utils/chatHandoffTranscript";
 import { heldOutboxEntries } from "../../utils/heldOutboxEntries";
+import {
+	isParadevSubagentCall,
+	type LinkedSubagent,
+} from "../../utils/linkedSubagents";
 import { editableMessageIds, rewindTranscript } from "../../utils/messageEdit";
 import { modelDisplayName } from "../../utils/modelDisplayName";
 import { promptHistory } from "../../utils/promptHistory";
@@ -84,6 +90,7 @@ import {
 } from "../WorkDrawer";
 import { ComposerChips } from "./components/ComposerChips";
 import { HistoryNotice } from "./components/HistoryNotice";
+import { ProviderBlockedNotice } from "./components/ProviderBlockedNotice";
 import { SubagentNotice } from "./components/SubagentNotice";
 import { TranscriptLoadState } from "./components/TranscriptLoadState";
 import {
@@ -97,6 +104,7 @@ import { useLaunchPromptDelivered } from "./hooks/useLaunchPromptDelivered";
 import { useMainSend } from "./hooks/useMainSend";
 import { useMoveToBackground } from "./hooks/useMoveToBackground";
 import { useRestoreUnsentPrompts } from "./hooks/useRestoreUnsentPrompts";
+import { useSessionMode } from "./hooks/useSessionMode";
 import { useSubagentNavigation } from "./hooks/useSubagentNavigation";
 import { useSubagentTarget } from "./hooks/useSubagentTarget";
 import { contentDraft } from "./utils/contentDraft";
@@ -114,6 +122,7 @@ export function SessionView({
 	presetId,
 	agentLabel,
 	agentSwitch,
+	providerBlocked,
 	canForkToWorktree,
 	chatKey,
 	client,
@@ -144,6 +153,7 @@ export function SessionView({
 	onOpenHistory,
 	terminalId,
 	onNewChat,
+	onOpenLinkedSubagent,
 	workspaceId,
 	hostReady,
 }: {
@@ -191,6 +201,13 @@ export function SessionView({
 	onUserPrompt?: () => void;
 	/** Names the speaker in a handed-over transcript. */
 	agentLabel?: string;
+	/** The chat's provider cannot run on this host; the journal stays readable. */
+	providerBlocked?: {
+		label: string;
+		detail?: string;
+		signInCommand?: string;
+		onRestore: () => void;
+	};
 	/** The transcript goes with the switch: the next agent cannot load this session. */
 	agentSwitch?: {
 		currentPresetId: string;
@@ -210,6 +227,8 @@ export function SessionView({
 	/** Opens the pane header's chat history picker, as `/resume` does. */
 	onOpenHistory?: () => void;
 	onNewChat?: () => void;
+	/** Opens the chat a delegation call was linked to. Absent: native subagents only. */
+	onOpenLinkedSubagent?: ((child: LinkedSubagent) => void) | undefined;
 	hostReady?: boolean;
 }) {
 	const { t } = useLingui();
@@ -462,7 +481,6 @@ export function SessionView({
 		respondToApproval,
 		sendPrompt,
 		setConfigOption,
-		setMode,
 		stopBackgroundTask,
 	} = session;
 	const loaded = session.status === "ready";
@@ -472,13 +490,11 @@ export function SessionView({
 		},
 		[respondToApproval, loaded],
 	);
-	const onSetMode = useCallback(
-		(modeId: string) => {
-			onModeChange?.(modeId);
-			void setMode(modeId);
-		},
-		[onModeChange, setMode],
-	);
+	const { onSetMode, modeUnconfirmed } = useSessionMode({
+		client,
+		modeUnconfirmed: sessionState?.modeUnconfirmed,
+		onModeChange,
+	});
 	const editableIdList = useStableList(
 		useMemo(
 			() => [...editableMessageIds(timeline, harness)],
@@ -619,6 +635,23 @@ export function SessionView({
 
 	const onBackgroundSubagent = useMoveToBackground(client);
 	const plugins = usePluginMentionOptions();
+	const linkedRefreshKey = useMemo(() => {
+		const parts: string[] = [];
+		for (const { item } of snapshotItems.values()) {
+			if (item.kind !== "tool_call") continue;
+			const tool = item as ToolCall;
+			if (isParadevSubagentCall(tool)) {
+				parts.push(`${tool.id}:${tool.status}:${tool.subagentStatus ?? ""}`);
+			}
+		}
+		return parts.join("|");
+	}, [snapshotItems]);
+	const { byParentItemId: linkedSubagents } = useLinkedSubagents({
+		workspaceId,
+		parentSessionId: client.sessionId,
+		refreshKey: linkedRefreshKey,
+		enabled: onOpenLinkedSubagent !== undefined,
+	});
 	const childrenByParent = useChildrenByParent(shownSnapshot);
 	const nestedItems = useMemo(
 		() => ({
@@ -628,6 +661,8 @@ export function SessionView({
 			respondToApproval: onRespond,
 			openSubagent,
 			moveToBackground: onBackgroundSubagent,
+			linkedSubagents,
+			openLinkedSubagent: onOpenLinkedSubagent,
 		}),
 		[
 			shownSnapshot,
@@ -636,6 +671,8 @@ export function SessionView({
 			onRespond,
 			openSubagent,
 			onBackgroundSubagent,
+			linkedSubagents,
+			onOpenLinkedSubagent,
 		],
 	);
 	const awaitingBackground = sessionState?.awaitingBackground === true;
@@ -821,6 +858,20 @@ export function SessionView({
 				{setupEnvironment && (
 					<SetupSessionHeader environmentId={setupEnvironment} />
 				)}
+				{providerBlocked && (
+					<ProviderBlockedNotice
+						label={providerBlocked.label}
+						detail={providerBlocked.detail}
+						signInCommand={providerBlocked.signInCommand}
+						onRestore={providerBlocked.onRestore}
+						others={(agentSwitcher?.agents ?? []).filter(
+							(choice) => choice.presetId !== agentSwitcher?.currentPresetId,
+						)}
+						onContinue={(nextPresetId) =>
+							agentSwitcher?.onSwitch(nextPresetId, null)
+						}
+					/>
+				)}
 				{session.history !== "loaded" && (
 					<HistoryNotice
 						failed={session.history === "failed"}
@@ -936,6 +987,7 @@ export function SessionView({
 					onModelPickerOpenChange={onModelPickerOpenChange}
 					modes={sessionState?.availableModes}
 					currentModeId={sessionState?.modeId}
+					modeUnconfirmed={modeUnconfirmed}
 					onSetMode={onSetMode}
 					draftKey={subagent.draftKey}
 					draftPersisted={subagent.target === undefined}

@@ -7,7 +7,9 @@ moveLegacyAppHome();
 
 /** A host this spawns outlives the hour a borrowed host token lasts. */
 const COMMANDS_NEEDING_OWN_LOGIN = new Set(["start"]);
-const COMMANDS_RUNNING_SIGNED_OUT = new Set(["pages pull"]);
+// `subagents serve` is launched by the host for a local parent and proves
+// itself to that host with the host manifest secret, not a user login.
+const COMMANDS_RUNNING_SIGNED_OUT = new Set(["pages pull", "subagents serve"]);
 
 export default middleware(async (opts) => {
 	const options = opts.options as { apiKey?: string };

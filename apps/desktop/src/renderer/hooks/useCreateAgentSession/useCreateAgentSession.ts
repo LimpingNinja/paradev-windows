@@ -18,7 +18,7 @@ export function useCreateAgentSession() {
 	const { machineId, activeHostUrl } = useLocalHostService();
 	const { agents } = useAgentChoices(activeHostUrl);
 	const { submit } = useWorkspaceCreates();
-	const resolveOpenAsChat = useResolveOpenAsChat();
+	const resolveOpenAsChat = useResolveOpenAsChat(activeHostUrl);
 	const busy = useRef(false);
 	const [isPending, setIsPending] = useState(false);
 

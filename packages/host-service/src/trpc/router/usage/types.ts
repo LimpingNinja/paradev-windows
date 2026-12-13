@@ -4,20 +4,33 @@
  * history. Agents whose CLIs record no usable local usage data (gemini, amp,
  * kimi, vibe, kiro, droid, mastracode) are intentionally absent.
  */
-export type UsageAgent =
-	| "claude"
-	| "codex"
-	| "grok"
-	| "agy"
-	| "cursor"
-	| "opencode"
-	| "copilot"
-	| "pi"
-	| "omp"
-	| "fx"
-	| "muse"
-	| "devin"
-	| "hermes";
+export const BUILTIN_USAGE_AGENTS = [
+	"claude",
+	"codex",
+	"grok",
+	"agy",
+	"cursor",
+	"opencode",
+	"copilot",
+	"pi",
+	"omp",
+	"fx",
+	"muse",
+	"devin",
+	"hermes",
+] as const;
+
+export type UsageAgent = (typeof BUILTIN_USAGE_AGENTS)[number];
+
+/** Agent key on a history entry: a built-in `UsageAgent`, or the manifest
+ * id of an installed provider that supplied the entry. */
+export type UsageHistoryAgent = UsageAgent | (string & {});
+
+const builtinUsageAgents: ReadonlySet<string> = new Set(BUILTIN_USAGE_AGENTS);
+
+export function isBuiltinUsageAgent(agent: string): agent is UsageAgent {
+	return builtinUsageAgents.has(agent);
+}
 
 /** The subset of agents with quota accounts. Claude and Codex logins are
  * also switchable; OpenCode's are the Anthropic/OpenAI subscriptions it is

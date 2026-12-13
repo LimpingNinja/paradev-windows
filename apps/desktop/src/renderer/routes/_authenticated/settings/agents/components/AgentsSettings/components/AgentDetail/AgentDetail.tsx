@@ -3,6 +3,7 @@ import type { HostAgentConfig } from "@superset/host-service/settings";
 import { errorMessage } from "@superset/i18n/errors";
 import { AGENT_TYPES } from "@superset/shared/agent-command";
 import type { PromptTransport } from "@superset/shared/agent-prompt-launch";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { isCloudAgentId } from "@superset/shared/cloud-agent-launch";
 import { FEATURE_FLAGS } from "@superset/shared/constants";
 import { getPresetById } from "@superset/shared/host-agent-presets";
@@ -38,7 +39,10 @@ import { getHostServiceUnavailableMessage } from "renderer/lib/host-service-unav
 import { AgentAccounts } from "renderer/routes/_authenticated/components/AgentAccounts";
 import { isCodingAgentId } from "renderer/routes/_authenticated/components/CodingAgentSetup";
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
-import { isCliQuotaAgent } from "renderer/utils/usage/cliQuotaProviders";
+import {
+	type ProviderSnapshotState,
+	resolveAgentDetail,
+} from "../../utils/providerForConfig";
 import {
 	AgentDetailHeader,
 	AgentLaunchFields,
@@ -53,6 +57,10 @@ interface AgentDetailProps {
 	description: string;
 	onChanged: (updated: HostAgentConfig) => void;
 	onDeleted: () => void;
+	provider?: ProviderDescriptor | null;
+	providers?: readonly ProviderDescriptor[];
+	providerSnapshotState?: ProviderSnapshotState;
+	onOpenMarketplace?: () => void;
 }
 
 export function AgentDetail({
@@ -60,12 +68,24 @@ export function AgentDetail({
 	description,
 	onChanged,
 	onDeleted,
+	provider,
+	providers,
+	providerSnapshotState = "unknown",
+	onOpenMarketplace,
 }: AgentDetailProps) {
 	const { t } = useLingui();
 	const hostService = useLocalHostService();
 	const { activeHostUrl } = hostService;
 	const isCustom = config.presetId === "custom";
 	const hasBundledDefault = getPresetById(config.presetId) !== undefined;
+	const resolution = resolveAgentDetail(
+		config,
+		providers ?? (provider ? [provider] : []),
+		providerSnapshotState,
+		{ hasBundledDefault, isCustom },
+	);
+	const detailProvider = resolution.provider;
+	const stagedProvider = resolution.catalogProvider ?? detailProvider;
 	const isHooksSetupTarget = (AGENT_TYPES as readonly string[]).includes(
 		config.presetId,
 	);
@@ -287,6 +307,149 @@ export function AgentDetail({
 		);
 	};
 
+	const marketplaceButton = onOpenMarketplace ? (
+		<Button
+			size="sm"
+			variant="outline"
+			className="mt-2"
+			onClick={onOpenMarketplace}
+		>
+			<Trans>Open Chat Agent Marketplace</Trans>
+		</Button>
+	) : null;
+
+	const providerBanner = (() => {
+		switch (resolution.kind) {
+			case "ready":
+			case "disabled":
+			case "unavailable":
+			case "incompatible":
+			case "signed-out":
+				if (!detailProvider) return null;
+				return (
+					<div className="rounded-md border p-3 text-xs">
+						<p className="font-medium">
+							{detailProvider.label} · {detailProvider.publisher} ·{" "}
+							{t({ message: "version" })} {detailProvider.version}
+						</p>
+						<p className="mt-1 text-muted-foreground">
+							{resolution.kind === "disabled" ? (
+								<Trans>
+									This provider is disabled on this host. Existing chats stay
+									readable, but new chats cannot start with it until you enable
+									it in the Chat Agent Marketplace.
+								</Trans>
+							) : resolution.kind === "ready" ? (
+								<Trans>
+									This provider is installed and ready on this host.
+								</Trans>
+							) : resolution.kind === "signed-out" ? (
+								<Trans>This provider needs sign-in on this host.</Trans>
+							) : resolution.kind === "incompatible" ? (
+								<Trans>
+									This provider is not compatible with this host. You can still
+									edit this profile and read existing chats.
+								</Trans>
+							) : (
+								<Trans>
+									This provider is not available on this host. You can still
+									edit this profile and read existing chats.
+								</Trans>
+							)}
+						</p>
+						{detailProvider.detail ? (
+							<p className="mt-1 text-muted-foreground">
+								{detailProvider.detail}
+							</p>
+						) : null}
+						{resolution.kind === "signed-out" &&
+						detailProvider.signInCommand ? (
+							<p className="mt-1 text-muted-foreground">
+								<Trans>To sign in, run this on the host:</Trans>{" "}
+								<code>{detailProvider.signInCommand}</code>
+							</p>
+						) : null}
+						{marketplaceButton}
+					</div>
+				);
+			case "staged":
+				return (
+					<div className="rounded-md border p-3 text-xs">
+						<p className="font-medium">
+							<Trans>Staged, not installed yet</Trans>
+						</p>
+						<p className="mt-1 text-muted-foreground">
+							{stagedProvider ? (
+								<Trans>
+									{stagedProvider.label} is staged on this host but does not
+									run yet. Approve it in the Chat Agent Marketplace to install
+									it. Its quota, model and permission details appear here
+									after install.
+								</Trans>
+							) : (
+								<Trans>
+									This provider is staged on this host but does not run yet.
+									Approve it in the Chat Agent Marketplace to install it.
+								</Trans>
+							)}
+						</p>
+						{marketplaceButton}
+					</div>
+				);
+			case "missing":
+				return (
+					<div className="rounded-md border p-3 text-xs">
+						<p className="font-medium">
+							<Trans>Provider not installed on this host</Trans>
+						</p>
+						<p className="mt-1 text-muted-foreground">
+							<Trans>
+								The chat provider for this agent is not installed on this
+								host, so its quota, model and permission details are not
+								shown. This profile and its existing chats stay here, and you
+								can still edit its launch settings.
+							</Trans>
+						</p>
+						{marketplaceButton}
+					</div>
+				);
+			case "terminal-only":
+				return (
+					<div className="rounded-md border p-3 text-xs">
+						<p className="font-medium">
+							<Trans>Terminal agent</Trans>
+						</p>
+						<p className="mt-1 text-muted-foreground">
+							<Trans>
+								This agent runs in the terminal on this host. It has no chat
+								provider here, so quota, model and permission details are not
+								available.
+							</Trans>
+						</p>
+						{marketplaceButton}
+					</div>
+				);
+			case "profile-only":
+				return (
+					<div className="rounded-md border p-3 text-xs">
+						<p className="font-medium">
+							<Trans>Installed or custom provider profile</Trans>
+						</p>
+						<p className="mt-1 text-muted-foreground">
+							<Trans>
+								Paradev does not ship this agent, so there is no bundled
+								default for it. This host stores this profile, and you can
+								edit its launch settings here.
+							</Trans>
+						</p>
+						{marketplaceButton}
+					</div>
+				);
+			default:
+				return null;
+		}
+	})();
+
 	return (
 		<div className="p-6 max-w-3xl w-full mx-auto">
 			<AgentDetailHeader
@@ -297,12 +460,20 @@ export function AgentDetail({
 			/>
 
 			<div className="space-y-6">
-				{isCliQuotaAgent(config.presetId) && config.presetId && (
+				{providerBanner}
+				{resolution.showDetails && config.presetId && (
 					<CliAgentDetails
 						key={config.id}
 						hostUrl={activeHostUrl}
 						agentId={config.id}
 						presetId={config.presetId}
+						command={config.command}
+						provider={detailProvider}
+						quotaAgent={resolution.quotaAgent}
+						quotaAliases={resolution.quotaAliases}
+						showQuota={resolution.showQuota}
+						showModels={resolution.showModels}
+						probe={resolution.probe}
 					/>
 				)}
 				{isCodingAgentId(config.presetId) && (

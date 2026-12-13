@@ -39,6 +39,7 @@ import { useAgentChoices } from "renderer/hooks/useAgentChoices";
 import { useAgentEffortPreference } from "renderer/hooks/useAgentEffortPreference";
 import { useAgentLaunchPreferences } from "renderer/hooks/useAgentLaunchPreferences";
 import { useAgentModePreference } from "renderer/hooks/useAgentModePreference";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { useCloudAgentChoices } from "renderer/hooks/useCloudAgentChoices";
 import { useParadevShell } from "renderer/hooks/useParadevShell";
 import { useRelayUrl } from "renderer/hooks/useRelayUrl";
@@ -689,8 +690,12 @@ export function NewWorkspaceScreen({
 	const modeSupport = selectedPresetId
 		? getAgentModeSupport(selectedPresetId)
 		: undefined;
+	const { byPreset: chatProviderByPreset } = useChatProviders(
+		isCloudHost ? null : launchHostUrl,
+	);
 	const startModes = acpChatEnabled
-		? acpStartModes(selectedPresetId)
+		? (chatProviderByPreset(selectedPresetId)?.startModes ??
+			acpStartModes(selectedPresetId))
 		: undefined;
 	const pickerModes = useMemo(
 		() =>
@@ -875,6 +880,7 @@ export function NewWorkspaceScreen({
 		hostId,
 		isSession,
 		hostLaunchesChatWithEffort(launchHostInfo.data?.version),
+		isCloudHost ? null : launchHostUrl,
 	);
 
 	const submitBlocker = useMemo<string | null>(() => {

@@ -16,7 +16,9 @@ import * as os from "node:os";
 import path from "node:path";
 import { HOST_CHAT_RESUME_MARKER_FILE } from "@superset/shared/host-version";
 import log from "electron-log/main";
+import { SUPERSET_HOME_DIR } from "./app-environment";
 import { HostServiceCoordinator } from "./host-service-coordinator";
+import { isForeignManifest } from "./host-service-manifest";
 import { HOST_SERVICE_RESPAWN_MAX_ATTEMPTS } from "./host-service-respawn";
 
 let killedPids: Array<{ pid: number; signal: NodeJS.Signals | number }> = [];
@@ -29,6 +31,7 @@ const manifestStore: {
 		authToken: string;
 		startedAt: number;
 		organizationId: string;
+		homeDir?: string;
 	} | null;
 } = { current: null };
 
@@ -55,9 +58,10 @@ const showAlertMock = mock(async () => ({
 	checkboxChecked: false,
 }));
 
-const createCoordinator = () =>
+const createCoordinator = (homeDir = SUPERSET_HOME_DIR) =>
 	new HostServiceCoordinator({
 		readManifest: readManifestMock,
+		isForeignManifest: (manifest) => isForeignManifest(manifest, homeDir),
 		removeManifest: removeManifestMock,
 		isProcessAlive: isProcessAliveMock,
 		killProcess: killProcessMock,
@@ -85,6 +89,7 @@ afterAll(() => {
 
 const baseManifest = (pid: number, endpoint = "http://127.0.0.1:55555") => ({
 	pid,
+	homeDir: SUPERSET_HOME_DIR,
 	endpoint,
 	authToken: "manifest-secret",
 	startedAt: 0,
@@ -233,6 +238,11 @@ describe("HostServiceCoordinator stable secret", () => {
 		// rotate the credential out from under connected clients.
 		manifestStore.current = null;
 		expect(internals.getOrCreateSecret("org-1")).toBe("manifest-secret");
+	});
+
+	test("does not reuse an unstamped production secret in a custom home", () => {
+		manifestStore.current = { ...baseManifest(1234), homeDir: undefined };
+		expect(internals.getOrCreateSecret("org-1")).not.toBe("manifest-secret");
 	});
 });
 
@@ -543,11 +553,95 @@ describe("HostServiceCoordinator.reset", () => {
 		const conn = await coordinator.reset("org-1", spawnConfig);
 
 		expect(killedPids).toHaveLength(0);
-		// removeManifest is called unconditionally — that's fine, the impl
-		// in host-service-manifest treats a missing file as a no-op.
-		expect(removeManifestMock).toHaveBeenCalled();
+		expect(removeManifestMock).not.toHaveBeenCalled();
 		expect(spawnMock).toHaveBeenCalledTimes(1);
 		expect(conn.port).toBe(60000);
+	});
+
+	test("never kills or removes a manifest stamped for another app home", async () => {
+		manifestStore.current = {
+			...baseManifest(8888),
+			homeDir: path.join(os.tmpdir(), "foreign-app-home"),
+		};
+
+		const conn = await coordinator.reset("org-1", spawnConfig);
+
+		expect(killedPids).toHaveLength(0);
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(pollHealthCheckMock).not.toHaveBeenCalled();
+		expect(manifestStore.current?.pid).toBe(8888);
+		expect(spawnMock).toHaveBeenCalledTimes(1);
+		expect(conn.port).toBe(60000);
+	});
+
+	test("a custom home cannot reset or adopt an unstamped production host", async () => {
+		manifestStore.current = { ...baseManifest(8888), homeDir: undefined };
+		const conn = await coordinator.reset("org-1", spawnConfig);
+
+		expect(conn.port).toBe(60000);
+		expect(pollHealthCheckMock).not.toHaveBeenCalled();
+		expect(killProcessMock).not.toHaveBeenCalled();
+		expect(removeManifestMock).not.toHaveBeenCalled();
+	});
+
+	test("never kills a live pid that does not prove it wrote the manifest", async () => {
+		manifestStore.current = {
+			...baseManifest(8888),
+			startedAt: Date.now() - 20_000,
+		};
+		pollHealthCheckMock.mockImplementation(() => Promise.resolve(false));
+		(
+			coordinator as unknown as {
+				inspectProcess: (
+					pid: number,
+				) => Promise<{ elapsedMs: number; command: string } | null>;
+			}
+		).inspectProcess = async () => ({
+			elapsedMs: 5_000,
+			command: "/usr/bin/vim notes.md",
+		});
+
+		await coordinator.reset("org-1", spawnConfig);
+
+		expect(killedPids).toHaveLength(0);
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(spawnMock).toHaveBeenCalledTimes(1);
+	});
+
+	test("reset rechecks the home if the manifest changes during verification", async () => {
+		manifestStore.current = baseManifest(8888);
+		pollHealthCheckMock.mockImplementationOnce(async () => {
+			manifestStore.current = {
+				...baseManifest(8888),
+				homeDir: path.join(os.tmpdir(), "another-home"),
+			};
+			return true;
+		});
+
+		await coordinator.reset("org-1", spawnConfig);
+
+		expect(killProcessMock).not.toHaveBeenCalled();
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(spawnMock).toHaveBeenCalledTimes(1);
+	});
+
+	test("never kills an adopted instance owned by another app instance", async () => {
+		manifestStore.current = baseManifest(4321, "http://127.0.0.1:55555");
+		const internals = coordinator as unknown as AdoptableInternals;
+		internals.instances.set("org-1", {
+			pid: 4321,
+			port: 55555,
+			secret: "manifest-secret",
+			status: "running",
+			owned: false,
+		});
+
+		const conn = await coordinator.reset("org-1", spawnConfig);
+
+		expect(killedPids).toHaveLength(0);
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(spawnMock).not.toHaveBeenCalled();
+		expect(conn.port).toBe(55555);
 	});
 
 	test("restart rejects an unsafe organization ID before dispatch", async () => {
@@ -636,6 +730,33 @@ describe("HostServiceCoordinator single-flight / adoption", () => {
 		expect(internals.instances.get("org-1")?.owned).toBe(false);
 	});
 
+	test("never adopts a manifest stamped for another app home", async () => {
+		manifestStore.current = {
+			...baseManifest(4321, "http://127.0.0.1:55555"),
+			homeDir: path.join(os.tmpdir(), "foreign-app-home"),
+		};
+		pollHealthCheckMock.mockImplementation(() => Promise.resolve(true));
+
+		const conn = await coordinator.start("org-1", spawnConfig);
+
+		expect(pollHealthCheckMock).not.toHaveBeenCalled();
+		expect(killedPids).toHaveLength(0);
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(spawnMock).toHaveBeenCalledTimes(1);
+		expect(conn.port).toBe(60000);
+	});
+
+	test("a default home still adopts an unstamped production host", async () => {
+		coordinator = createCoordinator(path.join(os.homedir(), ".paradev"));
+		(coordinator as unknown as AdoptableInternals).spawn = spawnMock;
+		manifestStore.current = { ...baseManifest(4321), homeDir: undefined };
+		const conn = await coordinator.start("org-1", spawnConfig);
+
+		expect(conn.port).toBe(55555);
+		expect(conn.secret).toBe("manifest-secret");
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
 	test("spawns when a dead manifest pid leaves a port answering health", async () => {
 		manifestStore.current = baseManifest(4321, "http://127.0.0.1:55555");
 		isProcessAliveMock.mockImplementation(() => false);
@@ -649,6 +770,7 @@ describe("HostServiceCoordinator single-flight / adoption", () => {
 	});
 
 	test("spawns when the manifest health-check fails", async () => {
+		stubHolderIdentity(null);
 		manifestStore.current = baseManifest(4321, "http://127.0.0.1:55555");
 		pollHealthCheckMock.mockImplementation(() => Promise.resolve(false));
 
@@ -672,6 +794,39 @@ describe("HostServiceCoordinator single-flight / adoption", () => {
 			}
 		).inspectProcess = async () => identity;
 	}
+
+	test.each([
+		"restart",
+		"reset",
+	] as const)("%s cannot reap an adopted host after failed health checks", async (action) => {
+		manifestStore.current = {
+			...baseManifest(4321),
+			startedAt: Date.now() - 20_000,
+		};
+		await coordinator.start("org-1", spawnConfig);
+		pollHealthCheckMock.mockImplementation(() => Promise.resolve(false));
+		isProcessAliveMock.mockImplementation(() => killedPids.length === 0);
+		stubHolderIdentity();
+
+		await coordinator[action]("org-1", spawnConfig);
+
+		expect(killProcessMock).not.toHaveBeenCalled();
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(manifestStore.current?.pid).toBe(4321);
+	});
+
+	test("reset after stopAll still respects an adopted legacy host", async () => {
+		coordinator = createCoordinator(path.join(os.homedir(), ".superset"));
+		(coordinator as unknown as AdoptableInternals).spawn = spawnMock;
+		manifestStore.current = { ...baseManifest(4321), homeDir: undefined };
+		await coordinator.start("org-1", spawnConfig);
+		coordinator.stopAll();
+		const conn = await coordinator.reset("org-1", spawnConfig);
+
+		expect(killProcessMock).not.toHaveBeenCalled();
+		expect(removeManifestMock).not.toHaveBeenCalled();
+		expect(conn.port).toBe(55555);
+	});
 
 	test("reaps an alive-but-unhealthy manifest holder started this boot before spawning", async () => {
 		manifestStore.current = {
@@ -791,6 +946,7 @@ describe("HostServiceCoordinator single-flight / adoption", () => {
 	});
 
 	test("does not reap a manifest holder whose startedAt predates this boot (recycled pid)", async () => {
+		stubHolderIdentity();
 		// baseManifest's startedAt is 0: older than any boot.
 		manifestStore.current = baseManifest(4321, "http://127.0.0.1:55555");
 		pollHealthCheckMock.mockImplementation(() => Promise.resolve(false));
@@ -1368,6 +1524,28 @@ describe("HostServiceCoordinator.stop SIGKILL escalation", () => {
 		}
 	});
 
+	test("restart stops the owned child and starts its replacement on the preferred port", async () => {
+		trackOwned(4242);
+		manifestStore.current = baseManifest(4242);
+		const spawn = mock(async () => ({
+			port: 55555,
+			secret: "secret",
+			machineId: "host-1",
+		}));
+		(coordinator as unknown as AdoptableInternals).spawn = spawn;
+
+		await coordinator.restart("org-1", spawnConfig);
+
+		expect(killedPids).toEqual([{ pid: 4242, signal: "SIGTERM" }]);
+		expect(manifestStore.current).toBeNull();
+		expect(spawn).toHaveBeenCalledWith(
+			"org-1",
+			spawnConfig,
+			expect.arrayContaining([55555]),
+			expect.any(Function),
+		);
+	});
+
 	test("escalates to SIGKILL when the child is still alive after the grace", () => {
 		trackOwned(4242);
 
@@ -1418,6 +1596,56 @@ describe("HostServiceCoordinator.stop SIGKILL escalation", () => {
 
 		expect(killedPids).toHaveLength(0);
 		expect(pendingTimers).toHaveLength(0);
+	});
+});
+
+describe("getStablePortForOrganization", () => {
+	test("default homes keep the legacy org-only port; custom homes are namespaced", async () => {
+		const { getStablePortForOrganization } = await import(
+			"./host-service-coordinator"
+		);
+		const legacy = (key: string) => {
+			let hash = 2_166_136_261;
+			for (let index = 0; index < key.length; index++) {
+				hash ^= key.charCodeAt(index);
+				hash = Math.imul(hash, 16_777_619);
+			}
+			return 48_000 + ((hash >>> 0) % 1_000);
+		};
+		const defaultHome = path.join(os.homedir(), ".paradev");
+		expect(getStablePortForOrganization("org-1", defaultHome)).toBe(
+			legacy("org-1"),
+		);
+		const a = getStablePortForOrganization(
+			"org-1",
+			path.join(os.tmpdir(), "home-a"),
+		);
+		const b = getStablePortForOrganization(
+			"org-1",
+			path.join(os.tmpdir(), "home-b"),
+		);
+		expect(a).not.toBe(legacy("org-1"));
+		expect(b).not.toBe(legacy("org-1"));
+		expect(a).not.toBe(b);
+	});
+});
+
+describe("parseCimProcessIdentity", () => {
+	test("parses elapsed seconds and command from Win32 output", async () => {
+		const { parseCimProcessIdentity } = await import(
+			"./host-service-coordinator"
+		);
+		expect(
+			parseCimProcessIdentity(
+				"42\r\nC:\\Paradev\\Paradev.exe C:\\app\\host-service.js\r\n",
+			),
+		).toEqual({
+			elapsedMs: 42_000,
+			command: "C:\\Paradev\\Paradev.exe C:\\app\\host-service.js",
+		});
+		expect(parseCimProcessIdentity("")).toBeNull();
+		expect(parseCimProcessIdentity("soon\r\ncmd")).toBeNull();
+		expect(parseCimProcessIdentity("42\r\n")).toBeNull();
 	});
 });
 

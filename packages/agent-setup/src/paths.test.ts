@@ -1,6 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
-import { normalizeWindowsPathEnv, withPathDirs } from "./paths";
+import {
+	normalizeWindowsPathEnv,
+	resolveAppHomeDir,
+	withPathDirs,
+} from "./paths";
+
+describe("resolveAppHomeDir", () => {
+	test("resolves each alias to an absolute home, independently per env", () => {
+		const a = path.join(path.sep, "tmp", "home-a");
+		const b = path.join(path.sep, "tmp", "home-b");
+		expect(resolveAppHomeDir({ SUPERSET_HOME_DIR: a })).toBe(path.resolve(a));
+		expect(resolveAppHomeDir({ PARADEV_HOME_DIR: b })).toBe(path.resolve(b));
+		expect(resolveAppHomeDir({ SUPERSET_HOME_DIR: "relative-home" })).toBe(
+			path.resolve("relative-home"),
+		);
+	});
+});
 
 describe("normalizeWindowsPathEnv", () => {
 	test("canonicalizes Windows Path without changing its search order", () => {
@@ -15,7 +31,10 @@ describe("normalizeWindowsPathEnv", () => {
 
 	test("keeps the canonical key when Windows PATH aliases disagree", () => {
 		expect(
-			normalizeWindowsPathEnv({ Path: "C:\\Stale", PATH: "C:\\Tools" }, "win32"),
+			normalizeWindowsPathEnv(
+				{ Path: "C:\\Stale", PATH: "C:\\Tools" },
+				"win32",
+			),
 		).toEqual({ PATH: "C:\\Tools" });
 	});
 

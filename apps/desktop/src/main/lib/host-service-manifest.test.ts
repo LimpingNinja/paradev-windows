@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { SUPERSET_HOME_DIR } from "./app-environment";
 import {
 	type HostServiceManifest,
 	shouldYieldManifest,
@@ -7,6 +8,7 @@ import {
 function manifest(pid: number): HostServiceManifest {
 	return {
 		pid,
+		homeDir: SUPERSET_HOME_DIR,
 		endpoint: "http://127.0.0.1:55555",
 		authToken: "holder-secret",
 		startedAt: 0,
@@ -28,6 +30,14 @@ function deps(overrides?: { alive?: boolean; healthy?: boolean }): {
 }
 
 describe("shouldYieldManifest", () => {
+	it("claims a custom home's copied legacy manifest without probing production", async () => {
+		const d = deps();
+		const copied = { ...manifest(HOLDER_PID), homeDir: undefined };
+		expect(await shouldYieldManifest(copied, SELF_PID, d)).toBe(false);
+		expect(d.isAlive).not.toHaveBeenCalled();
+		expect(d.probeHealthy).not.toHaveBeenCalled();
+	});
+
 	it("yields to a live, healthy holder", async () => {
 		const d = deps();
 		expect(await shouldYieldManifest(manifest(HOLDER_PID), SELF_PID, d)).toBe(

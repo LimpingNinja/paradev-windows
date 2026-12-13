@@ -83,6 +83,7 @@ export const sessionStateSchema = z.looseObject({
 	harness: z.string().min(1),
 	title: z.string().optional(),
 	modeId: z.string().optional(),
+	modeUnconfirmed: z.boolean().optional(),
 	modelId: z.string().optional(),
 	availableModes: z.array(selectOptionSchema).optional(),
 	availableModels: z.array(selectOptionSchema).optional(),

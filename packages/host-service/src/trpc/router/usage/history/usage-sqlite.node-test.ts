@@ -4,19 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import Database from "better-sqlite3";
-import { collectDevinEntries, devinDbPath } from "./devin.ts";
+import { collectDevinEntries } from "./devin.ts";
 import { collectOpencodeDbEntries } from "./opencode-db.ts";
 import type { UsageLogEntry } from "./parse.ts";
 
 const root = mkdtempSync(join(tmpdir(), "usage-sqlite-"));
 after(() => rmSync(root, { recursive: true, force: true }));
-
-test("Devin stores Windows history under roaming AppData", () => {
-	assert.equal(
-		devinDbPath({ APPDATA: root }, "win32"),
-		join(root, "devin", "cli", "sessions.db"),
-	);
-});
 
 test("a malformed Devin message is skipped, not the whole read", () => {
 	const path = join(root, "devin.db");

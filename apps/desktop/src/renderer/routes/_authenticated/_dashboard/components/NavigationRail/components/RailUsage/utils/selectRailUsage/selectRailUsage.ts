@@ -5,7 +5,7 @@ import type {
 import type { PdevUsageAccount } from "renderer/utils/usage/pdevUsageAccount";
 import { isModelScopedWindow } from "../isModelScopedWindow";
 
-const RAIL_AGENT_ORDER: UsageAccount["agent"][] = [
+export const RAIL_AGENT_ORDER: string[] = [
 	"claude",
 	"codex",
 	"grok",
@@ -38,20 +38,24 @@ function ringWindows(windows: UsageQuotaWindow[]): UsageQuotaWindow[] {
 export function selectRailUsage(
 	accounts: ReadonlyArray<UsageAccount>,
 	pdev: PdevUsageAccount | null = null,
+	agentOrder: readonly string[] = RAIL_AGENT_ORDER,
 ): RailUsageEntry[] {
-	const entries: RailUsageEntry[] = RAIL_AGENT_ORDER.flatMap((agent) => {
-		const readable = accounts.filter(
-			(account) =>
-				account.agent === agent &&
-				account.credentialKind === "subscription" &&
-				account.status === "ok",
-		);
-		const account =
-			readable.find((candidate) => candidate.isDefault) ?? readable[0];
-		if (!account) return [];
-		const rings = ringWindows(account.windows);
-		return rings.length > 0 ? [{ account, rings }] : [];
-	}).slice(0, MAX_RAIL_USAGE_ACCOUNTS);
+	const order = [...new Set([...agentOrder, ...accounts.map((a) => a.agent)])];
+	const entries: RailUsageEntry[] = order
+		.flatMap((agent) => {
+			const readable = accounts.filter(
+				(account) =>
+					account.agent === agent &&
+					account.credentialKind === "subscription" &&
+					account.status === "ok",
+			);
+			const account =
+				readable.find((candidate) => candidate.isDefault) ?? readable[0];
+			if (!account) return [];
+			const rings = ringWindows(account.windows);
+			return rings.length > 0 ? [{ account, rings }] : [];
+		})
+		.slice(0, MAX_RAIL_USAGE_ACCOUNTS);
 	const pdevRings = pdev ? ringWindows(pdev.windows) : [];
 	if (pdev && pdevRings.length > 0)
 		entries.push({ account: pdev, rings: pdevRings });

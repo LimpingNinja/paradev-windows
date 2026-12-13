@@ -22,7 +22,6 @@ export * from "./codex";
 export { EventQueue } from "./eventQueue";
 export type { FakeHarnessScript, ScriptedEvent } from "./fake";
 export { FakeHarness } from "./fake";
-export { MuseAdapter } from "./muse";
 export type {
 	AdapterEvent,
 	AttachmentPart,

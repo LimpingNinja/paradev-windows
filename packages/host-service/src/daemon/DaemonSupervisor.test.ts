@@ -547,6 +547,83 @@ describe("DaemonSupervisor.tryAdopt", () => {
 			}
 		}
 	}, 15_000);
+
+	test("refuses a manifest stamped for another app home", async () => {
+		const orgId = "org-foreign-home-stamp";
+		const fake = await startFakeDaemon({
+			respondWithVersion: "0.1.0",
+			daemonPid: process.pid,
+		});
+		try {
+			const dir = path.join(tmpHome, "host", orgId);
+			fs.mkdirSync(dir, { recursive: true });
+			fs.writeFileSync(
+				path.join(dir, "pty-daemon-manifest.json"),
+				JSON.stringify({
+					pid: process.pid,
+					socketPath: fake.socketPath,
+					protocolVersions: [1],
+					startedAt: Date.now(),
+					organizationId: orgId,
+					homeDir: path.join(os.tmpdir(), "another-profile-home"),
+				}),
+			);
+			const sup = new DaemonSupervisor({
+				scriptPath: "/nonexistent",
+				autoUpdate: false,
+			});
+			const adopted = await invokeTryAdopt(sup, orgId);
+			expect(adopted).toBeNull();
+			expect(readPtyDaemonManifest(orgId)).toBeNull();
+			expect(
+				loggedEvents.some(
+					(e) => e.event === "pty_daemon_manifest_foreign_home",
+				),
+			).toBe(true);
+		} finally {
+			await fake.close();
+		}
+	});
+
+	test("refuses the legacy org-only socket under a custom home", async () => {
+		const orgId = "org-foreign-legacy-socket";
+		const shortId = createHash("sha256")
+			.update(orgId)
+			.digest("hex")
+			.slice(0, 12);
+		const legacySocket =
+			process.platform === "win32"
+				? `\\\\.\\pipe\\superset-ptyd-${shortId}`
+				: path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`);
+		const fake = await startFakeDaemon({
+			socketPath: legacySocket,
+			respondWithVersion: "0.1.0",
+			daemonPid: process.pid,
+		});
+		try {
+			writePtyDaemonManifest({
+				pid: process.pid,
+				socketPath: legacySocket,
+				protocolVersions: [1],
+				startedAt: Date.now(),
+				organizationId: orgId,
+			});
+			const sup = new DaemonSupervisor({
+				scriptPath: "/nonexistent",
+				autoUpdate: false,
+			});
+			const adopted = await invokeTryAdopt(sup, orgId);
+			expect(adopted).toBeNull();
+			expect(readPtyDaemonManifest(orgId)).toBeNull();
+		} finally {
+			await fake.close();
+			try {
+				fs.unlinkSync(legacySocket);
+			} catch {
+				// best-effort; pipes have no file to unlink
+			}
+		}
+	});
 });
 
 describe("DaemonSupervisor daemon health", () => {
@@ -1498,6 +1575,19 @@ describe("ptyDaemonSocketPath", () => {
 		).not.toBe(legacyPath());
 	});
 
+	test("the PARADEV_ alias namespaces the socket like SUPERSET_", () => {
+		const viaParadev = ptyDaemonSocketPath(ORG, {
+			NODE_ENV: "production",
+			PARADEV_HOME_DIR: "/tmp/custom-home-a",
+		});
+		const viaSuperset = ptyDaemonSocketPath(ORG, {
+			NODE_ENV: "production",
+			SUPERSET_HOME_DIR: "/tmp/custom-home-a",
+		});
+		expect(viaParadev).toBe(viaSuperset);
+		expect(viaParadev).not.toBe(legacyPath());
+	});
+
 	test("non-default development homes get their own stable daemon socket", () => {
 		const a = ptyDaemonSocketPath(ORG, {
 			NODE_ENV: "development",
@@ -1533,11 +1623,14 @@ describe("ptyDaemonSocketPath", () => {
 	test.skipIf(process.platform === "win32")(
 		"stays under Darwin's 104-byte sun_path limit for long worktree homes",
 		() => {
-			const socket = ptyDaemonSocketPath("a1b2c3d4-e5f6-7890-abcd-ef1234567890", {
-				NODE_ENV: "development",
-				SUPERSET_HOME_DIR:
-					"/Users/someone/.superset/worktrees/0123456789abcdef-0123/very-long-branch-name-for-a-feature/paradev-dev-data",
-			});
+			const socket = ptyDaemonSocketPath(
+				"a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+				{
+					NODE_ENV: "development",
+					SUPERSET_HOME_DIR:
+						"/Users/someone/.superset/worktrees/0123456789abcdef-0123/very-long-branch-name-for-a-feature/paradev-dev-data",
+				},
+			);
 			expect(Buffer.byteLength(socket)).toBeLessThan(104);
 		},
 	);

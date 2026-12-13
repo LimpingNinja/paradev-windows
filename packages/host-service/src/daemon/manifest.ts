@@ -2,6 +2,7 @@
 // $SUPERSET_HOME_DIR/host/{organizationId}/. Different lifecycle from
 // host-service's own manifest — the daemon outlives host-service restarts.
 
+import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -10,11 +11,13 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
 import {
 	isDefaultAppHomeDir,
 	resolveAppHomeDir,
 } from "@superset/agent-setup/paths";
+import { readPublicEnv } from "@superset/shared/public-env";
 
 export interface PtyDaemonManifest {
 	pid: number;
@@ -22,6 +25,7 @@ export interface PtyDaemonManifest {
 	protocolVersions: number[];
 	startedAt: number;
 	organizationId: string;
+	homeDir?: string;
 	// ----- Phase 2 (daemon-binary upgrade fd-handoff) -----
 	// All present only during the brief handoff window. Older host-service
 	// builds that don't know these fields ignore them harmlessly.
@@ -56,7 +60,7 @@ export function assertIsolatedDaemonNamespaceInTests(
 	env: NodeJS.ProcessEnv = process.env,
 ): void {
 	if (!isTestRunnerContext(env)) return;
-	if (isDefaultAppHomeDir(env.SUPERSET_HOME_DIR)) {
+	if (isDefaultAppHomeDir(readPublicEnv("HOME_DIR", env))) {
 		throw new Error(
 			"refusing to touch the default app home daemon namespace from a " +
 				"test: set SUPERSET_HOME_DIR to an isolated temp dir (and " +
@@ -86,8 +90,45 @@ export function writePtyDaemonManifest(manifest: PtyDaemonManifest): void {
 	}
 	writeFileSync(
 		ptyDaemonManifestPath(manifest.organizationId),
-		JSON.stringify(manifest),
+		JSON.stringify({ ...manifest, homeDir: resolve(resolveAppHomeDir()) }),
 		{ encoding: "utf-8", mode: 0o600 },
+	);
+}
+
+// Darwin limits socket paths to 104 bytes. Default installs must keep the
+// org-only hash so an upgrade can reconnect to existing terminals.
+export function ptyDaemonSocketPath(
+	organizationId: string,
+	env: NodeJS.ProcessEnv = process.env,
+): string {
+	assertIsolatedDaemonNamespaceInTests(env);
+	const home = resolveAppHomeDir(env);
+	const key = isDefaultAppHomeDir(home)
+		? organizationId
+		: `${organizationId}:${home}`;
+	const shortId = createHash("sha256").update(key).digest("hex").slice(0, 12);
+	if (process.platform === "win32") {
+		return `\\\\.\\pipe\\superset-ptyd-${shortId}`;
+	}
+	if (env.SUPERSET_RUN_DIR) return join(env.SUPERSET_RUN_DIR, "ptyd.sock");
+	return join(tmpdir(), `superset-ptyd-${shortId}.sock`);
+}
+
+export function isForeignPtyDaemonManifest(
+	manifest: PtyDaemonManifest,
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	const home = resolveAppHomeDir(env);
+	if (manifest.homeDir?.trim() && resolve(manifest.homeDir) !== home) {
+		return true;
+	}
+	if (isDefaultAppHomeDir(home)) return false;
+	if (!manifest.homeDir?.trim()) return true;
+
+	const name = basename(manifest.socketPath).toLowerCase();
+	return (
+		name.startsWith("superset-ptyd-") &&
+		name !== basename(ptyDaemonSocketPath(manifest.organizationId, env))
 	);
 }
 
@@ -120,6 +161,9 @@ export function readPtyDaemonManifest(
 			startedAt: data.startedAt,
 			organizationId: data.organizationId,
 		};
+		if (typeof data.homeDir === "string") {
+			out.homeDir = data.homeDir;
+		}
 		if (typeof data.handoffInProgress === "boolean") {
 			out.handoffInProgress = data.handoffInProgress;
 		}

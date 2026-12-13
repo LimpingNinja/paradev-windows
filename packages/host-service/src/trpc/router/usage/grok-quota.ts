@@ -7,7 +7,6 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { readVarint } from "./protobuf";
 import type { UsageAccount } from "./types";
 
 const ENDPOINT =
@@ -52,6 +51,22 @@ export function classifyGrokToken(
 		credential.refresh_token.length > 0
 		? "token_stale"
 		: "token_expired";
+}
+
+function readVarint(
+	bytes: Uint8Array,
+	cursor: { value: number },
+): number | null {
+	let value = 0;
+	let shift = 0;
+	while (cursor.value < bytes.length && shift < 53) {
+		const byte = bytes[cursor.value++];
+		if (byte === undefined) return null;
+		value += (byte & 0x7f) * 2 ** shift;
+		if ((byte & 0x80) === 0) return value;
+		shift += 7;
+	}
+	return null;
 }
 
 function scanProto(

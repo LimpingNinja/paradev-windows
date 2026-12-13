@@ -1,5 +1,4 @@
 import { useLingui } from "@lingui/react/macro";
-import { acpHarnessForPreset } from "@superset/chat/core";
 import type { CreatePaneInput, Pane, WorkspaceStore } from "@superset/panes";
 import { toast } from "@superset/ui/sonner";
 import { workspaceTrpc } from "@superset/workspace-client";
@@ -10,6 +9,7 @@ import {
 	useAgentConfigs,
 	v2AgentConfigsQueryOptions,
 } from "renderer/hooks/useAgentConfigs";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { useIsAgentPresetEnabled } from "renderer/hooks/useIsAgentPresetEnabled";
 import {
 	findLinkedAgent,
@@ -125,6 +125,7 @@ export function usePresetExecution({
 	// already invalidated by mutations in the agents settings page.
 	const { activeHostUrl } = useLocalHostService();
 	const { data: agents = [] } = useAgentConfigs(activeHostUrl);
+	const { byPreset: chatProviderByPreset } = useChatProviders(activeHostUrl);
 	const { data: unfilteredAgents } = useQuery({
 		...v2AgentConfigsQueryOptions(activeHostUrl),
 		enabled: !!activeHostUrl,
@@ -209,7 +210,7 @@ export function usePresetExecution({
 			const linkedAgent = findLinkedAgent(agents, preset.agentId);
 			if (
 				linkedAgent &&
-				acpHarnessForPreset(linkedAgent.presetId) &&
+				chatProviderByPreset(linkedAgent.presetId)?.harness &&
 				(plan === "new-tab-single" || plan === "active-tab-single")
 			) {
 				const chat = await openAgentChat({
@@ -348,6 +349,7 @@ export function usePresetExecution({
 			unfilteredAgents,
 			isAgentPresetEnabled,
 			openAgentChat,
+			chatProviderByPreset,
 		],
 	);
 

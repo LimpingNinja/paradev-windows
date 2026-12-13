@@ -1,0 +1,40 @@
+{
+	"format": 1,
+	"api": 1,
+	"id": "example.studio",
+	"harness": "example-studio",
+	"version": "1.0.0",
+	"label": "Example Studio",
+	"description": "A dependency-free third-party provider that shows custom session controls, slash commands and background task actions over the Paradev worker protocol.",
+	"publisher": "example",
+	"binary": "example-agent",
+	"capabilities": [
+		"chat",
+		"models",
+		"quota",
+		"history",
+		"resume",
+		"fork",
+		"steer",
+		"controls"
+	],
+	"access": ["workspace", "usage", "process"],
+	"engine": { "kind": "worker", "entry": "worker.mjs" },
+	"models": [
+		{ "id": "example-1", "label": "Example One" },
+		{ "id": "example-2", "label": "Example Two" }
+	],
+	"efforts": [
+		{ "id": "brief", "label": "Brief" },
+		{ "id": "standard", "label": "Standard" },
+		{ "id": "deep", "label": "Deep" }
+	],
+	"startModes": {
+		"modes": [
+			{ "id": "collaborate", "label": "Collaborate", "permissionLevel": "ask" },
+			{ "id": "review", "label": "Review", "permissionLevel": "read-only" }
+		],
+		"defaultModeId": "collaborate"
+	},
+	"icon": "icon.png"
+}

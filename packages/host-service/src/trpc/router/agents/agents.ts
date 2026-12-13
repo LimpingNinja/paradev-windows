@@ -1,4 +1,4 @@
-import { acpStartModes, presetForAcpHarness } from "@superset/chat/core";
+import { acpStartModes } from "@superset/chat/core";
 import { attachedFilesBlock, startOptionId } from "@superset/chat-runtime";
 import { isBuiltinAgentId } from "@superset/shared/agent-catalog";
 import { FORK_SESSION_ID_TOKEN } from "@superset/shared/agent-definition";
@@ -7,22 +7,33 @@ import {
 	buildAgentModeArgs,
 	buildAgentModelArgs,
 	buildAgentModelEnv,
+	buildTerminalEffortArgs,
+	buildTerminalModeArgs,
+	buildTerminalModelArgs,
+	buildTerminalModelEnv,
+	bundledTerminalSupport,
 	type CatalogEffort,
 	DEFAULT_ALIAS_MODEL_ID,
 	getAgentEffortSupport,
 	getAgentEfforts,
 	getAgentModelSupport,
 	getAgentModeSupport,
+	getTerminalEfforts,
 	isLaunchableAgentModel,
+	isTerminalLaunchableModel,
 	resolveAgentLaunchPresetId,
+	type TerminalLaunchSupport,
+	terminalEffortEncodable,
 } from "@superset/shared/agent-models";
 import {
 	agentCommandText,
 	buildArgvCommand,
 	buildPromptCommandString,
 	envOverlayPrefix,
+	quoteShellToken,
 	sanitizePromptForPty,
 } from "@superset/shared/agent-prompt-launch";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import {
 	type TerminalColors,
 	terminalColorsSchema,
@@ -31,7 +42,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { trackAgentLaunched } from "../../../agent-launch-analytics";
-import { acpHarnessForPreset } from "../../../chat-v3/acpCatalogue";
+import { providerSnapshot } from "../../../chat-v3/providers";
 import type { HostDb } from "../../../db";
 import { workspaces } from "../../../db/schema";
 import {
@@ -39,6 +50,10 @@ import {
 	primeLaunchCatalog,
 } from "../../../model-catalog/catalog";
 import { refreshModelMetadata } from "../../../model-catalog/metadata";
+import {
+	type DescriptorWithTerminal,
+	resolveTerminalSupport,
+} from "../../../model-catalog/provider-models";
 import { reportedEfforts } from "../../../model-catalog/reported";
 import { sessionModelCatalog } from "../../../model-catalog/session";
 import { createTerminalSessionInternal } from "../../../terminal/terminal";
@@ -48,9 +63,13 @@ import type {
 } from "../../../terminal-agents";
 import {
 	agentLaunchEnv,
-	chatLaunchPresetId,
+	chatHarnessForConfig,
+	chatPresetIdForConfig,
+	presetIdForChatHarness,
 	type ResolvedHostAgentConfig,
+	readyProviderForPreset,
 	resolveHostAgentConfig,
+	storedChatHarnessForConfig,
 } from "../../../terminal-agents/agent-config";
 import { hasHarnessSession } from "../../../terminal-agents/harness-sessions";
 import { sendToAgent } from "../../../terminal-agents/send-to-agent";
@@ -61,8 +80,61 @@ import {
 	resolveAttachmentPath,
 } from "../attachments/storage";
 import { createChatSession } from "../sessions/create-chat-session";
+import { seedDefaultsIfEmpty } from "../settings/agent-configs";
 import { toTerminalSessionError } from "../terminal/errors";
 import { seedWorkspaceAgentTrust } from "../workspace-creation/shared/seed-agent-trust";
+
+export function registeredProviders(
+	db: HostDb,
+	providers?: readonly ProviderDescriptor[],
+): readonly ProviderDescriptor[] {
+	if (providers) return providers;
+	try {
+		return providerSnapshot(db).providers;
+	} catch {
+		return [];
+	}
+}
+
+function isFlagValue(arg: string | undefined): boolean {
+	return (
+		arg !== undefined &&
+		(arg === "-" || !arg.startsWith("-") || /^-\d/.test(arg))
+	);
+}
+
+function withoutOverriddenFlags(
+	savedArgs: string[],
+	overrides: string[],
+): string[] {
+	const overridden = new Map<string, boolean>();
+	for (const [index, arg] of overrides.entries()) {
+		if (arg === "--") break;
+		const flag = /^--[\w][\w.-]*(?==|$)/.exec(arg)?.[0];
+		if (flag) {
+			overridden.set(
+				flag,
+				arg.includes("=") || isFlagValue(overrides[index + 1]),
+			);
+		}
+	}
+	if (!overridden.size) return savedArgs;
+
+	const remaining: string[] = [];
+	for (let index = 0; index < savedArgs.length; index++) {
+		const arg = savedArgs[index];
+		if (arg === undefined) continue;
+		const equals = arg.indexOf("=");
+		const flag = equals < 0 ? arg : arg.slice(0, equals);
+		const takesValue = overridden.get(flag);
+		if (takesValue === undefined) {
+			remaining.push(arg);
+		} else if (takesValue && equals < 0 && isFlagValue(savedArgs[index + 1])) {
+			index++;
+		}
+	}
+	return remaining;
+}
 
 /**
  * Build a shell command string that runs the resolved agent config with the
@@ -82,7 +154,7 @@ import { seedWorkspaceAgentTrust } from "../workspace-creation/shared/seed-agent
 export function buildAgentCommandString(
 	config: ResolvedHostAgentConfig,
 	rawPrompt: string,
-	modelArgs: string[] = [],
+	launchOverrides: string[] = [],
 	options: {
 		resumeSessionId?: string;
 		forkSessionId?: string;
@@ -97,22 +169,22 @@ export function buildAgentCommandString(
 	const forkArgv = options.forkSessionId
 		? buildForkArgv(config.forkArgs, options.forkSessionId)
 		: [];
-	const baseArgv = [...modelArgs, ...resumeArgv, ...forkArgv];
-	const overrides = new Set(
-		config.presetId === "devin"
-			? ["--model", "--permission-mode"].filter((flag) =>
-					modelArgs.includes(flag),
-				)
-			: [],
-	);
-	const args = config.args.filter((arg, index, saved) => {
-		const flag = arg.split("=", 1)[0] ?? arg;
-		return !overrides.has(flag) && !overrides.has(saved[index - 1] ?? "");
-	});
+	const separator = launchOverrides.length ? config.args.indexOf("--") : -1;
+	const savedArgs =
+		separator < 0 ? config.args : config.args.slice(0, separator);
+	const remaining = withoutOverriddenFlags(savedArgs, launchOverrides);
+	const command =
+		config.args.length && !remaining.length
+			? quoteShellToken(config.command)
+			: agentCommandText(config.command, remaining);
+	const baseArgv = [
+		...launchOverrides,
+		...resumeArgv,
+		...forkArgv,
+		...(separator < 0 ? [] : config.args.slice(separator)),
+	];
 	const withCommand = (argv: string[]) =>
-		[agentCommandText(config.command, args), buildArgvCommand(argv)]
-			.filter(Boolean)
-			.join(" ");
+		[command, buildArgvCommand(argv)].filter(Boolean).join(" ");
 
 	if (prompt === "") {
 		return withCommand(baseArgv);
@@ -122,7 +194,9 @@ export function buildAgentCommandString(
 		// Plain quoted positional, not the shared "$(cat <<…)" form: the command
 		// is typed into the user's configured shell, and fish has no heredocs.
 		const endOfOptions =
-			config.promptArgs.length === 0 && prompt.startsWith("-") ? ["--"] : [];
+			separator < 0 && config.promptArgs.length === 0 && prompt.startsWith("-")
+				? ["--"]
+				: [];
 		return withCommand([
 			...baseArgv,
 			...config.promptArgs,
@@ -275,10 +349,18 @@ export function validateAgentModeSelection(
 	label: string,
 	mode: string | undefined,
 	surface?: AgentRunInput["surface"],
+	providers?: readonly ProviderDescriptor[],
+	modeSupport?: { modes: readonly { id: string }[]; defaultModeId: string },
 ): void {
 	if (!mode) return;
 
+	const providerModes =
+		surface === "chat"
+			? readyProviderForPreset(providers, presetId)?.startModes
+			: undefined;
 	const support =
+		modeSupport ??
+		providerModes ??
 		(surface === "chat" ? acpStartModes(presetId) : undefined) ??
 		getAgentModeSupport(presetId);
 	if (!support) {
@@ -288,6 +370,102 @@ export function validateAgentModeSelection(
 		});
 	}
 
+	if (!support.modes.some((option) => option.id === mode)) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `Unsupported launch mode "${mode}" for ${label}. Choose one of: ${support.modes.map((option) => option.id).join(", ")}.`,
+		});
+	}
+}
+
+/**
+ * Terminal launch support for a config whose preset is an installed
+ * provider rather than a bundled table entry. Bundled presets keep their
+ * preset-keyed path; a provider binds only through its explicit preset id,
+ * the same binding its chat surface uses.
+ */
+export function providerTerminalSupport(
+	db: HostDb,
+	config: Pick<ResolvedHostAgentConfig, "presetId" | "command">,
+	providers?: readonly ProviderDescriptor[],
+): TerminalLaunchSupport | undefined {
+	const launchPresetId = resolveAgentLaunchPresetId(
+		config.presetId,
+		config.command,
+	);
+	if (bundledTerminalSupport(launchPresetId)) return undefined;
+	return resolveTerminalSupport(
+		registeredProviders(db, providers) as readonly DescriptorWithTerminal[],
+		config.presetId,
+	);
+}
+
+export function validateTerminalModelSelection(
+	support: TerminalLaunchSupport | undefined,
+	label: string,
+	model: string | undefined,
+): void {
+	if (!model) return;
+	if (!support || (!support.modelFlag && !support.modelEnv)) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `${label} does not support a model override. Omit model to use the agent default.`,
+		});
+	}
+	const launchable = support.modelFlag
+		? isTerminalLaunchableModel(support, model)
+		: support.models.some((option) => option.id === model);
+	if (!launchable) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: support.models.length
+				? `Unsupported model "${model}" for ${label}. Choose one of: ${support.models.map((option) => option.id).join(", ")}.`
+				: `Unsupported model "${model}" for ${label}.`,
+		});
+	}
+}
+
+export function validateTerminalEffortSelection(
+	support: TerminalLaunchSupport | undefined,
+	label: string,
+	effort: string | undefined,
+	model?: string,
+	reported?: readonly CatalogEffort[],
+): void {
+	if (!effort) return;
+	const efforts = getTerminalEfforts(support, model, reported);
+	if (efforts.length === 0) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `${label} does not support a reasoning effort override${model ? ` with model ${model}` : " without a model"}. Omit effort to use the agent default.`,
+		});
+	}
+	if (!efforts.some((option) => option.id === effort)) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `Unsupported reasoning effort "${effort}" for ${label}${model ? ` with model ${model}` : ""}. Choose one of: ${efforts.map((option) => option.id).join(", ")}.`,
+		});
+	}
+	if (!terminalEffortEncodable(support, effort, model, reported)) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `${label} does not support a reasoning effort override${model ? ` with model ${model}` : " without a model"}. Omit effort to use the agent default.`,
+		});
+	}
+}
+
+export function validateTerminalModeSelection(
+	support: TerminalLaunchSupport | undefined,
+	label: string,
+	mode: string | undefined,
+): void {
+	if (!mode) return;
+	if (!support?.modes.length) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `${label} does not support a launch mode override. Omit mode to use the agent default.`,
+		});
+	}
 	if (!support.modes.some((option) => option.id === mode)) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
@@ -390,9 +568,19 @@ function validateForkSessionIsResolvable(
 export function validateAgentLaunchOptions(
 	db: HostDb,
 	input: Pick<AgentRunInput, "agent" | "model" | "effort" | "mode" | "surface">,
+	providers?: readonly ProviderDescriptor[],
 ): void {
-	if (!input.model && !input.effort && !input.mode) return;
+	if (
+		!input.model &&
+		!input.effort &&
+		!input.mode &&
+		input.surface !== "chat"
+	) {
+		return;
+	}
 
+	if (input.surface === "chat") seedDefaultsIfEmpty(db);
+	const registered = registeredProviders(db, providers);
 	const config = resolveHostAgentConfig(db, input.agent);
 	if (!config) {
 		throw new TRPCError({
@@ -404,12 +592,29 @@ export function validateAgentLaunchOptions(
 		config.presetId,
 		config.command,
 	);
-	const chat =
-		input.surface === "chat" &&
-		!!acpHarnessForPreset(chatLaunchPresetId(config));
-	if (!chat)
+	const chatPresetId = chatPresetIdForConfig(config, registered);
+	const chat = input.surface === "chat" && !!chatPresetId;
+	if (input.surface === "chat" && !chat) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `${config.label} does not support chat on this host. No terminal was launched.`,
+		});
+	}
+	const terminalSupport = chat
+		? undefined
+		: providerTerminalSupport(db, config, registered);
+	if (!chat && terminalSupport) {
+		const reported = reportedEfforts(db, config.id, input.model);
+		validateTerminalModelSelection(terminalSupport, config.label, input.model);
+		validateTerminalEffortSelection(
+			terminalSupport,
+			config.label,
+			input.effort,
+			input.model,
+			reported,
+		);
+	} else if (!chat) {
 		validateAgentModelSelection(launchPresetId, config.label, input.model);
-	if (!chat)
 		validateAgentEffortSelection(
 			launchPresetId,
 			config.label,
@@ -417,12 +622,23 @@ export function validateAgentLaunchOptions(
 			input.model,
 			reportedEfforts(db, config.id, input.model),
 		);
-	validateAgentModeSelection(
-		chat ? chatLaunchPresetId(config) : launchPresetId,
-		config.label,
-		input.mode,
-		input.surface,
-	);
+	}
+	// A chat provider's manifest models and efforts are a bundled fallback,
+	// not the live list: a model the provider reports at runtime but the
+	// manifest predates must still launch. `validateChatLaunchOptions`
+	// checks both against the discovered catalog before any launch, and a
+	// catalog the provider did not report blocks neither.
+	if (!chat && terminalSupport) {
+		validateTerminalModeSelection(terminalSupport, config.label, input.mode);
+	} else {
+		validateAgentModeSelection(
+			chatPresetId && chat ? chatPresetId : launchPresetId,
+			config.label,
+			input.mode,
+			input.surface,
+			registered,
+		);
+	}
 }
 
 /**
@@ -448,7 +664,7 @@ export async function validateChatLaunchOptions(
 		return;
 	const config = resolveHostAgentConfig(ctx.db, launch.agent);
 	if (!config) return;
-	const harness = acpHarnessForPreset(chatLaunchPresetId(config));
+	const harness = chatHarnessForConfig(config, registeredProviders(ctx.db));
 	if (!harness || !ctx.runtime.chat?.()?.live.supports(harness)) return;
 
 	const catalog = await discover(ctx.db, {
@@ -470,10 +686,14 @@ export async function validateChatLaunchOptions(
 		});
 	}
 
+	const selected = modelId
+		? catalog.models.find((option) => option.id === modelId)
+		: undefined;
 	const efforts =
-		!model || modelId === catalog.defaultModel?.id
+		selected?.efforts ??
+		(!model || modelId === catalog.defaultModel?.id
 			? catalog.defaultEfforts
-			: undefined;
+			: undefined);
 	if (launch.effort && efforts && !startOptionId(efforts, launch.effort)) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
@@ -491,6 +711,7 @@ export async function validateChatLaunchOptions(
 export function buildTerminalAgentLaunch(
 	db: HostDb,
 	input: AgentRunInput,
+	providers?: readonly ProviderDescriptor[],
 ): { fullCommand: string; label: string; config: ResolvedHostAgentConfig } {
 	const config = resolveHostAgentConfig(db, input.agent);
 	if (!config) {
@@ -507,15 +728,28 @@ export function buildTerminalAgentLaunch(
 		config.command,
 	);
 	const reported = reportedEfforts(db, config.id, input.model);
-	validateAgentModelSelection(launchPresetId, config.label, input.model);
-	validateAgentEffortSelection(
-		launchPresetId,
-		config.label,
-		input.effort,
-		input.model,
-		reported,
-	);
-	validateAgentModeSelection(launchPresetId, config.label, input.mode);
+	const terminalSupport = providerTerminalSupport(db, config, providers);
+	if (terminalSupport) {
+		validateTerminalModelSelection(terminalSupport, config.label, input.model);
+		validateTerminalEffortSelection(
+			terminalSupport,
+			config.label,
+			input.effort,
+			input.model,
+			reported,
+		);
+		validateTerminalModeSelection(terminalSupport, config.label, input.mode);
+	} else {
+		validateAgentModelSelection(launchPresetId, config.label, input.model);
+		validateAgentEffortSelection(
+			launchPresetId,
+			config.label,
+			input.effort,
+			input.model,
+			reported,
+		);
+		validateAgentModeSelection(launchPresetId, config.label, input.mode);
+	}
 	// Ahead of the per-field validators: passing both is its own mistake, and
 	// "this agent cannot fork" would send the caller after the wrong one.
 	if (input.resumeSessionId && input.forkSessionId) {
@@ -544,19 +778,25 @@ export function buildTerminalAgentLaunch(
 	}
 
 	const prompt = buildAttachmentBlock(input.prompt, resolvedAttachments);
-	const modelArgs = buildAgentModelArgs(
-		launchPresetId,
-		input.model,
-		input.effort,
-		reported,
-	);
-	const effortArgs = buildAgentEffortArgs(
-		launchPresetId,
-		input.effort,
-		input.model,
-		reported,
-	);
-	const modeArgs = buildAgentModeArgs(launchPresetId, input.mode);
+	const modelArgs = terminalSupport
+		? buildTerminalModelArgs(
+				terminalSupport,
+				input.model,
+				input.effort,
+				reported,
+			)
+		: buildAgentModelArgs(launchPresetId, input.model, input.effort, reported);
+	const effortArgs = terminalSupport
+		? buildTerminalEffortArgs(
+				terminalSupport,
+				input.effort,
+				input.model,
+				reported,
+			)
+		: buildAgentEffortArgs(launchPresetId, input.effort, input.model, reported);
+	const modeArgs = terminalSupport
+		? buildTerminalModeArgs(terminalSupport, input.mode)
+		: buildAgentModeArgs(launchPresetId, input.mode);
 	const command = buildAgentCommandString(
 		config,
 		prompt,
@@ -566,7 +806,9 @@ export function buildTerminalAgentLaunch(
 			forkSessionId: input.forkSessionId,
 		},
 	);
-	const modelEnv = buildAgentModelEnv(launchPresetId, input.model);
+	const modelEnv = terminalSupport
+		? buildTerminalModelEnv(terminalSupport, input.model)
+		: buildAgentModelEnv(launchPresetId, input.model);
 	return {
 		fullCommand: `${envOverlayPrefix({ ...agentLaunchEnv(db, config), ...modelEnv })}${command}`,
 		label: config.label,
@@ -590,8 +832,10 @@ export function bindResumedSession(
 	terminalId: string,
 ): void {
 	if (!input.resumeSessionId) return;
-	const presetId = resolveHostAgentConfig(ctx.db, input.agent)?.presetId;
-	if (!presetId || !isBuiltinAgentId(presetId)) return;
+	const config = resolveHostAgentConfig(ctx.db, input.agent);
+	if (!config) return;
+	const presetId = launchIdentity(config);
+	if (!isBuiltinAgentId(presetId)) return;
 
 	ctx.terminalAgentStore.recordEvent({
 		terminalId,
@@ -770,7 +1014,16 @@ function bindingRunsConfig(
 	// holds; the candidate is that automation's own last session, so the
 	// instance it names is the instance that is running. Compared as is: a
 	// host may have no preset row left for the binary to resolve to.
-	return binding.agentId === launchIdentity(config);
+	const providers = registeredProviders(db);
+	const identities = new Set(
+		[
+			launchIdentity(config),
+			config.presetId,
+			chatPresetIdForConfig(config, providers),
+			readyProviderForPreset(providers, config.presetId)?.binary,
+		].filter((value): value is string => !!value),
+	);
+	return identities.has(binding.agentId);
 }
 
 /**
@@ -788,6 +1041,8 @@ export interface ChatLaunchAttachment {
 export function chatLaunchTarget(
 	db: HostDb,
 	input: AgentRunInput,
+	providers?: readonly ProviderDescriptor[],
+	modeSupport?: { modes: readonly { id: string }[]; defaultModeId: string },
 ): {
 	harness: string;
 	label: string;
@@ -813,12 +1068,20 @@ export function chatLaunchTarget(
 			sizeBytes: resolved.metadata.sizeBytes,
 		});
 	}
+	const registered = registeredProviders(db, providers);
 	const config = resolveHostAgentConfig(db, input.agent);
 	if (!config) return null;
-	const launchPresetId = chatLaunchPresetId(config);
-	const harness = acpHarnessForPreset(launchPresetId);
-	if (!harness) return null;
-	validateAgentModeSelection(launchPresetId, config.label, input.mode, "chat");
+	const launchPresetId = chatPresetIdForConfig(config, registered);
+	const harness = chatHarnessForConfig(config, registered);
+	if (!harness || !launchPresetId) return null;
+	validateAgentModeSelection(
+		launchPresetId,
+		config.label,
+		input.mode,
+		"chat",
+		registered,
+		modeSupport,
+	);
 	return {
 		harness,
 		label: config.label,
@@ -828,7 +1091,7 @@ export function chatLaunchTarget(
 }
 
 /**
- * A custom agent that runs a supported chat CLI, typically with its own
+ * A custom agent that runs the `claude` or `codex` CLI, typically with its own
  * account env, can chat as that agent. Terminal launches keep its preset.
  * A chat takes only the config's env: its args and executable path apply to
  * terminal launches, and the chat runs the CLI the ACP harness resolves.
@@ -843,14 +1106,24 @@ export { chatLaunchPresetId } from "../../../terminal-agents/agent-config";
 export function storedChatConfig(
 	db: HostDb,
 	session: { harness: string; agentConfigId: string | null },
+	providers?: readonly ProviderDescriptor[],
 ): { stored: ResolvedHostAgentConfig | null; keeps: boolean } {
 	const stored = session.agentConfigId
 		? resolveHostAgentConfig(db, session.agentConfigId)
 		: null;
 	const keeps =
 		stored !== null &&
-		acpHarnessForPreset(chatLaunchPresetId(stored)) === session.harness;
+		storedChatHarnessForConfig(stored, registeredProviders(db, providers)) ===
+			session.harness;
 	return { stored, keeps };
+}
+
+export function chatPresetForHarness(
+	db: HostDb,
+	harness: string,
+	providers?: readonly ProviderDescriptor[],
+): string | undefined {
+	return presetIdForChatHarness(harness, registeredProviders(db, providers));
 }
 
 function launchChatAgent(
@@ -865,7 +1138,7 @@ function launchChatAgent(
 	if (!chat?.live.supports(target.harness)) return null;
 
 	const created = createChatSession(chat, target, input, cwd, terminalId);
-	const chatAgentId = presetForAcpHarness(target.harness);
+	const chatAgentId = chatPresetForHarness(ctx.db, target.harness);
 	return {
 		kind: "terminal",
 		sessionId: created.terminalId,
@@ -904,7 +1177,12 @@ export async function continueAgent(
 		? chatContinuationTarget(ctx.db, ctx.terminalAgentStore, chat.live, input)
 		: null;
 	const target =
-		chatTarget ?? continuationTarget(ctx.db, ctx.terminalAgentStore, input);
+		input.surface === "chat"
+			? chatTarget
+			: input.surface === "terminal"
+				? continuationTarget(ctx.db, ctx.terminalAgentStore, input)
+				: (chatTarget ??
+					continuationTarget(ctx.db, ctx.terminalAgentStore, input));
 	if (!target) return null;
 
 	const sent = await sendToAgent({
@@ -966,10 +1244,40 @@ export async function runAgentInWorkspace(
 	});
 	const config = resolveHostAgentConfig(ctx.db, input.agent);
 	if (config) await seedWorkspaceAgentTrust(ctx.db, workspace, config);
-	return (
-		launchChatAgent(ctx, input, workspace.worktreePath, launch.terminalId) ??
-		runTerminalAgent(ctx, input, launch.terminalId)
+	const launched = launchChatAgent(
+		ctx,
+		input,
+		workspace.worktreePath,
+		launch.terminalId,
 	);
+	if (launched) return launched;
+	if (input.surface === "chat") {
+		const target = config
+			? chatLaunchTarget(ctx.db, {
+					...input,
+					resumeSessionId: undefined,
+					forkSessionId: undefined,
+				})
+			: null;
+		throw new TRPCError({
+			code: target ? "PRECONDITION_FAILED" : "BAD_REQUEST",
+			message: target
+				? `Chat provider ${target.harness} is not installed on this host. No terminal was launched.`
+				: `Agent ${input.agent} cannot be used with chat on this host. No terminal was launched.`,
+		});
+	}
+	if (input.surface === "terminal" && config) {
+		const provider = registeredProviders(ctx.db).find(
+			(candidate) => candidate.id === config.presetId,
+		);
+		if (provider && !provider.capabilities.includes("terminal")) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: `${config.label} does not support terminal launches. No chat was launched.`,
+			});
+		}
+	}
+	return runTerminalAgent(ctx, input, launch.terminalId);
 }
 
 export const agentsRouter = router({

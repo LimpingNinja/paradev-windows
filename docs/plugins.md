@@ -216,7 +216,7 @@ than store a token. pdev needs a build with `headersHelper` support; older build
 
 ### Muse and Devin chat
 
-When you start or resume a chat, Paradev reads the enabled plugins on the host.
+When you start or resume a chat with an installed Muse or Devin provider package, Paradev reads the enabled plugins on the host.
 It supplies their MCP servers to Muse through MSP and to Devin through ACP.
 The host leaves your personal Muse and Devin configuration files alone.
 To pick up a plugin change, start a new chat or reopen a stopped session.

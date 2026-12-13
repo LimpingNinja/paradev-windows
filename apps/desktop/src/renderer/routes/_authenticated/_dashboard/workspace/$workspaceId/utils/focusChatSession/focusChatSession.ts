@@ -7,9 +7,14 @@ import { removePendingChatStop } from "../pendingChatStops";
 export interface ChatSessionTarget {
 	sessionId: string | null;
 	presetId: string;
+	harness?: string;
+	/** The host agent config the chat runs under, kept apart from the preset. */
+	agentConfigId?: string;
 	harnessSessionId?: string;
 	terminalId?: string;
 	title?: string;
+	/** The delegating chat, kept on the new pane for its breadcrumb. */
+	linkedParent?: ChatPaneData["linkedParent"];
 }
 
 export function focusChatSession({
@@ -35,7 +40,11 @@ export function focusChatSession({
 						data.sessionId === session.sessionId) ||
 					(data.agent?.id === session.presetId &&
 						session.harnessSessionId !== undefined &&
-						data.agent?.sessionId === session.harnessSessionId)
+						data.agent?.sessionId === session.harnessSessionId &&
+						// The same native id under another profile is another chat.
+						(!session.agentConfigId ||
+							!data.agent?.configId ||
+							data.agent.configId === session.agentConfigId))
 				);
 			});
 			if (pane) {
@@ -67,11 +76,18 @@ export function addChatTab({
 					sessionId: session.sessionId,
 					agent: {
 						id: session.presetId,
+						...(session.harness ? { harness: session.harness } : {}),
+						...(session.agentConfigId
+							? { configId: session.agentConfigId }
+							: {}),
 						...(session.harnessSessionId
 							? { sessionId: session.harnessSessionId }
 							: {}),
 					},
 					...(session.title ? { chatTitle: session.title } : {}),
+					...(session.linkedParent
+						? { linkedParent: session.linkedParent }
+						: {}),
 				} satisfies ChatPaneData,
 			},
 		],

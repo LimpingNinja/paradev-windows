@@ -12,6 +12,7 @@ import {
 	Pause,
 	Play,
 	SlidersHorizontal,
+	TriangleAlert,
 } from "lucide-react";
 import { LuCheck, LuChevronDown } from "react-icons/lu";
 import { isUnrestrictedMode } from "renderer/routes/_authenticated/utils/isUnrestrictedMode";
@@ -46,6 +47,7 @@ export function ModePicker({
 	currentModeId,
 	hiddenModeIds = HIDDEN_MODE_IDS,
 	iconOnly,
+	modeUnconfirmed = false,
 	modes,
 	onSelect,
 }: {
@@ -53,13 +55,18 @@ export function ModePicker({
 	currentModeId: string | undefined;
 	hiddenModeIds?: ReadonlySet<string>;
 	iconOnly?: boolean;
+	modeUnconfirmed?: boolean;
 	onSelect: (modeId: string) => void;
 }) {
 	const { i18n, t } = useLingui();
 	const { shown, select } = useOptimisticSelections({ mode: currentModeId });
-	const shownModeId = shown("mode");
-	const offeredModes = modes.filter((mode) => !hiddenModeIds.has(mode.id));
-	if (offeredModes.length < 2) return null;
+	const shownModeId = modeUnconfirmed ? currentModeId : shown("mode");
+	const offeredModes = modes.filter(
+		(mode) =>
+			!hiddenModeIds.has(mode.id) ||
+			(modeUnconfirmed && mode.id === currentModeId),
+	);
+	if (offeredModes.length < (modeUnconfirmed ? 1 : 2)) return null;
 
 	const copyFor = (mode: SessionMode): ModeCopy => {
 		const known = KNOWN_MODES[mode.id];
@@ -79,7 +86,7 @@ export function ModePicker({
 		modes.find((mode) => mode.id === shownModeId) ?? offeredModes[0];
 	if (!current) return null;
 	const currentCopy = copyFor(current);
-	const CurrentIcon = currentCopy.icon;
+	const CurrentIcon = modeUnconfirmed ? TriangleAlert : currentCopy.icon;
 
 	const iconProps = (copy: ModeCopy, className: string) => ({
 		className: cn(
@@ -95,14 +102,24 @@ export function ModePicker({
 			<DropdownMenuTrigger asChild>
 				<button
 					className={cn(PILL_TRIGGER_CLASS, "group")}
-					title={iconOnly ? currentCopy.title : undefined}
+					title={
+						modeUnconfirmed
+							? t({ message: "Could not change the mode" })
+							: iconOnly
+								? currentCopy.title
+								: undefined
+					}
 					type="button"
 					data-footer-label
 				>
 					<CurrentIcon
 						{...iconProps(
 							currentCopy,
-							cn("size-3.5", currentCopy.unrestricted && UNRESTRICTED_TINT),
+							cn(
+								"size-3.5",
+								(modeUnconfirmed || currentCopy.unrestricted) &&
+									UNRESTRICTED_TINT,
+							),
 						)}
 					/>
 					<span
@@ -134,7 +151,7 @@ export function ModePicker({
 							)}
 							key={mode.id}
 							onSelect={() => {
-								if (mode.id === shownModeId) return;
+								if (!modeUnconfirmed && mode.id === shownModeId) return;
 								select("mode", mode.id, () => onSelect(mode.id));
 							}}
 						>
@@ -161,11 +178,17 @@ export function ModePicker({
 									</span>
 								) : null}
 							</span>
-							<span className="flex h-5 w-3.5 shrink-0 items-center justify-center">
-								{selected ? (
-									<LuCheck className="size-3.5 text-current" />
-								) : null}
-							</span>
+							{selected && modeUnconfirmed ? (
+								<span className="ml-auto shrink-0 text-xs font-medium">
+									{t({ message: "Apply" })}
+								</span>
+							) : (
+								<span className="flex h-5 w-3.5 shrink-0 items-center justify-center">
+									{selected ? (
+										<LuCheck className="size-3.5 text-current" />
+									) : null}
+								</span>
+							)}
 						</DropdownMenuItem>
 					);
 				})}

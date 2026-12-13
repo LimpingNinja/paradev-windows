@@ -9,6 +9,8 @@
 # production
 /build
 /dist
+/dist-provider-test/
+/release-provider-test*/
 /.native-modules
 
 # misc

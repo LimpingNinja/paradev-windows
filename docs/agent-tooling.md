@@ -177,19 +177,12 @@ rollout flag: the desktop gates the chat UI and the API gates automation dispatc
 agents and hosts without the new router return an error; these commands never start a terminal.
 Old hosts produce an update instruction instead of falling back to `agents.run`.
 
-The `--agent` option accepts `claude`, `codex`, `devin`, `muse`, `opencode`, `pi`, `agy`
-(Antigravity), and `pdev`. It also accepts an agent configuration ID if its command
-resolves to a supported chat provider. See `CHAT_HARNESS_BY_PRESET` in
-`packages/chat/src/core/harness/harness.ts`.
-
-Muse uses `muse serve`. Devin uses `devin acp` in a dedicated process.
-For [Devin Fusion](https://docs.devin.ai/cli/fusion), select a lead and sidekick
-from the pairs offered by your account. Chat sends the exact pair ID and the
-lead effort separately. A terminal launch uses the CLI variant for that effort.
-Devin meters each model at its own rate. Daily and weekly quota rings depend
-on a recent matching status snapshot from the Devin CLI.
-
-See [managed plugin tools in Muse and Devin](plugins.md#muse-and-devin-chat).
+`--agent` takes a preset that has a chat harness: `claude`, `codex`, `opencode`, `pi`, `agy`
+(Antigravity) and `pdev`. It also takes the id of an agent config built from one of them, unless its command
+resolves to a preset with no chat harness (a Pi config that runs `omp`). `ACP_HARNESS_BY_PRESET` in `packages/chat/src/core/harness/harness.ts`
+is the list, and the host's copy in `acpCatalogue.ts` must match it. An installed downloadable
+provider (next section) is used through the managed agent config the host creates for it, not by
+adding its id to that preset list.
 
 `sessions read --json` returns the newest page of events, in journal order, with a `nextBefore`
 cursor. To read older events, pass that cursor as JSON to `--before`. `nextBefore` is `null` on the
@@ -268,6 +261,122 @@ preflight (`scripts/check-dev-ports.ts`) runs automatically: it frees ports left
 by a crashed stack in *this* worktree, and if another worktree/process holds
 them it aborts with the offending pids instead of the cryptic
 `Address already in use` crash. To run a second worktree's stack, stop the first.
+
+## Cross-provider subagents
+
+A subagent is a real chat session under a parent chat session. It can use a
+different provider from the parent, because the host session service starts
+it. Do not add vendor-specific code for one child provider. The host owns
+workspace access, parent checks, permissions, rate and depth limits, and
+the journal link. It writes a `paradev_subagent` tool-call item in the
+parent journal. The item id is the `parentItemId` that create returns. The
+host also sends the completion notice, so callers do not poll for it.
+
+Use the CLI from a shell when a person or a script drives the work:
+
+```bash
+superset subagents create --local --workspace WORKSPACE_ID --parent PARENT_SESSION_ID --agent codex --prompt "Review the diff"
+superset subagents list --local --workspace WORKSPACE_ID --parent PARENT_SESSION_ID
+superset subagents send --local --workspace WORKSPACE_ID --child CHILD_SESSION_ID --prompt "Continue"
+superset subagents stop --local --workspace WORKSPACE_ID --child CHILD_SESSION_ID
+superset subagents read --local --workspace WORKSPACE_ID --child CHILD_SESSION_ID
+```
+
+`create` returns `childSessionId`, `parentSessionId` and `parentItemId`. It
+accepts `--model`, `--effort`, `--mode` and `--title` for the child launch.
+Pass `--command-id` with a stable value when a caller may retry the same
+create. The host returns the first result for that key instead of starting
+a second child. `list` returns one row per child with `childSessionId`,
+`parentItemId`, `title`, `agent` and `status`. Those rows drive the
+subagent row in the parent transcript. `read` reads the child journal. The
+host handles its permissions as it handles an ordinary session, so a
+caller gains no new access by reading through a parent.
+
+### Scoped MCP server for parent agents
+
+A parent agent does not call the CLI. The host starts one local stdio MCP
+server for that parent and injects it through ACP or MSP like any other
+MCP server. The command is hidden because a person does not type it:
+
+```bash
+superset subagents serve --workspace WORKSPACE_ID --parent PARENT_SESSION_ID
+```
+
+The host passes the workspace and the parent with those flags at launch.
+That launch is the trusted scope. The five tools, `subagents_create`,
+`subagents_list`, `subagents_send`, `subagents_stop` and `subagents_read`,
+take no workspace or parent argument. A tool call cannot move to another
+workspace or parent, and the server ignores such fields if a caller sends
+them. Keep that rule when you author a new caller: never build a tool that
+accepts a workspace or parent from the model and forwards it. Bind the
+scope where the host starts the process, and let each tool name only its
+own work, such as the agent, the prompt, or the child session id.
+
+Authoring rules for callers and orchestrators:
+
+- Start the server once per parent session, with the flags above. Do not
+  share one server between parents, because its scope is fixed at launch.
+- Give each create a `commandId` when the parent may retry it. Reuse the
+  value only for the same create, never for new work.
+- Treat `parentItemId` as the link to the parent journal item. Open the
+  child by `childSessionId` when you need its own transcript.
+- Do not assume a child provider, model, or mode. Pass only the fields the
+  user or the task chose, and let the host apply the agent defaults.
+- Expect host errors for a missing parent, a full rate or depth limit, or
+  a provider that cannot chat. Show that error to the user. Do not fall
+  back to a terminal agent, because that would change the permissions.
+- Stop with `subagents_stop` when the task ends early. The transcript stays
+  readable after the stop, as it does for an ordinary session.
+
+Old hosts have no `subagents` router. Both the CLI and the MCP server then
+report that the host needs an update. They never fall back to `sessions`
+or to a terminal launch.
+
+## Downloadable chat providers
+
+A provider package (`provider.json` plus a bundled `worker.mjs`, or a plain
+ACP manifest) adds a chat agent to a host with no host change. `paradev
+providers` (alias `provider`) manages this machine's provider store. These
+commands act on the local app home: they take no `--local`, `--workspace`
+or login, and `verify` runs no provider code. In the desktop app, use
+**Settings → Agents → Chat Agent Marketplace** on the local host to
+inspect a catalog or import a provider pack.
+
+```bash
+paradev providers verify example.studio-1.0.0.pack.json
+paradev providers stage-pack example.studio-1.0.0.pack.json --trust-local --install
+paradev providers stage providers/dist/example.studio --trust-local --install
+paradev providers list --available
+paradev providers inspect example.studio
+paradev providers install example.studio --digest sha256:...
+paradev providers disable example.studio
+paradev providers enable example.studio
+paradev providers update example.studio --digest sha256:...
+paradev providers rollback example.studio
+paradev providers remove example.studio
+```
+
+Staging copies verified files into the store. Only `--install` (or a later
+`install` with the reviewed `--digest`) makes new chats use a version, and
+running chats keep the digest they started with. `--trust-local` approves
+one unsigned local package on this machine, where its code runs with your
+operating system rights. Signed packs and catalogs instead need the
+publisher key first (`paradev providers trust add <publisher> --key
+<public-key.pem>`; see also `catalog`, `stage-catalog`, `trust list`,
+`trust remove` and `trust revoke-digest`). Publishers use `keygen --out
+<key-folder>`, `pack <folder> --out <pack> [--sign-key <pem>]` and `sign
+<folder> --key <pem>`. `gc` deletes versions that no install, staged entry or running chat holds.
+Learn exact options with `paradev schema`, as above.
+
+Some providers require a separate CLI or sign-in on the host. Build,
+author-kit, install and test steps live in `providers/README.md`. In short:
+`bun run providers/build.ts [--pack] [dir ...]` builds to
+`providers/dist/<id>/` and, with `--pack`, writes unsigned packs plus the
+standalone `providers/artifacts/provider-author-kit/` (its own `build.ts`,
+`sdk/` and `example/`, so it builds with no Paradev checkout).
+`bun run check:providers` runs the packaged-provider gate in
+`providers/verification/` against a temporary home, with no vendor account
+or live provider call.
 
 ## MCP
 

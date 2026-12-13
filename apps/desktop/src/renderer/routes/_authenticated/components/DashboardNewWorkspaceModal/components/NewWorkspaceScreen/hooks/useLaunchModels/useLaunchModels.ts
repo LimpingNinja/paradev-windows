@@ -1,4 +1,3 @@
-import { acpHarnessForPreset } from "@superset/chat/core";
 import { getAgentModelSupport } from "@superset/shared/agent-models";
 import { useEffect, useMemo, useRef } from "react";
 import type { AgentSelectAgent } from "renderer/components/AgentSelect";
@@ -8,6 +7,7 @@ import {
 } from "renderer/hooks/useAcpChatEnabled";
 import { useAgentModelCatalog } from "renderer/hooks/useAgentModelCatalog";
 import { useAgentModelPreference } from "renderer/hooks/useAgentModelPreference";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { launchPresetIdOf } from "../../utils/launchPresetIdOf";
 
 /**
@@ -32,11 +32,12 @@ export function useLaunchModels({
 }) {
 	const acpChatEnabled = useAcpChatEnabled();
 	const acpChatSettled = useAcpChatSettled();
+	const { byPreset } = useChatProviders(hostUrl);
 	const modelAgents = useMemo(
 		() =>
 			agents.flatMap((agent) => {
 				const presetId = launchPresetIdOf(agent);
-				const chat = acpChatEnabled && Boolean(acpHarnessForPreset(presetId));
+				const chat = acpChatEnabled && Boolean(byPreset(presetId)?.harness);
 				if (!chat && !getAgentModelSupport(presetId)) return [];
 				return [
 					{
@@ -45,7 +46,7 @@ export function useLaunchModels({
 					},
 				];
 			}),
-		[agents, acpChatEnabled],
+		[agents, acpChatEnabled, byPreset],
 	);
 	const catalogs = useAgentModelCatalog(
 		acpChatSettled ? hostUrl : null,

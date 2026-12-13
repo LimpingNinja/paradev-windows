@@ -6,7 +6,8 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { isDefaultAppHomeDir } from "@superset/agent-setup/paths";
 import { SUPERSET_HOME_DIR } from "./app-environment";
 
 export interface HostServiceManifest {
@@ -15,6 +16,15 @@ export interface HostServiceManifest {
 	authToken: string;
 	startedAt: number;
 	organizationId: string;
+	homeDir?: string;
+}
+
+export function isForeignManifest(
+	manifest: HostServiceManifest,
+	homeDir: string = SUPERSET_HOME_DIR,
+): boolean {
+	if (!manifest.homeDir?.trim()) return !isDefaultAppHomeDir(homeDir);
+	return resolve(manifest.homeDir) !== resolve(homeDir);
 }
 
 export function manifestDir(organizationId: string): string {
@@ -35,10 +45,11 @@ export function writeManifest(manifest: HostServiceManifest): void {
 	// null, which callers must not mistake for "no claim".
 	const finalPath = manifestPath(manifest.organizationId);
 	const tempPath = `${finalPath}.${process.pid}.tmp`;
-	writeFileSync(tempPath, JSON.stringify(manifest), {
-		encoding: "utf-8",
-		mode: 0o600,
-	});
+	writeFileSync(
+		tempPath,
+		JSON.stringify({ ...manifest, homeDir: resolve(SUPERSET_HOME_DIR) }),
+		{ encoding: "utf-8", mode: 0o600 },
+	);
 	renameSync(tempPath, finalPath);
 }
 
@@ -62,7 +73,15 @@ export function readManifest(
 			return null;
 		}
 
-		return data as HostServiceManifest;
+		const out: HostServiceManifest = {
+			pid: data.pid,
+			endpoint: data.endpoint,
+			authToken: data.authToken,
+			startedAt: data.startedAt,
+			organizationId: data.organizationId,
+		};
+		if (typeof data.homeDir === "string") out.homeDir = data.homeDir;
+		return out;
 	} catch {
 		return null;
 	}
@@ -84,7 +103,9 @@ export async function shouldYieldManifest(
 		probeHealthy: (endpoint: string, authToken: string) => Promise<boolean>;
 	},
 ): Promise<boolean> {
-	if (!existing || existing.pid === selfPid) return false;
+	if (!existing || existing.pid === selfPid || isForeignManifest(existing)) {
+		return false;
+	}
 	if (!deps.isAlive(existing.pid)) return false;
 	return deps.probeHealthy(existing.endpoint, existing.authToken);
 }

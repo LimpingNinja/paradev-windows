@@ -1,4 +1,3 @@
-import { presetForChatHarness } from "@superset/chat/core";
 import type { ChatRuntime } from "@superset/chat-runtime";
 import { TRPCError } from "@trpc/server";
 import { and, eq, isNull } from "drizzle-orm";
@@ -75,6 +74,7 @@ export function requireChatSession(
 	ctx: SessionContext,
 	workspaceId: string,
 	sessionId: string,
+	_options: { allowUnknownHarness?: boolean } = {},
 ) {
 	requireSessionWorkspace(ctx, workspaceId);
 	const chat = requireChatRuntime(ctx);
@@ -83,11 +83,6 @@ export function requireChatSession(
 		throw new TRPCError({
 			code: "NOT_FOUND",
 			message: `Chat session ${sessionId} not found in workspace ${workspaceId}.`,
-		});
-	if (!presetForChatHarness(result.session.harness))
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "This is not a chat session.",
 		});
 	return { chat, ...result, session: result.session };
 }
@@ -118,6 +113,7 @@ export function conversationChat(
 				other.sessionId !== session.sessionId &&
 				!other.closedAt &&
 				other.harness === session.harness &&
+				other.agentConfigId === session.agentConfigId &&
 				other.harnessSessionId === session.harnessSessionId,
 		);
 	const running = successors.find((other) => !isStopped(chat, other.sessionId));
@@ -137,6 +133,7 @@ export async function restartStoppedChat(
 ): Promise<{ sessionId: string; terminalId: string } | null> {
 	const chat = requireChatRuntime(ctx);
 	const { sessionId, harnessSessionId } = session;
+	if (!chat.live.supports(session.harness)) return null;
 	if (!harnessSessionId || !isStopped(chat, sessionId)) return null;
 	if (!chat.commands.getSession({ sessionId }).cursor?.seq) return null;
 
@@ -166,19 +163,27 @@ export async function createChatSessionInWorkspace(
 		terminalId?: string;
 		sessionId?: string;
 		withoutAgentConfig?: boolean;
+		modeSupport?: { modes: readonly { id: string }[]; defaultModeId: string };
 	} = {},
 ): Promise<ChatSessionResult> {
 	const input = createChatSessionSchema.parse(rawInput);
 	const workspace = requireSessionWorkspace(ctx, input.workspaceId);
 	seedDefaultsIfEmpty(ctx.db);
-	const resolved = chatLaunchTarget(ctx.db, {
-		workspaceId: input.workspaceId,
-		agent: input.agent,
-		prompt: input.prompt,
-		surface: "chat",
-		model: input.model,
-		attachmentIds: input.attachmentIds,
-	});
+	const resolved = chatLaunchTarget(
+		ctx.db,
+		{
+			workspaceId: input.workspaceId,
+			agent: input.agent,
+			prompt: input.prompt,
+			surface: "chat",
+			model: input.model,
+			effort: input.effort,
+			mode: input.mode,
+			attachmentIds: input.attachmentIds,
+		},
+		undefined,
+		launch.modeSupport,
+	);
 	const target =
 		resolved && launch.withoutAgentConfig
 			? { ...resolved, agentConfigId: null }

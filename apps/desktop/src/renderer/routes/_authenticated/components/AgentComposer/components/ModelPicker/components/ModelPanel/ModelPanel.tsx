@@ -30,10 +30,13 @@ import {
 } from "../../hooks/useFavoriteModels";
 import type { AgentSwitcher } from "../../types";
 import {
-	type FusionPair,
-	fusionFilterOptions,
-	parseFusionPair,
-} from "../../utils/fusionPairs";
+	type FacetFilter,
+	type FacetPair,
+	facetFilterOptions,
+	facetPairOf,
+	facetRoles,
+	pruneFacetFilter,
+} from "../../utils/modelFacets";
 
 type Row = {
 	presetId: string;
@@ -43,6 +46,7 @@ type Row = {
 	agentLabel?: string;
 	hint?: string;
 	metadata?: ModelMetadata;
+	facets?: { role: string; value: string }[];
 };
 
 const FAVORITES_TAB = "favorites";
@@ -81,9 +85,8 @@ export function ModelPanel({
 	const [query, setQuery] = useState("");
 	const [tab, setTab] = useState(currentPresetId);
 	const [provider, setProvider] = useState("");
+	const [facetFilter, setFacetFilter] = useState<FacetFilter>({});
 	const [showAllModels, setShowAllModels] = useState(false);
-	const [fusionLead, setFusionLead] = useState("");
-	const [fusionSidekick, setFusionSidekick] = useState("");
 	const { favorites, toggle } = useFavoriteModels();
 	const listRef = useRef<HTMLDivElement>(null);
 
@@ -221,32 +224,34 @@ export function ModelPanel({
 					},
 				).length > 0,
 		);
-	const fusionById = new Map<string, FusionPair>();
+	const facetById = new Map<string, FacetPair>();
 	for (const row of rows) {
-		const pair = parseFusionPair(row.id, row.label);
-		if (pair) fusionById.set(pair.id, pair);
+		const pair = facetPairOf(row.id, row.facets);
+		if (pair) facetById.set(pair.id, pair);
 	}
-	const fusionPairs = [...fusionById.values()];
-	const activeFusionLead = fusionPairs.some((pair) => pair.lead === fusionLead)
-		? fusionLead
-		: "";
-	const activeFusionSidekick = fusionPairs.some(
-		(pair) => pair.sidekick === fusionSidekick,
-	)
-		? fusionSidekick
-		: "";
+	const facetPairs = [...facetById.values()];
+	const pairRoles = facetRoles(facetPairs);
+	const activeFacetFilter = pruneFacetFilter(facetPairs, facetFilter);
+	const pairOptions = facetFilterOptions(facetPairs, activeFacetFilter);
 	const searched = matchingRows(showAllModels);
-	const matches =
-		activeFusionLead || activeFusionSidekick
-			? searched.filter((row) => {
-					const pair = row.id ? fusionById.get(row.id) : undefined;
-					return (
-						pair != null &&
-						(!activeFusionLead || pair.lead === activeFusionLead) &&
-						(!activeFusionSidekick || pair.sidekick === activeFusionSidekick)
-					);
-				})
-			: searched;
+	const hasFacetFilter = pairRoles.some((role) => activeFacetFilter[role]);
+	const matches = hasFacetFilter
+		? searched.filter((row) => {
+				const pair = row.id ? facetById.get(row.id) : undefined;
+				return (
+					pair != null &&
+					pairRoles.every(
+						(role) =>
+							!activeFacetFilter[role] ||
+							pair.facets.some(
+								(facet) =>
+									facet.role === role &&
+									facet.value === activeFacetFilter[role],
+							),
+					)
+				);
+			})
+		: searched;
 	const hasHiddenModels =
 		!showAllModels && matchingRows(true).length > searched.length;
 	const starred = onFavoritesTab ? [] : matches.filter(isFavorite);
@@ -278,8 +283,7 @@ export function ModelPanel({
 		setShowAllModels(false);
 		listRef.current?.scrollTo({ top: 0 });
 		setProvider("");
-		setFusionLead("");
-		setFusionSidekick("");
+		setFacetFilter({});
 		setQuery("");
 	};
 	const cycleTab = (direction: 1 | -1) => {
@@ -324,7 +328,7 @@ export function ModelPanel({
 	};
 
 	const renderRow = (row: Row, index: number) => {
-		const pair = row.id ? fusionById.get(row.id) : undefined;
+		const pair = row.id ? facetById.get(row.id) : undefined;
 		const favorited = isFavorite(row);
 		const selected =
 			row.presetId === currentPresetId &&
@@ -339,10 +343,12 @@ export function ModelPanel({
 			>
 				{pair ? (
 					<span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-4 wrap-anywhere">
-						<span>{pair.lead}</span>
-						<span className="text-xs text-muted-foreground">
-							+ {pair.sidekick}
-						</span>
+						<span>{pair.facets[0]?.value}</span>
+						{pair.facets.slice(1).map((facet) => (
+							<span className="text-xs text-muted-foreground" key={facet.role}>
+								+ {facet.value}
+							</span>
+						))}
 					</span>
 				) : (
 					<span className="flex min-w-0 flex-1 items-baseline gap-1.5">
@@ -503,72 +509,32 @@ export function ModelPanel({
 					))}
 				</div>
 			) : null}
-			{fusionPairs.length > 1 && !onFavoritesTab
-				? (
-						[
-							{
-								key: "lead",
-								label: t({ message: "Lead", context: "Fusion model role" }),
-								value: activeFusionLead,
-								options: fusionFilterOptions(fusionPairs, {
-									sidekick: activeFusionSidekick || undefined,
-								}).leads,
-								onChange: (value: string) => {
-									setFusionLead(value);
-									if (
-										activeFusionSidekick &&
-										!fusionPairs.some(
-											(pair) =>
-												pair.lead === value &&
-												pair.sidekick === activeFusionSidekick,
-										)
-									) {
-										setFusionSidekick("");
-									}
-								},
-							},
-							{
-								key: "sidekick",
-								label: t({ message: "Sidekick", context: "Fusion model role" }),
-								value: activeFusionSidekick,
-								options: fusionFilterOptions(fusionPairs, {
-									lead: activeFusionLead || undefined,
-								}).sidekicks,
-								onChange: (value: string) => {
-									setFusionSidekick(value);
-									if (
-										activeFusionLead &&
-										!fusionPairs.some(
-											(pair) =>
-												pair.sidekick === value &&
-												pair.lead === activeFusionLead,
-										)
-									) {
-										setFusionLead("");
-									}
-								},
-							},
-						] as const
-					).map((group) => (
+			{facetPairs.length > 1 && !onFavoritesTab
+				? pairRoles.map((role) => (
 						<div
 							className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-1.5 py-1"
-							key={group.key}
+							key={role}
 						>
 							<span className="shrink-0 px-0.5 text-[11px] text-muted-foreground/70">
-								{group.label}
+								{role}
 							</span>
-							{["", ...group.options].map((value) => (
+							{["", ...(pairOptions[role] ?? [])].map((value) => (
 								<button
-									aria-pressed={group.value === value}
+									aria-pressed={(activeFacetFilter[role] ?? "") === value}
 									className={cn(
 										"shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap",
-										group.value === value
+										(activeFacetFilter[role] ?? "") === value
 											? "bg-accent text-accent-foreground"
 											: "text-muted-foreground hover:text-foreground",
 									)}
 									key={value || "all"}
 									onClick={() => {
-										group.onChange(value);
+										setFacetFilter(
+											pruneFacetFilter(facetPairs, {
+												...activeFacetFilter,
+												[role]: value,
+											}),
+										);
 										searchRef.current?.focus();
 									}}
 									tabIndex={-1}

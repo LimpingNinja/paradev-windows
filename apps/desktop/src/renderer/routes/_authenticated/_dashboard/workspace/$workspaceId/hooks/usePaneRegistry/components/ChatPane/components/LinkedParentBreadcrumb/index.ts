@@ -1,0 +1,1 @@
+export { LinkedParentBreadcrumb } from "./LinkedParentBreadcrumb";

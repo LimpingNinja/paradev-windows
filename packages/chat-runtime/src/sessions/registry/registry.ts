@@ -13,6 +13,7 @@ import type {
 } from "../../harness";
 import type { ChatJournal } from "../../journal";
 import { HOST_STOPPED } from "../../journal";
+import type { OperationStore } from "../../recovery";
 import type { UnfinishedSession } from "../liveSession";
 import { LiveSession } from "../liveSession";
 
@@ -23,7 +24,7 @@ export type HarnessFactoryOptions = ChatSelections & {
 	/** The host agent config the harness launches with. */
 	agentConfigId?: string;
 	cwd: string;
-	resume?: { harnessSessionId: string; quiet?: boolean };
+	resume?: { harnessSessionId: string; quiet?: boolean; strict?: boolean };
 	terminalId?: string;
 };
 
@@ -38,7 +39,12 @@ export type LiveSessionObserver = {
 };
 
 export type LiveSessionRegistryOptions = {
+	identityRevision?: (
+		harness: string,
+		agentConfigId: string | null,
+	) => string | null;
 	journal: ChatJournal;
+	operations?: OperationStore;
 	publish: (envelope: Envelope) => void;
 	harnesses: HarnessRegistry;
 	observer?: LiveSessionObserver;
@@ -79,6 +85,7 @@ function sessionCheckpoints(
 
 export class LiveSessionRegistry {
 	private readonly live = new Map<string, LiveSession>();
+	private readonly revisions = new WeakMap<LiveSession, string>();
 
 	constructor(private readonly options: LiveSessionRegistryOptions) {}
 
@@ -137,12 +144,61 @@ export class LiveSessionRegistry {
 		}
 	}
 
-	create(options: HarnessFactoryOptions): LiveSession {
+	assertNativeAvailable(input: {
+		scopeId: string;
+		harness: string;
+		harnessSessionId: string;
+		agentConfigId: string | null;
+		identityRevision?: string | null;
+		ownerSessionId: string;
+	}): void {
+		for (const other of this.live.values()) {
+			if (
+				other.sessionId !== input.ownerSessionId &&
+				other.scopeId === input.scopeId &&
+				other.harness === input.harness &&
+				other.boundHarnessSessionId === input.harnessSessionId &&
+				other.state.status !== "dead" &&
+				((other.agentConfigId ?? null) === input.agentConfigId ||
+					(input.identityRevision &&
+						this.revisions.get(other) === input.identityRevision))
+			) {
+				throw new Error(
+					`native session ${input.harnessSessionId} is already running in chat session ${other.sessionId}`,
+				);
+			}
+		}
+	}
+
+	create(
+		options: HarnessFactoryOptions,
+		recovery: {
+			queuePaused?: boolean;
+			modeUnconfirmed?: boolean;
+			checkIdentity?: () => void;
+			requireNativeId?: boolean;
+		} = {},
+	): LiveSession {
 		const factory = this.options.harnesses.get(options.harness);
 		if (!factory) throw new Error(`unknown harness ${options.harness}`);
 		if (this.live.has(options.sessionId)) {
 			throw new Error(`chat session ${options.sessionId} is already running`);
 		}
+		const agentConfigId = options.agentConfigId ?? null;
+		const identityRevision = this.options.identityRevision?.(
+			options.harness,
+			agentConfigId,
+		);
+		const checkNative = (harnessSessionId: string) =>
+			this.assertNativeAvailable({
+				scopeId: options.scopeId,
+				harness: options.harness,
+				ownerSessionId: options.sessionId,
+				harnessSessionId,
+				agentConfigId,
+				identityRevision,
+			});
+		if (options.resume) checkNative(options.resume.harnessSessionId);
 
 		const observer = this.options.observer;
 		const session = new LiveSession({
@@ -155,6 +211,9 @@ export class LiveSessionRegistry {
 				: {}),
 			terminalId: options.terminalId,
 			journal: this.options.journal,
+			operations: this.options.operations,
+			...recovery,
+			checkNative,
 			publish: (envelope) => {
 				this.options.publish(envelope);
 				this.observe(() => observer?.published(envelope, session));
@@ -173,6 +232,7 @@ export class LiveSessionRegistry {
 			now: this.options.now,
 			usageLimitGraceMs: this.options.usageLimitGraceMs,
 		});
+		if (identityRevision) this.revisions.set(session, identityRevision);
 		this.live.set(options.sessionId, session);
 		this.observe(() => observer?.started(options));
 		try {

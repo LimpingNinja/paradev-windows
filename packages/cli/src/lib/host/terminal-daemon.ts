@@ -1,4 +1,5 @@
 import {
+	isForeignPtyDaemonManifest,
 	type PtyDaemonManifest,
 	readPtyDaemonManifest,
 	removePtyDaemonManifest,
@@ -38,7 +39,7 @@ export async function stopTerminalDaemon(
 	organizationId: string,
 ): Promise<number[]> {
 	const manifest = readPtyDaemonManifest(organizationId);
-	if (!manifest) return [];
+	if (!manifest || isForeignPtyDaemonManifest(manifest)) return [];
 
 	const stopped: number[] = [];
 	for (let i = 0; i < MAX_DAEMONS_ON_SOCKET; i++) {
@@ -64,9 +65,7 @@ export async function stopTerminalDaemon(
 				break;
 			}
 			if (stopped.length === 0 || Date.now() >= probeDeadline) break;
-			await new Promise((resolve) =>
-				setTimeout(resolve, DRAIN_PROBE_RETRY_MS),
-			);
+			await new Promise((resolve) => setTimeout(resolve, DRAIN_PROBE_RETRY_MS));
 		}
 		if (!hello) {
 			if (noListener) break;

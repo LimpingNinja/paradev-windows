@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
 	type ChatSelections,
 	CONTINUE_PROMPT,
+	selectionCategoryOf,
 	sessionSelections,
 	userStopOf,
 	withoutWaitingContinues,
@@ -30,6 +31,7 @@ import type {
 	HarnessStartOptions,
 } from "../../harness";
 import type { ChatJournal, StoppedTurn } from "../../journal";
+import type { OperationStore } from "../../recovery";
 
 export type LiveSessionOptions = {
 	sessionId: string;
@@ -39,6 +41,12 @@ export type LiveSessionOptions = {
 	agentConfigId?: string;
 	terminalId?: string;
 	journal: ChatJournal;
+	operations?: OperationStore;
+	queuePaused?: boolean;
+	modeUnconfirmed?: boolean;
+	requireNativeId?: boolean;
+	checkIdentity?: () => void;
+	checkNative?: (harnessSessionId: string) => void;
 	publish: (envelope: Envelope) => void;
 	adapter: HarnessAdapter;
 	checkpoints?: SessionCheckpoints;
@@ -101,7 +109,14 @@ export type UnfinishedSession = ChatSelections & {
 	pausedPrompts: UserContent[][];
 };
 
+type HeldPrompt = {
+	content: UserContent[];
+	clientId?: string;
+	operationId?: string;
+};
+
 type PendingPrompt = {
+	operationId?: string;
 	item: UserMessage;
 	content: UserContent[];
 	/** The content as the caller gave it, hidden parts included. */
@@ -138,14 +153,18 @@ export class LiveSession {
 	private readonly turnAnchors = new Map<string, string>();
 	private steerTarget: string | null = null;
 	private queuePaused = false;
+	private modeChange?: Promise<boolean>;
+	private modeUnconfirmed: boolean;
 	private limitedTurnId: string | null = null;
 	private resumeTimer: ReturnType<typeof setTimeout> | null = null;
 	private sessionState: SessionState;
 	private currentTurn: Turn | null = null;
 	private pump: Promise<void> | null = null;
 	private stopped = false;
-	private heldUntilStarted: UserContent[][] = [];
-	private heldPaused: UserContent[][] = [];
+	private heldUntilStarted: HeldPrompt[] = [];
+	private heldPaused: HeldPrompt[] = [];
+	private heldAdopted: PendingPrompt[] = [];
+	private heldAdoptedPaused: PendingPrompt[] = [];
 	private onHeldReleased: (() => void) | null = null;
 	private carriedFailure: Turn | null = null;
 	private carriedCanceledToolIds: ReadonlySet<string> = new Set();
@@ -166,12 +185,36 @@ export class LiveSession {
 	/** False when the agent died before it reported any other status. */
 	private readonly started: Promise<boolean>;
 	private settleStarted: (started: boolean) => void = () => {};
+	private startedResult: boolean | null = null;
+	private requestedHarnessSessionId: string | null = null;
+	private strictResume = false;
+	private pendingStatus?: SessionState["status"];
 
 	constructor(private readonly options: LiveSessionOptions) {
+		this.queuePaused = options.queuePaused === true;
+		this.modeUnconfirmed = options.modeUnconfirmed === true;
 		this.sessionState = { status: "starting", harness: options.harness };
 		this.started = new Promise((resolve) => {
-			this.settleStarted = resolve;
+			this.settleStarted = (started) => {
+				if (this.startedResult === null) this.startedResult = started;
+				resolve(started);
+			};
 		});
+	}
+
+	/** Resolves false when startup failed, so a takeover must not retire its source. */
+	whenStarted(): Promise<boolean> {
+		return this.started;
+	}
+
+	/** The startup outcome once known; null while the agent is still starting. */
+	get hasStarted(): boolean | null {
+		return this.startedResult;
+	}
+
+	/** The native conversation this session is bound to, once one is named. */
+	get boundHarnessSessionId(): string | null {
+		return this.sessionState.harnessSessionId ?? this.requestedHarnessSessionId;
 	}
 
 	get sessionId(): string {
@@ -244,10 +287,12 @@ export class LiveSession {
 			...(this.queuePaused ? [] : this.queue),
 		]
 			.map((pending) => pending.content)
-			.concat(this.heldUntilStarted);
+			.concat(this.heldUntilStarted.map((p) => p.content))
+			.concat(this.heldAdopted.map((pending) => pending.content));
 		const pausedPrompts = (this.queuePaused ? this.queue : [])
 			.map((pending) => pending.content)
-			.concat(this.heldPaused);
+			.concat(this.heldPaused.map((p) => p.content))
+			.concat(this.heldAdoptedPaused.map((pending) => pending.content));
 		if (!interrupted && prompts.length === 0 && pausedPrompts.length === 0) {
 			return null;
 		}
@@ -263,15 +308,19 @@ export class LiveSession {
 	}
 
 	promptOnceStarted(
-		prompts: UserContent[][],
-		pausedPrompts: UserContent[][] = [],
+		prompts: (UserContent[] | HeldPrompt)[],
+		pausedPrompts: (UserContent[] | HeldPrompt)[] = [],
 		onReleased?: () => void,
 	): void {
-		const toRun = prompts.filter((content) => !this.claimCarried(content));
+		const held = (prompt: UserContent[] | HeldPrompt): HeldPrompt =>
+			Array.isArray(prompt) ? { content: prompt } : prompt;
+		const toRun = prompts
+			.map(held)
+			.filter((prompt) => !this.claimCarried(prompt));
 		const resumesCarried = toRun.length < prompts.length;
 		this.heldUntilStarted.push(...toRun);
 		this.heldPaused.push(
-			...pausedPrompts.filter((content) => !this.claimCarried(content)),
+			...pausedPrompts.map(held).filter((prompt) => !this.claimCarried(prompt)),
 		);
 		if (resumesCarried) {
 			this.carriedPrompts = 0;
@@ -283,14 +332,44 @@ export class LiveSession {
 		if (resumesCarried) this.resumeQueue();
 	}
 
+	/**
+	 * Takes over prompts this session's own journal still shows as queued, so
+	 * a continued session runs them under their existing items instead of
+	 * journaling copies.
+	 */
+	adoptQueued(
+		entries: readonly {
+			operationId?: string;
+			item: UserMessage;
+			content: UserContent[];
+			turnId: string;
+		}[],
+		{ paused = false } = {},
+	): void {
+		if (entries.length === 0) return;
+		const pending = entries.map((entry) => ({
+			operationId: entry.operationId,
+			item: entry.item,
+			content: withHiddenWrapped(entry.content),
+			typed: entry.content,
+			turnId: entry.turnId,
+			seq: ++this.sent,
+		}));
+		this.carriedPrompts += pending.length;
+		(paused ? this.heldAdoptedPaused : this.heldAdopted).push(...pending);
+		this.releaseHeldPrompts();
+	}
+
 	/** A resumed prompt the replaced session's queue already brought over. */
-	private claimCarried(content: UserContent[]): boolean {
-		const key = JSON.stringify(content);
+	private claimCarried(prompt: HeldPrompt): boolean {
+		const key = JSON.stringify(prompt.content);
 		const index = this.carriedQueue.findIndex(
 			(carried) => JSON.stringify(carried) === key,
 		);
 		if (index === -1) return false;
-		this.carriedQueue.splice(index, 1);
+		const [original] = this.carriedQueue.splice(index, 1);
+		const held = this.heldPaused.find((entry) => entry.content === original);
+		if (held) Object.assign(held, prompt);
 		return true;
 	}
 
@@ -311,7 +390,7 @@ export class LiveSession {
 		if (replaced.queued.length === 0) return;
 		this.carriedQueue = [...replaced.queued];
 		this.carriedPrompts += replaced.queued.length;
-		this.heldPaused.push(...replaced.queued);
+		this.heldPaused.push(...replaced.queued.map((content) => ({ content })));
 		this.releaseHeldPrompts();
 	}
 
@@ -321,7 +400,14 @@ export class LiveSession {
 	}
 
 	start(startOptions: HarnessStartOptions): void {
-		this.emitSession({ status: "starting", queueControls: true });
+		this.requestedHarnessSessionId =
+			startOptions.resume?.harnessSessionId ?? null;
+		this.strictResume = startOptions.resume?.strict === true;
+		this.emitSession({
+			status: "starting",
+			queueControls: true,
+			...(this.queuePaused ? { queuePaused: true } : {}),
+		});
 		this.pump = this.run(this.options.adapter.start(startOptions)).catch(
 			(error: unknown) => {
 				try {
@@ -337,12 +423,13 @@ export class LiveSession {
 		content: UserContent[],
 		clientId: string,
 		options: {
+			operationId?: string;
 			steerTurnId?: string;
 			softSteer?: boolean;
 			snapshotWorktree?: boolean;
 		} = {},
 	): PromptResult {
-		const { steerTurnId, softSteer, snapshotWorktree } = options;
+		const { steerTurnId, softSteer, snapshotWorktree, operationId } = options;
 		const itemId = this.mintId();
 		const seq = ++this.sent;
 		const shown = content.filter(
@@ -362,6 +449,7 @@ export class LiveSession {
 				content: shown,
 			};
 			this.injectInto(running, {
+				operationId,
 				item,
 				content: sent,
 				turnId: this.mintId(),
@@ -371,7 +459,8 @@ export class LiveSession {
 			return { itemId, queued: false };
 		}
 		const limited = this.sessionState.usageLimit !== undefined;
-		const queued = this.isBusy() || limited;
+		const queued =
+			this.modeUnconfirmed || this.awaitingNative || this.isBusy() || limited;
 		const item: UserMessage = {
 			id: itemId,
 			kind: "user_message",
@@ -383,6 +472,7 @@ export class LiveSession {
 		const turnId = this.mintId();
 		if (queued) {
 			this.queue.push({
+				operationId,
 				item,
 				content: sent,
 				typed: content,
@@ -391,6 +481,7 @@ export class LiveSession {
 				snapshotWorktree,
 			});
 			this.appendDurable({ type: "item", item, turnId });
+			if (this.modeUnconfirmed && !this.modeChange) this.pauseForMode();
 			if (limited && !this.queuePaused) {
 				this.queuePaused = true;
 				this.emitSession({
@@ -410,7 +501,14 @@ export class LiveSession {
 			return { itemId, queued: true };
 		}
 		this.appendDurable({ type: "item", item, turnId });
-		this.deliver({ item, content: sent, turnId, seq, snapshotWorktree });
+		this.deliver({
+			item,
+			content: sent,
+			turnId,
+			seq,
+			snapshotWorktree,
+			operationId,
+		});
 		return { itemId, queued: false };
 	}
 
@@ -431,8 +529,14 @@ export class LiveSession {
 	updateQueued(itemId: string, content: UserContent[]): void {
 		const pending = this.queue[this.requireQueuedIndex(itemId)];
 		if (!pending) return;
-		pending.content = content;
-		pending.item = { ...pending.item, content };
+		pending.content = withHiddenWrapped(content);
+		pending.typed = content;
+		pending.item = {
+			...pending.item,
+			content: content.filter((part) => part.type !== "text" || !part.hidden),
+		};
+		if (pending.operationId)
+			this.options.operations?.updateContent(pending.operationId, content);
 		this.appendDurable({
 			type: "item",
 			item: pending.item,
@@ -442,6 +546,7 @@ export class LiveSession {
 
 	steerQueued(itemId: string): void {
 		const index = this.requireQueuedIndex(itemId);
+		if (this.modeUnconfirmed) return;
 		const [steered] = this.queue.splice(index, 1);
 		if (!steered) return;
 		const running = this.steerableTurn();
@@ -463,6 +568,7 @@ export class LiveSession {
 
 	private steerFirst(steered: PendingPrompt): void {
 		this.queue.unshift(steered);
+		if (this.modeUnconfirmed) return;
 		if (this.queuePaused) {
 			this.queuePaused = false;
 			this.emitSession({ queuePaused: false });
@@ -491,7 +597,21 @@ export class LiveSession {
 		};
 	}
 
+	/**
+	 * Moves prompts held for startup into the paused hold, in their order,
+	 * so starting cannot release them. They stay queued for a later resume.
+	 */
+	pauseHeldPrompts(): boolean {
+		if (this.heldUntilStarted.length === 0 && this.heldAdopted.length === 0) {
+			return false;
+		}
+		this.heldPaused.unshift(...this.heldUntilStarted.splice(0));
+		this.heldAdoptedPaused.unshift(...this.heldAdopted.splice(0));
+		return true;
+	}
+
 	resumeQueue(): void {
+		if (this.modeUnconfirmed) return;
 		const limited = this.sessionState.usageLimit !== undefined;
 		if (!this.queuePaused && !limited) return;
 		this.clearResumeTimer();
@@ -645,7 +765,57 @@ export class LiveSession {
 	}
 
 	setMode(modeId: string): Promise<boolean> {
-		return this.options.adapter.setMode(modeId);
+		return this.changeMode(() => this.options.adapter.setMode(modeId));
+	}
+
+	private pauseForMode(): void {
+		if (!this.queuePaused && (this.queue.length || this.capturing)) {
+			this.queuePaused = true;
+			this.emitSession({ queuePaused: true });
+		}
+	}
+
+	private async changeMode(apply: () => Promise<boolean>): Promise<boolean> {
+		const run = () => (this.stopped ? false : apply());
+		const change = (this.modeChange ?? Promise.resolve()).then(run, run);
+		this.modeChange = change;
+		this.modeUnconfirmed = true;
+		this.emitSession({});
+		let accepted = false;
+		try {
+			accepted = (await change) === true && !this.stopped;
+			return accepted;
+		} finally {
+			if (this.modeChange === change && !this.stopped)
+				this.finishModeChange(accepted);
+		}
+	}
+
+	private finishModeChange(accepted: boolean): void {
+		this.modeChange = undefined;
+		if (!accepted) {
+			this.pauseForMode();
+			this.appendDurable({
+				type: "item",
+				item: {
+					id: this.mintId(),
+					kind: "notice",
+					noticeKind: "error",
+					text: "The agent did not confirm the permission mode. Choose a mode again before sending or resuming the queue.",
+					startedAtMs: this.now(),
+				},
+				turnId: this.currentTurn?.id ?? this.mintId(),
+			});
+			return;
+		}
+		this.modeUnconfirmed = false;
+		this.emitSession({});
+		if (this.currentTurn?.status === "running") return;
+		try {
+			this.deliverNextQueued();
+		} catch (error) {
+			this.fail(error);
+		}
 	}
 
 	/** Null when the agent cannot say which start selections it took. */
@@ -654,10 +824,23 @@ export class LiveSession {
 	}
 
 	setConfigOption(configId: string, value: string): Promise<boolean> {
-		if (!this.options.adapter.setConfigOption) {
+		const adapter = this.options.adapter;
+		const set = adapter.setConfigOption;
+		const option = this.sessionState.configOptions?.find(
+			(entry) => entry.id === configId,
+		);
+		if (
+			configId === "mode" ||
+			(option && selectionCategoryOf(option) === "mode")
+		) {
+			return this.changeMode(
+				() => set?.call(adapter, configId, value) ?? Promise.resolve(false),
+			);
+		}
+		if (!set) {
 			throw new Error("this agent has no settings to change");
 		}
-		return this.options.adapter.setConfigOption(configId, value);
+		return set.call(adapter, configId, value);
 	}
 
 	stopBackgroundTask(taskId: string): Promise<boolean> {
@@ -695,7 +878,7 @@ export class LiveSession {
 		this.stopped = true;
 		this.clearResumeTimer();
 		this.interruptRunningTurn(this.now(), error);
-		this.discardPending();
+		this.discardPending(error?.kind === "host_stopped");
 		await this.options.adapter.dispose();
 		await this.pump;
 		this.settleStranded();
@@ -772,29 +955,65 @@ export class LiveSession {
 					}
 					this.noteSilentTurn(event.turn);
 					this.settleCheckpoint(event.turn.id);
-					this.deliverNextQueued();
+					if (event.turn.status !== "failed") this.deliverNextQueued();
 				}
 				return;
 			}
-			case "session":
+			case "session": {
+				const reported = event.session.harnessSessionId;
+				if (
+					reported &&
+					reported !== this.sessionState.harnessSessionId &&
+					event.session.status !== "dead"
+				) {
+					this.options.checkNative?.(reported);
+				}
+				if (
+					this.strictResume &&
+					this.requestedHarnessSessionId &&
+					reported &&
+					reported !== this.requestedHarnessSessionId
+				) {
+					this.fail(
+						new Error(
+							`agent resumed native session ${reported} instead of ${this.requestedHarnessSessionId}`,
+						),
+					);
+					return;
+				}
 				if (event.session.status === "dead") {
 					this.stopped = true;
 					this.clearResumeTimer();
-					this.discardPending();
+					this.discardPending(true);
 				}
-				if (event.session.status && event.session.status !== "starting") {
-					this.settleStarted(event.session.status !== "dead");
+				const session = { ...event.session };
+				if (this.awaitingNative && session.status !== "dead") {
+					if (session.status && session.status !== "starting")
+						this.pendingStatus = session.status;
+					const actual = reported ?? this.sessionState.harnessSessionId;
+					session.status =
+						actual &&
+						(!this.requestedHarnessSessionId ||
+							actual === this.requestedHarnessSessionId)
+							? (this.pendingStatus ?? "starting")
+							: "starting";
 				}
-				if (event.session.usageLimit) {
-					const { usageLimit, ...rest } = event.session;
+				if (session.status && session.status !== "starting") {
+					if (this.startedResult === null && session.status !== "dead")
+						this.options.checkIdentity?.();
+					this.settleStarted(session.status !== "dead");
+				}
+				if (session.usageLimit) {
+					const { usageLimit, ...rest } = session;
 					this.emitSession(rest);
 					this.limitReached(usageLimit);
 				} else {
-					this.emitSession(event.session);
+					this.emitSession(session);
 				}
 				this.releaseCarriedFailure();
 				this.releaseHeldPrompts();
 				return;
+			}
 			case "delta":
 				this.options.publish({
 					v: 1,
@@ -880,20 +1099,35 @@ export class LiveSession {
 	private releaseHeldPrompts(): void {
 		const status = this.sessionState.status;
 		if (status === "starting") return;
-		const held = this.heldUntilStarted.splice(0);
-		const paused = this.heldPaused.splice(0);
+		const available = ({ operationId }: { operationId?: string }) => {
+			if (!operationId || !this.options.operations) return true;
+			const state = this.options.operations.getById(operationId)?.state;
+			return state === "pending" || state === "dispatched";
+		};
+		const held = this.heldUntilStarted.splice(0).filter(available);
+		const paused = this.heldPaused.splice(0).filter(available);
+		const adopted = this.heldAdopted.splice(0).filter(available);
+		const adoptedPaused = this.heldAdoptedPaused.splice(0).filter(available);
 		const onReleased = this.onHeldReleased;
 		this.onHeldReleased = null;
 		if (status === "dead") return;
 		onReleased?.();
 		const ready = held.map((content) => this.queuedPrompt(content));
 		const idle = this.currentTurn?.status !== "running" && !this.inFlight();
-		const first = idle && this.queuePaused ? ready.shift() : undefined;
+		const first =
+			idle && this.queuePaused && !this.modeUnconfirmed
+				? ready.shift()
+				: undefined;
 		this.queue.unshift(...ready);
+		this.queue.push(...adopted);
+		if (this.modeUnconfirmed && !this.modeChange) this.pauseForMode();
 		if (first) this.deliver(first);
 		else if (idle) this.deliverNextQueued();
-		if (paused.length === 0) return;
-		this.queue.push(...paused.map((content) => this.queuedPrompt(content)));
+		if (paused.length === 0 && adoptedPaused.length === 0) return;
+		this.queue.push(
+			...paused.map((content) => this.queuedPrompt(content)),
+			...adoptedPaused,
+		);
 		if (!this.queuePaused) {
 			this.queuePaused = true;
 			this.emitSession({
@@ -904,18 +1138,29 @@ export class LiveSession {
 		}
 	}
 
-	private queuedPrompt(content: UserContent[]): PendingPrompt {
+	private queuedPrompt({
+		content,
+		clientId,
+		operationId,
+	}: HeldPrompt): PendingPrompt {
 		const item: UserMessage = {
 			id: this.mintId(),
 			kind: "user_message",
-			clientId: this.mintId(),
+			clientId: clientId ?? this.mintId(),
 			startedAtMs: this.now(),
-			content,
+			content: content.filter((part) => part.type !== "text" || !part.hidden),
 			queued: true,
 		};
 		const turnId = this.mintId();
 		this.appendDurable({ type: "item", item, turnId });
-		return { item, content, turnId, seq: ++this.sent };
+		return {
+			item,
+			content: withHiddenWrapped(content),
+			typed: content,
+			turnId,
+			seq: ++this.sent,
+			operationId,
+		};
 	}
 
 	/** A turn that ends as if it worked but shows nothing would otherwise read as success. */
@@ -977,7 +1222,7 @@ export class LiveSession {
 				if (this.capturing !== prompt) return;
 				this.capturing = null;
 				if (this.stopped) return;
-				if (this.currentTurn?.status === "running") {
+				if (this.modeUnconfirmed || this.currentTurn?.status === "running") {
 					this.requeueFirst(prompt);
 					return;
 				}
@@ -1034,17 +1279,42 @@ export class LiveSession {
 		);
 	}
 
+	private prepareDelivery(prompt: PendingPrompt, steering: boolean): void {
+		const operations = this.options.operations;
+		if (!operations) return;
+		if (!prompt.operationId) {
+			prompt.operationId = operations.record({
+				dedupeKey: `item:${this.sessionId}:${prompt.item.id}`,
+				kind: "prompt",
+				sessionId: this.sessionId,
+				scopeId: this.scopeId,
+				clientId: prompt.item.clientId,
+				payload: { content: prompt.typed ?? prompt.content },
+			}).operation.operationId;
+		}
+		operations.noteDispatch(prompt.operationId, prompt.item.id, steering);
+	}
+
 	private send(prompt: PendingPrompt): void {
+		if (prompt.item.queued) {
+			prompt.item = withoutQueued(prompt.item);
+			this.appendDurable({
+				type: "item",
+				item: prompt.item,
+				turnId: prompt.turnId,
+			});
+		}
+		this.prepareDelivery(prompt, false);
 		try {
 			this.options.adapter.prompt(prompt.content);
 		} catch (error) {
 			this.awaitingTurn = null;
-			if (prompt.item.queued) this.discard(prompt);
 			throw error;
 		}
 	}
 
 	private steerableTurn(expectedTurnId?: string): Turn | null {
+		if (this.modeUnconfirmed || this.awaitingNative) return null;
 		const turn = this.currentTurn;
 		if (turn?.status !== "running" || this.inFlight()) return null;
 		if (expectedTurnId && expectedTurnId !== turn.id) return null;
@@ -1060,22 +1330,43 @@ export class LiveSession {
 		prompt: PendingPrompt,
 		selected = false,
 	): void {
+		this.prepareDelivery(prompt, true);
 		this.appendDurable({ type: "item", item: prompt.item, turnId: turn.id });
 		this.pendingSteers.push(prompt);
 		this.steering = this.steering.then(async () => {
 			if (this.stopped) return;
 			const mayDispatch =
+				!this.modeUnconfirmed &&
 				this.currentTurn?.id === turn.id &&
 				(selected || (this.queue.length === 0 && !this.queuePaused));
-			const taken =
-				mayDispatch &&
-				(await Promise.resolve(this.options.adapter.steer?.(prompt.content))
-					.then(Boolean)
-					.catch(() => false));
+			let outcome: "accepted" | "declined" | "unknown" = "declined";
+			if (mayDispatch) {
+				const steer = this.options.adapter.steer;
+				if (!steer) {
+					outcome = "declined";
+				} else {
+					try {
+						outcome = (await steer.call(this.options.adapter, prompt.content))
+							? "accepted"
+							: "declined";
+					} catch {
+						outcome = "unknown";
+					}
+				}
+			}
+			if (prompt.operationId && outcome !== "declined") {
+				this.options.operations?.mark(
+					prompt.operationId,
+					outcome === "accepted" ? "settled" : "uncertain",
+					outcome === "unknown" ? "delivery_unknown" : undefined,
+				);
+			}
 			const index = this.pendingSteers.indexOf(prompt);
 			if (index === -1) return;
 			this.pendingSteers.splice(index, 1);
-			if (!taken) this.fallBack(prompt, selected);
+			// A lost acknowledgement may mean the agent already took the steer,
+			// so it stays delivered-uncertain; only an explicit decline requeues.
+			if (outcome === "declined") this.fallBack(prompt, selected);
 			if (this.currentTurn?.status !== "running" && !this.inFlight()) {
 				this.deliverNextQueued();
 			}
@@ -1105,7 +1396,7 @@ export class LiveSession {
 		const turn = this.currentTurn;
 		const message = error instanceof Error ? error.message : String(error);
 		this.failRunningTurn(message, failedAtMs);
-		this.discardPending();
+		this.discardPending(true);
 		this.settleStranded();
 		this.appendDurable({
 			type: "item",
@@ -1165,7 +1456,11 @@ export class LiveSession {
 		});
 	}
 
-	private discardPending(): void {
+	/**
+	 * On adapter death the queue stays in the journal for recovery; only a
+	 * deliberate close writes the discards that end it.
+	 */
+	private discardPending(preserveQueued = false): void {
 		const inFlight = this.inFlight();
 		const pending = [
 			...(inFlight?.item.queued ? [inFlight] : []),
@@ -1177,6 +1472,7 @@ export class LiveSession {
 		this.awaitingTurn = null;
 		this.capturing = null;
 		this.steerTarget = null;
+		if (preserveQueued) return;
 		for (const prompt of pending) this.discard(prompt);
 	}
 
@@ -1186,8 +1482,22 @@ export class LiveSession {
 		return index;
 	}
 
+	private get awaitingNative(): boolean {
+		return (
+			(this.strictResume || this.options.requireNativeId === true) &&
+			this.startedResult === null
+		);
+	}
+
 	private deliverNextQueued(): void {
-		if (this.queuePaused || this.inFlight()) return;
+		if (
+			this.modeUnconfirmed ||
+			this.awaitingNative ||
+			this.stopped ||
+			this.queuePaused ||
+			this.inFlight()
+		)
+			return;
 		const next = this.queue.shift();
 		if (!next) return;
 		this.deliver(next);
@@ -1201,8 +1511,11 @@ export class LiveSession {
 
 	private emitSession(partial: Partial<SessionState>): void {
 		const merged: SessionState = { ...this.sessionState, ...partial };
-		const status =
-			this.hasPendingWork() && merged.status !== "awaiting_input"
+		if (this.modeUnconfirmed) merged.modeUnconfirmed = true;
+		else delete merged.modeUnconfirmed;
+		const status = this.awaitingNative
+			? "starting"
+			: this.hasPendingWork() && merged.status !== "awaiting_input"
 				? "running"
 				: merged.status;
 		this.sessionState = sessionStateSchema.parse({ ...merged, status });
@@ -1224,7 +1537,8 @@ export class LiveSession {
 
 	private hasPendingWork(): boolean {
 		return (
-			(this.queue.length > 0 && !this.queuePaused) || this.inFlight() !== null
+			(this.queue.length > 0 && !this.queuePaused && !this.modeUnconfirmed) ||
+			this.inFlight() !== null
 		);
 	}
 
@@ -1233,7 +1547,8 @@ export class LiveSession {
 			this.currentTurn?.status === "running" ||
 			this.hasPendingWork() ||
 			this.pendingSteers.length > 0 ||
-			this.heldUntilStarted.length > 0
+			this.heldUntilStarted.length > 0 ||
+			this.heldAdopted.length > 0
 		);
 	}
 

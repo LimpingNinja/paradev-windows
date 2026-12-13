@@ -37,17 +37,6 @@ export type AcpHarness = {
 export const UNGATED_VERSION = "0.0.0";
 
 export const ACP_HARNESSES: Record<string, AcpHarness> = {
-	"devin-acp": {
-		registryId: "devin",
-		binary: "devin",
-		args: ["acp", "--process-model", "in-process"],
-		minVersion: UNGATED_VERSION,
-		upgrade: "devin update",
-		startModeId: "accept-edits",
-		pluginMcpServers: true,
-		protocolVersion: 1,
-		note: "Verified on 3000.15.14, which serves ACP v1 directly and declines v2. Ungated: no build is yet known to lack `devin acp`, and 3000.10.20 is only the documented floor for Fusion models, not for ACP. Use a dedicated process per chat so that closing a chat leaves the shared daemon and terminal sessions alone.",
-	},
 	"claude-acp": {
 		registryId: "claude-acp",
 		binary: "claude",
@@ -136,13 +125,7 @@ export type NativeChatHarness = Pick<
 >;
 
 /** Harnesses the host drives directly, not over ACP. Empty in the shared core. */
-export const NATIVE_CHAT_HARNESSES: Record<string, NativeChatHarness> = {
-	"muse-msp": {
-		binary: "muse",
-		minVersion: "1.4.28",
-		startModeId: "onRequest",
-	},
-};
+export const NATIVE_CHAT_HARNESSES: Record<string, NativeChatHarness> = {};
 
 /**
  * The floor for a CLI, by the harness that documents it. The non-ACP harnesses

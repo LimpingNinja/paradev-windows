@@ -1,9 +1,6 @@
 import { presetForChatHarness } from "@superset/chat/core";
 import type { ChatRuntime } from "@superset/chat-runtime";
-import {
-	type AgentModelCatalog,
-	getAgentModelSupport,
-} from "@superset/shared/agent-models";
+import type { AgentModelCatalog } from "@superset/shared/agent-models";
 import { enrichModels } from "./metadata";
 
 type Session = Pick<
@@ -23,15 +20,11 @@ export function sessionModelCatalog(
 	const models = session.state.configOptions?.find(
 		(option) => option.category === "model",
 	)?.options;
-	const preset = presetForChatHarness(session.harness) ?? session.harness;
-	if (preset === "devin" && !models?.length) {
-		return {
-			models: getAgentModelSupport(preset)?.models ?? [],
-			availability: "unknown",
-		};
-	}
 	return {
-		models: enrichModels(models ?? [], preset),
+		models: enrichModels(
+			models ?? [],
+			presetForChatHarness(session.harness) ?? session.harness,
+		),
 		availability: models ? "reported" : "unknown",
 	};
 }

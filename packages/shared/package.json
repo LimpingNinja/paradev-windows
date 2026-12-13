@@ -4,6 +4,10 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./chat-providers": {
+			"types": "./src/chat-providers.ts",
+			"default": "./src/chat-providers.ts"
+		},
 		"./legacy-integration-connect": "./src/legacy-integration-connect/index.ts",
 		"./domain-move": "./src/domain-move/index.ts",
 		"./oauth-resource": "./src/oauth-resource/index.ts",

@@ -80,35 +80,38 @@ beforeEach(() => {
 			published() {},
 			stopped() {},
 		},
-		harnesses: new Map([
-			[
-				"claude-acp",
-				(options: HarnessFactoryOptions) => {
-					launches.push(options);
-					const harness = new FakeHarness({
-						start: [
-							{
-								kind: "session",
-								session: {
-									status: startDead ? "dead" : "idle",
-									harnessSessionId:
-										options.resume?.harnessSessionId ??
-										`native-${options.sessionId}`,
-								},
-							},
-						],
-						...script,
-					});
-					harnesses.push(harness);
-					const start = harness.start.bind(harness);
-					harness.start = (startOptions) => {
-						starts.push(startOptions);
-						return start(startOptions);
-					};
-					return harness;
-				},
-			],
-		]),
+		harnesses: new Map(
+			["claude-acp", "removed-acp"].map(
+				(harnessId) =>
+					[
+						harnessId,
+						(options: HarnessFactoryOptions) => {
+							launches.push(options);
+							const harness = new FakeHarness({
+								start: [
+									{
+										kind: "session",
+										session: {
+											status: startDead ? "dead" : "idle",
+											harnessSessionId:
+												options.resume?.harnessSessionId ??
+												`native-${options.sessionId}`,
+										},
+									},
+								],
+								...script,
+							});
+							harnesses.push(harness);
+							const start = harness.start.bind(harness);
+							harness.start = (startOptions) => {
+								starts.push(startOptions);
+								return start(startOptions);
+							};
+							return harness;
+						},
+					] as const,
+			),
+		),
 	});
 	ctx = {
 		db,
@@ -123,6 +126,46 @@ afterEach(async () => {
 });
 
 describe("sessions router", () => {
+	test("an unavailable harness remains readable in its workspace without launching it", async () => {
+		const sessionId = crypto.randomUUID();
+		const input = { sessionId, workspaceId: WORKSPACE };
+		runtime.journal.open({
+			sessionId,
+			scopeId: WORKSPACE,
+			harness: "removed-provider",
+			harnessSessionId: "native-saved",
+		});
+		runtime.journal.append(sessionId, {
+			type: "item",
+			turnId: "one",
+			item: {
+				kind: "agent_message",
+				id: "saved",
+				text: "old reply",
+				startedAtMs: 1,
+			},
+		});
+		expect(
+			await caller.list({ workspaceId: WORKSPACE, limit: 1 }),
+		).toMatchObject([{ sessionId, harness: "removed-provider" }]);
+		expect((await caller.get(input)).session?.harnessSessionId).toBe(
+			"native-saved",
+		);
+		const page = await caller.read(input);
+		if (!page.ok) throw new Error(page.reset);
+		expect(page.envelopes.at(-1)?.event).toMatchObject({
+			type: "item",
+			item: { text: "old reply" },
+		});
+		await expect(
+			caller.read({ ...input, workspaceId: OTHER_WORKSPACE }),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+		await expect(caller.resume(input)).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+		});
+		await caller.close(input);
+		expect(launches).toHaveLength(0);
+	});
 	test("continues the same conversation for a second config of the provider", async () => {
 		db.insert(schema.hostAgentConfigs)
 			.values({
@@ -569,6 +612,48 @@ describe("sessions router", () => {
 		expect(launches[1]?.resume).toBeUndefined();
 	});
 
+	test("keeps a removed provider's chat listed and readable, but will not resume it", async () => {
+		const created = runtime.commands.createSession({
+			commandId: crypto.randomUUID(),
+			scopeId: WORKSPACE,
+			cwd: "/repo",
+			harness: "removed-acp",
+			terminalId: crypto.randomUUID(),
+		});
+		await waitFor(
+			() => runtime.live.get(created.sessionId)?.state.status === "idle",
+		);
+		const listed = await caller.list({ workspaceId: WORKSPACE, limit: 1 });
+		expect(listed.map((session) => session.sessionId)).toContain(
+			created.sessionId,
+		);
+		const got = await caller.get({
+			workspaceId: WORKSPACE,
+			sessionId: created.sessionId,
+		});
+		expect(got.session?.harness).toBe("removed-acp");
+		const page = await caller.read({
+			workspaceId: WORKSPACE,
+			sessionId: created.sessionId,
+		});
+		expect(page.ok).toBe(true);
+		await caller.close({
+			workspaceId: WORKSPACE,
+			sessionId: created.sessionId,
+		});
+		await expect(
+			caller.resume({
+				workspaceId: WORKSPACE,
+				sessionId: created.sessionId,
+			}),
+		).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+		const afterResume = await caller.read({
+			workspaceId: WORKSPACE,
+			sessionId: created.sessionId,
+		});
+		expect(afterResume.ok).toBe(true);
+	});
+
 	test("resumes on the stored config, else on the default account with a notice", async () => {
 		db.insert(schema.hostAgentConfigs)
 			.values({
@@ -618,5 +703,59 @@ describe("sessions router", () => {
 		const deleted = await stopAndResume(second.sessionId);
 		expect("notice" in deleted && deleted.notice).toContain("was deleted");
 		expect(launches.at(-1)?.agentConfigId).toBeUndefined();
+	});
+
+	test("blocked recovery procedures pass through, and stay empty on a runtime without them", async () => {
+		expect(await caller.blockedClosedMidTurn()).toEqual([]);
+		expect(await caller.retryClosedMidTurn({ sessionId: "chat-1" })).toEqual({
+			retried: false,
+		});
+		expect(await caller.discardClosedMidTurn({ sessionId: "chat-1" })).toEqual({
+			discarded: false,
+		});
+
+		const calls: string[] = [];
+		ctx.runtime.closedMidTurn = {
+			list: () => [],
+			blocked: () => [
+				{
+					sessionId: "chat-1",
+					workspaceId: WORKSPACE,
+					title: "Fix the flaky test",
+					blocked: "ambiguous",
+					harness: "claude-acp",
+					queuedCount: 1,
+					pausedCount: 0,
+					interrupted: true,
+				},
+			],
+			retry: async (sessionId, resendConfirmed) => {
+				calls.push(`retry:${sessionId}:${resendConfirmed}`);
+				return true;
+			},
+			discard: (sessionId) => {
+				calls.push(`discard:${sessionId}`);
+				return true;
+			},
+			resume: async () => 0,
+			keepPaused: () => {},
+		};
+		caller = sessionsRouter.createCaller(ctx);
+
+		expect(await caller.blockedClosedMidTurn()).toEqual([
+			expect.objectContaining({ sessionId: "chat-1", blocked: "ambiguous" }),
+		]);
+		expect(
+			await caller.retryClosedMidTurn({
+				sessionId: "chat-1",
+				resendConfirmed: true,
+			}),
+		).toEqual({
+			retried: true,
+		});
+		expect(await caller.discardClosedMidTurn({ sessionId: "chat-1" })).toEqual({
+			discarded: true,
+		});
+		expect(calls).toEqual(["retry:chat-1:true", "discard:chat-1"]);
 	});
 });

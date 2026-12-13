@@ -1,8 +1,6 @@
 import { acpProviders } from "./acpProviders";
 import { nativeProviders } from "./nativeProviders";
 
-export { MUSE_HARNESS_ID, MUSE_PRESET_ID } from "./nativeProviders";
-
 export interface CliChatProvider {
 	agent: string;
 	harness: string;

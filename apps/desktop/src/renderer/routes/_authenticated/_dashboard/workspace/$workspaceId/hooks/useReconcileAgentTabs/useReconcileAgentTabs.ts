@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useWorkspaceConnectionRefresh } from "renderer/hooks/host-service/useWorkspaceConnectionRefresh";
 import { useWorkspaceEvent } from "renderer/hooks/host-service/useWorkspaceEvent";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { useCloudWorkspaces } from "renderer/hooks/useCloudWorkspaces";
 import { cloudTrpc } from "renderer/lib/cloud-trpc";
 import { logStressEvent } from "renderer/lib/performance/stress-instrumentation";
@@ -34,6 +35,8 @@ export function useReconcileAgentTabs({
 	const workspaceUtils = workspaceTrpc.useUtils();
 	const cloudUtils = cloudTrpc.useUtils();
 	const [sync] = useState(createAgentTabSync);
+	const { byHarness } = useChatProviders(hostUrl);
+	sync.presetFor = (harness) => byHarness(harness)?.id ?? harness;
 	const stores = { main: store, linked: linkedStores };
 
 	const hostKey = useMemo(

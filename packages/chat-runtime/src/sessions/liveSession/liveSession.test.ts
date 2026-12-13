@@ -1457,7 +1457,7 @@ describe("LiveSession", () => {
 		await runtime.dispose();
 	});
 
-	test("an agent that dies mid-turn discards the queue instead of sending the next prompt", async () => {
+	test("an agent that dies mid-turn keeps the queue for recovery instead of sending the next prompt", async () => {
 		const { runtime, sessionId } = startSession({
 			turns: [
 				[
@@ -1482,8 +1482,9 @@ describe("LiveSession", () => {
 		const snapshot = reduceMany(emptySnapshot(), envelopes);
 		expect(sessionStatuses(envelopes).at(-1)).toBe("dead");
 		expect(snapshot.items.get(second.itemId)?.item).toMatchObject({
-			discarded: true,
+			queued: true,
 		});
+		expect(snapshot.items.get(second.itemId)?.item.discarded).toBeUndefined();
 		await runtime.dispose();
 	});
 

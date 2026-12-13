@@ -4,7 +4,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import {
 	assertIsolatedDaemonNamespaceInTests,
+	isForeignPtyDaemonManifest,
 	type PtyDaemonManifest,
+	ptyDaemonSocketPath,
 	readPtyDaemonManifest,
 	removePtyDaemonManifest,
 	writePtyDaemonManifest,
@@ -40,7 +42,10 @@ function baseManifest(): PtyDaemonManifest {
 describe("PtyDaemonManifest", () => {
 	test("write + read round-trips required fields", () => {
 		writePtyDaemonManifest(baseManifest());
-		expect(readPtyDaemonManifest(TEST_ORG)).toEqual(baseManifest());
+		expect(readPtyDaemonManifest(TEST_ORG)).toEqual({
+			...baseManifest(),
+			homeDir: path.resolve(TEST_HOME),
+		});
 	});
 
 	test("write + read round-trips Phase 2 handoff fields", () => {
@@ -51,7 +56,10 @@ describe("PtyDaemonManifest", () => {
 			handoffSuccessorPid: 99999,
 		};
 		writePtyDaemonManifest(manifest);
-		expect(readPtyDaemonManifest(TEST_ORG)).toEqual(manifest);
+		expect(readPtyDaemonManifest(TEST_ORG)).toEqual({
+			...manifest,
+			homeDir: path.resolve(TEST_HOME),
+		});
 	});
 
 	test("read tolerates extra unknown fields (forward-compat)", () => {
@@ -81,6 +89,39 @@ describe("PtyDaemonManifest", () => {
 		expect(out).not.toBeNull();
 		expect(out?.handoffInProgress).toBeUndefined();
 		expect(out?.handoffSuccessorPid).toBeUndefined();
+	});
+
+	test("flags a manifest stamped for another home as foreign", () => {
+		writePtyDaemonManifest(baseManifest());
+		const own = readPtyDaemonManifest(TEST_ORG);
+		expect(own).not.toBeNull();
+		expect(isForeignPtyDaemonManifest(own as PtyDaemonManifest)).toBe(false);
+		expect(
+			isForeignPtyDaemonManifest({
+				...baseManifest(),
+				homeDir: path.join(os.tmpdir(), "some-other-home"),
+			}),
+		).toBe(true);
+	});
+
+	test("only default homes trust an unstamped daemon manifest", () => {
+		const legacy = {
+			...baseManifest(),
+			socketPath: ptyDaemonSocketPath(TEST_ORG, {}),
+		};
+		expect(isForeignPtyDaemonManifest(legacy, {})).toBe(false);
+		expect(isForeignPtyDaemonManifest(legacy)).toBe(true);
+		expect(isForeignPtyDaemonManifest(baseManifest())).toBe(true);
+		expect(isForeignPtyDaemonManifest({ ...legacy, homeDir: TEST_HOME })).toBe(
+			true,
+		);
+		expect(
+			isForeignPtyDaemonManifest({
+				...legacy,
+				homeDir: TEST_HOME,
+				socketPath: ptyDaemonSocketPath(TEST_ORG),
+			}),
+		).toBe(false);
 	});
 
 	test("read returns null when required fields are missing", () => {
@@ -126,6 +167,21 @@ describe("assertIsolatedDaemonNamespaceInTests", () => {
 					"..",
 					".paradev",
 				),
+			}),
+		).toThrow(/isolated temp dir/);
+	});
+
+	test("accepts the PARADEV_ alias and rejects its default home", () => {
+		expect(() =>
+			assertIsolatedDaemonNamespaceInTests({
+				NODE_ENV: "test",
+				PARADEV_HOME_DIR: "/tmp/isolated-home",
+			}),
+		).not.toThrow();
+		expect(() =>
+			assertIsolatedDaemonNamespaceInTests({
+				NODE_ENV: "test",
+				PARADEV_HOME_DIR: path.join(os.homedir(), ".paradev"),
 			}),
 		).toThrow(/isolated temp dir/);
 	});

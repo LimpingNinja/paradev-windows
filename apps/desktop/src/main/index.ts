@@ -42,6 +42,10 @@ import {
 	DEFAULT_CONFIRM_ON_QUIT,
 	REGISTERED_PROTOCOL_SCHEMES,
 } from "shared/constants";
+import {
+	IS_PROVIDER_TEST,
+	shouldSkipProtocolRegistration,
+} from "shared/provider-test";
 import { sweepDevAppProfiles } from "./dev-app-profile-sweep";
 import { registerTelemetryIpc } from "./lib/analytics";
 import { getAppDisplayName } from "./lib/app-display-name";
@@ -147,16 +151,17 @@ if (IS_DEV) {
 	}
 }
 
-// Dev mode: register with execPath + app script so macOS launches Electron with our entry point
-for (const scheme of REGISTERED_PROTOCOL_SCHEMES) {
-	if (process.defaultApp) {
-		if (process.argv.length >= 2) {
-			app.setAsDefaultProtocolClient(scheme, process.execPath, [
-				path.resolve(process.argv[1]),
-			]);
+if (!shouldSkipProtocolRegistration(IS_PROVIDER_TEST, process.argv)) {
+	for (const scheme of REGISTERED_PROTOCOL_SCHEMES) {
+		if (process.defaultApp) {
+			if (process.argv.length >= 2) {
+				app.setAsDefaultProtocolClient(scheme, process.execPath, [
+					path.resolve(process.argv[1]),
+				]);
+			}
+		} else {
+			app.setAsDefaultProtocolClient(scheme);
 		}
-	} else {
-		app.setAsDefaultProtocolClient(scheme);
 	}
 }
 
@@ -481,7 +486,9 @@ protocol.registerSchemesAsPrivileged([
 	},
 ]);
 
-const gotTheLock = app.requestSingleInstanceLock();
+const gotTheLock = IS_PROVIDER_TEST
+	? app.hasSingleInstanceLock()
+	: app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
 	app.exit(0);

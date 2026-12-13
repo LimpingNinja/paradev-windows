@@ -12,14 +12,9 @@ import Database from "better-sqlite3";
 import { type DevinMessageRow, devinRowsToEntries } from "./devin-rows";
 import type { UsageLogEntry } from "./parse";
 
-export function devinDbPath(
-	env: NodeJS.ProcessEnv = process.env,
-	platform = process.platform,
-): string {
+export function devinDbPath(): string {
 	const dataHome =
-		(platform === "win32" && env.APPDATA?.trim()) ||
-		env.XDG_DATA_HOME?.trim() ||
-		join(homedir(), ".local", "share");
+		process.env.XDG_DATA_HOME?.trim() || join(homedir(), ".local", "share");
 	return join(dataHome, "devin", "cli", "sessions.db");
 }
 

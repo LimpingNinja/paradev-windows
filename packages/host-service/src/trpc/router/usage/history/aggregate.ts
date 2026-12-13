@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { ModelProvider, UsageAgent } from "../types";
+import type { ModelProvider, UsageHistoryAgent } from "../types";
 import { collectUsageEntries } from "./entries";
 import { inferModelProvider } from "./model-provider";
 import type { UsageLogEntry } from "./parse";
@@ -13,13 +13,13 @@ import {
 export interface UsageDailyBucket {
 	/** Local calendar day, `YYYY-MM-DD` in the host's timezone. */
 	day: string;
-	agents: Partial<Record<UsageAgent, { usd: number; tokens: number }>>;
+	agents: Partial<Record<UsageHistoryAgent, { usd: number; tokens: number }>>;
 	usd: number;
 	tokens: number;
 }
 
 export interface UsageModelBreakdown {
-	agent: UsageAgent;
+	agent: UsageHistoryAgent;
 	modelProvider: ModelProvider;
 	model: string;
 	usd: number;
@@ -51,7 +51,7 @@ export interface UsageSessionBreakdown {
 	id: string;
 	/** First user prompt of the session, when one was found. */
 	label: string | null;
-	agent: UsageAgent;
+	agent: UsageHistoryAgent;
 	usd: number;
 	tokens: number;
 	lastMs: number;
@@ -69,7 +69,7 @@ export interface UsageDrilldownEntry {
 	/** Cross-breakdown: models for a workspace, workspaces for a model. */
 	breakdown: Array<{
 		label: string;
-		agent: UsageAgent;
+		agent: UsageHistoryAgent;
 		usd: number;
 		tokens: number;
 	}>;
@@ -156,6 +156,7 @@ function attributeCwd(
 export async function computeUsageHistory(
 	days: number,
 	cwdLabels: CwdLabel[] = [],
+	options: { providerHome?: string } = {},
 ): Promise<UsageHistory> {
 	const labelsByLength = [...cwdLabels].sort(
 		(a, b) => b.prefix.length - a.prefix.length,
@@ -172,7 +173,11 @@ export async function computeUsageHistory(
 	const { entries, sessionLabels, scannedFiles } = await collectUsageEntries(
 		days,
 		cutoffMs,
-		{ cwdCandidates: cwdLabels.map((label) => label.prefix) },
+		{
+			cwdCandidates: cwdLabels.map((label) => label.prefix),
+			includeProviders: true,
+			providerHome: options.providerHome,
+		},
 	);
 
 	const bucketsByDay = new Map<string, UsageDailyBucket>();
@@ -187,16 +192,16 @@ export async function computeUsageHistory(
 	const projectDays = new Map<string, Map<string, Slice>>();
 	const projectModels = new Map<
 		string,
-		Map<string, Slice & { agent: UsageAgent }>
+		Map<string, Slice & { agent: UsageHistoryAgent }>
 	>();
 	const modelDays = new Map<string, Map<string, Slice>>();
 	const modelProjects = new Map<
 		string,
-		Map<string, Slice & { agent: UsageAgent }>
+		Map<string, Slice & { agent: UsageHistoryAgent }>
 	>();
 	const projectSessions = new Map<
 		string,
-		Map<string, Slice & { agent: UsageAgent; lastMs: number }>
+		Map<string, Slice & { agent: UsageHistoryAgent; lastMs: number }>
 	>();
 	const bump = <K>(
 		map: Map<K, Slice>,
@@ -296,21 +301,21 @@ export async function computeUsageHistory(
 				modelKey,
 				usd,
 				tokens,
-			) as Slice & { agent: UsageAgent };
+			) as Slice & { agent: UsageHistoryAgent };
 			modelSlice.agent = entry.agent;
 			const projectSlice = bump(
 				nested(modelProjects, modelKey),
 				label,
 				usd,
 				tokens,
-			) as Slice & { agent: UsageAgent };
+			) as Slice & { agent: UsageHistoryAgent };
 			projectSlice.agent = entry.agent;
 			const sessionSlice = bump(
 				nested(projectSessions, label),
 				entry.sessionId,
 				usd,
 				tokens,
-			) as Slice & { agent: UsageAgent; lastMs: number };
+			) as Slice & { agent: UsageHistoryAgent; lastMs: number };
 			sessionSlice.agent = entry.agent;
 			sessionSlice.lastMs = Math.max(
 				sessionSlice.lastMs ?? 0,
@@ -355,14 +360,14 @@ export async function computeUsageHistory(
 	const TOP_PROJECT_DETAILS = 24;
 	const buildDetail = (
 		dayMap: Map<string, Slice> | undefined,
-		crossMap: Map<string, Slice & { agent: UsageAgent }> | undefined,
+		crossMap: Map<string, Slice & { agent: UsageHistoryAgent }> | undefined,
 	): UsageDrilldownEntry => {
 		const daySlices = [...(dayMap ?? new Map<string, Slice>()).entries()]
 			.map(([day, slice]) => ({ day, usd: slice.usd, tokens: slice.tokens }))
 			.sort((a, b) => a.day.localeCompare(b.day));
 		const breakdown = [
 			...(
-				crossMap ?? new Map<string, Slice & { agent: UsageAgent }>()
+				crossMap ?? new Map<string, Slice & { agent: UsageHistoryAgent }>()
 			).entries(),
 		]
 			.map(([label, slice]) => ({
