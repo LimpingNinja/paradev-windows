@@ -11,7 +11,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { SHELL_EXIT_MARKER_SCRIPT } from "@superset/shared/shell-exit-marker";
+import { quotePowerShell } from "./powershell-launch.ts";
 import {
+	getNativeWindowsShell,
 	type ResolveConfiguredShellOptions,
 	resolveConfiguredShell,
 } from "./user-shell.ts";
@@ -107,6 +109,33 @@ export function getShellBootstrapEnv(
 export interface ShellLaunchParams {
 	shell: string;
 	supersetHomeDir: string;
+	platform?: NodeJS.Platform;
+}
+
+function usesPowerShellLaunch(
+	shell: string,
+	platform: NodeJS.Platform = process.platform,
+): boolean {
+	return platform === "win32" && getNativeWindowsShell(shell) === "powershell";
+}
+
+/**
+ * Interactive PowerShell: the user's profile loads, then this puts BIN_DIR
+ * first on PATH and wraps their prompt to print OSC 133;A. The script holds
+ * no `"`, because node-pty escapes those in a way PowerShell 5.1 misreads.
+ */
+function buildPowerShellLaunchArgs(binDir: string): string[] {
+	const bin = quotePowerShell(binDir);
+	return [
+		"-NoLogo",
+		"-NoExit",
+		"-Command",
+		[
+			`if (-not (($env:Path -split ';') -contains ${bin})) { $env:Path = ${bin} + ';' + $env:Path }`,
+			"$global:__supersetPrompt = $function:prompt",
+			"function global:prompt { [Console]::Write([char]27 + ']133;A' + [char]7); & $global:__supersetPrompt }",
+		].join("; "),
+	];
 }
 
 /**
@@ -135,15 +164,23 @@ export function shellLaunchExpectsReadyMarker(
 		return fileContainsShellReadyMarker(path.join(paths.BASH_DIR, "rcfile"));
 	}
 
-	// Fish receives the marker hook directly in --init-command, so it does not
-	// depend on wrapper files on disk.
-	return shellName === "fish";
+	// Fish and Windows PowerShell receive the marker hook in their launch
+	// args, so they do not depend on wrapper files on disk.
+	return shellName === "fish" || usesPowerShellLaunch(shell, params.platform);
 }
 
 export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 	const { shell, supersetHomeDir } = params;
 	const shellName = getShellName(shell);
 	const paths = getSupersetShellPaths(supersetHomeDir);
+
+	if (usesPowerShellLaunch(shell, params.platform)) {
+		return buildPowerShellLaunchArgs(paths.BIN_DIR);
+	}
+
+	// Windows shells take no POSIX login flags. cmd.exe loads its profile
+	// itself; passing `-l` (or `-lc`) makes it exit.
+	if (getNativeWindowsShell(shell)) return [];
 
 	if (shellName === "zsh") {
 		return ["-l"];
@@ -152,7 +189,12 @@ export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 	if (shellName === "bash") {
 		const rcfile = path.join(paths.BASH_DIR, "rcfile");
 		if (existsSync(rcfile)) {
-			return ["--rcfile", rcfile];
+			// A POSIX bash (Git Bash/MSYS) reads this path itself; forward
+			// slashes survive MSYS path translation, backslashes do not.
+			return [
+				"--rcfile",
+				process.platform === "win32" ? rcfile.replaceAll("\\", "/") : rcfile,
+			];
 		}
 		return ["-l"];
 	}

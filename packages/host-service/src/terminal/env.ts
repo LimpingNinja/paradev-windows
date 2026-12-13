@@ -21,6 +21,7 @@ export {
 import fs from "node:fs";
 import os from "node:os";
 import { resolveAppHomeDir } from "@superset/agent-setup";
+import { normalizeWindowsPathEnv } from "@superset/agent-setup/paths";
 import { TERMINAL_IDENTITY_ENV_KEYS } from "@superset/shared/constants";
 import { addPublicEnvAliases } from "@superset/shared/public-env";
 import { getManagedEnv } from "../runtime/sandbox-managed-env/sandbox-managed-env.ts";
@@ -79,7 +80,7 @@ function snapshotStringEnv(
 			snapshot[key] = value;
 		}
 	}
-	return snapshot;
+	return normalizeWindowsPathEnv(snapshot);
 }
 
 /**

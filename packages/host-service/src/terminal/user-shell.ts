@@ -1,6 +1,19 @@
 import os from "node:os";
+import { win32 } from "node:path";
 
 type ShellEnvSource = Record<string, string | undefined>;
+
+export function getNativeWindowsShell(
+	shell: string,
+): "cmd" | "powershell" | undefined {
+	const name = win32
+		.basename(shell)
+		.toLowerCase()
+		.replace(/\.exe$/, "");
+	if (name === "cmd") return "cmd";
+	if (name === "powershell" || name === "pwsh") return "powershell";
+	return undefined;
+}
 
 export interface ResolveConfiguredShellOptions {
 	platform?: NodeJS.Platform;

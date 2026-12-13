@@ -3,8 +3,17 @@ import {
 	execFile,
 } from "node:child_process";
 import { promisify } from "node:util";
-import { withAppToolsOnPath } from "@superset/agent-setup/paths";
+import {
+	normalizeWindowsPathEnv,
+	withAppToolsOnPath,
+} from "@superset/agent-setup/paths";
 import { shellEnv } from "shell-env";
+import {
+	createWindowsRegistryPathReader,
+	getPathKey,
+	mergeWindowsPath,
+	setWindowsPath,
+} from "./windows-registry-path";
 
 const execFileAsync = promisify(execFile);
 
@@ -17,6 +26,8 @@ const FALLBACK_CACHE_TTL_MS = 10_000; // 10 second cache for fallback (retry soo
 const TIMEOUT_FALLBACK_CACHE_TTL_MS = 60_000; // 1 minute fallback when shell startup hangs
 const SHELL_ENV_TIMEOUT_MS = 8_000;
 let fallbackCacheTtlMs = FALLBACK_CACHE_TTL_MS;
+
+const windowsRegistryPath = createWindowsRegistryPathReader();
 
 // Track PATH fix state for macOS GUI app PATH fix
 let pathFixAttempted = false;
@@ -133,6 +144,22 @@ export function clearShellEnvCache(): void {
 	fallbackCacheTtlMs = FALLBACK_CACHE_TTL_MS;
 	pathFixAttempted = false;
 	pathFixSucceeded = false;
+	windowsRegistryPath.clear();
+}
+
+/**
+ * Windows apps keep the Path they started with. Merge the current registry
+ * Path so tools installed later (winget, scoop) are found.
+ */
+async function withWindowsRegistryPath(
+	env: Record<string, string>,
+	options?: GetShellEnvironmentOptions,
+): Promise<Record<string, string>> {
+	const entries = await windowsRegistryPath.read(options);
+	if (entries.length === 0) return env;
+	const merged = { ...env };
+	setWindowsPath(merged, mergeWindowsPath(env[getPathKey(env)] ?? "", entries));
+	return merged;
 }
 
 function copyStringEnv(
@@ -157,8 +184,10 @@ export async function getProcessEnvWithShellEnv(
 	baseEnv: NodeJS.ProcessEnv = process.env,
 	shellEnvResult?: Record<string, string>,
 ): Promise<Record<string, string>> {
-	const env = copyStringEnv(baseEnv);
-	const resolvedShellEnv = shellEnvResult ?? (await getShellEnvironment());
+	const env = normalizeWindowsPathEnv(copyStringEnv(baseEnv));
+	const resolvedShellEnv = normalizeWindowsPathEnv(
+		shellEnvResult ?? (await getShellEnvironment()),
+	);
 
 	for (const [key, value] of Object.entries(resolvedShellEnv)) {
 		if (!(key in env)) {
@@ -178,24 +207,23 @@ export async function getProcessEnvWithShellPath(
 	baseEnv: NodeJS.ProcessEnv = process.env,
 	options?: GetShellEnvironmentOptions,
 ): Promise<Record<string, string>> {
-	const shellEnvResult = await getShellEnvironment(options);
+	const shellEnvResult = normalizeWindowsPathEnv(
+		await getShellEnvironment(options),
+	);
 	const env = await getProcessEnvWithShellEnv(baseEnv, shellEnvResult);
 
 	const shellPath = shellEnvResult.PATH || shellEnvResult.Path;
 	if (shellPath) {
 		env.PATH = shellPath;
-		if (
-			process.platform === "win32" ||
-			"Path" in baseEnv ||
-			"Path" in shellEnvResult
-		) {
-			env.Path = shellPath;
-		}
+		if ("Path" in env) env.Path = shellPath;
 	}
 
 	// A truncated login-shell PATH still needs homebrew/common dirs so git resolves; matches terminal behavior.
 	augmentPathForMacOS(env);
 
+	if (process.platform === "win32") {
+		return withWindowsRegistryPath(env, options);
+	}
 	return env;
 }
 
@@ -221,16 +249,20 @@ export async function execWithShellEnv(
 			env: withAppToolsOnPath(await getProcessEnvWithShellEnv(baseEnv)),
 		});
 	} catch (error) {
-		// Only retry on ENOENT (command not found), only on macOS
-		// Skip if we've already successfully fixed PATH, or if a fix attempt is in progress
 		if (
-			process.platform !== "darwin" ||
-			pathFixSucceeded ||
-			pathFixAttempted ||
 			!(error instanceof Error) ||
 			!("code" in error) ||
 			error.code !== "ENOENT"
 		) {
+			throw error;
+		}
+
+		if (process.platform === "win32") {
+			return retryWithWindowsRegistryPath(cmd, args, baseEnv, options);
+		}
+
+		// Skip if we've already successfully fixed PATH, or if a fix attempt is in progress
+		if (process.platform !== "darwin" || pathFixSucceeded || pathFixAttempted) {
 			throw error;
 		}
 
@@ -273,6 +305,29 @@ export async function execWithShellEnv(
 			throw retryError;
 		}
 	}
+}
+
+async function retryWithWindowsRegistryPath(
+	cmd: string,
+	args: string[],
+	baseEnv: NodeJS.ProcessEnv,
+	options?: Omit<ExecFileOptionsWithStringEncoding, "encoding">,
+): Promise<{ stdout: string; stderr: string }> {
+	const result = await execFileAsync(cmd, args, {
+		...options,
+		encoding: "utf8",
+		env: withAppToolsOnPath(
+			await withWindowsRegistryPath(await getProcessEnvWithShellEnv(baseEnv), {
+				forceRefresh: true,
+			}),
+		),
+	});
+	const processEnv = copyStringEnv(process.env);
+	const refreshed = await withWindowsRegistryPath(processEnv);
+	if (refreshed !== processEnv) {
+		setWindowsPath(process.env, refreshed[getPathKey(refreshed)] ?? "");
+	}
+	return result;
 }
 
 /**

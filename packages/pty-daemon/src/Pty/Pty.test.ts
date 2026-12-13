@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { spawn } from "./Pty.ts";
+import { spawn, waitForWindowsPid } from "./Pty.ts";
 
 // node-pty's runtime requires Node (Bun's tty.ReadStream handling is
 // incompatible with the master fd setup). The daemon ships running under
@@ -30,5 +30,30 @@ describe("Pty wrapper (validation only — spawn behavior tested under node)", (
 				meta: { shell: "/bin/sh", argv: [], cols: 80.5, rows: 24 },
 			}),
 		).toThrow(/invalid cols/);
+	});
+});
+
+describe("waitForWindowsPid", () => {
+	test("settles once the pid lands", async () => {
+		const term = { pid: 0 };
+		const ready = waitForWindowsPid(term, () => false, 1_000, 5);
+		term.pid = 4242;
+		await ready;
+		expect(term.pid).toBe(4242);
+	});
+
+	test("settles on early exit without a pid", async () => {
+		const term = { pid: 0 };
+		let exited = false;
+		const ready = waitForWindowsPid(term, () => exited, 1_000, 5);
+		exited = true;
+		await ready;
+		expect(term.pid).toBe(0);
+	});
+
+	test("settles on timeout instead of wedging the open", async () => {
+		const term = { pid: 0 };
+		await waitForWindowsPid(term, () => false, 30, 5);
+		expect(term.pid).toBe(0);
 	});
 });

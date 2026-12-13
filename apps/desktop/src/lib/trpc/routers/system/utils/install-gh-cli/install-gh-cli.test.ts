@@ -93,7 +93,9 @@ describe("installGhCli", () => {
 			isSignedByGitHub: signedByGitHub,
 		});
 		expect(installed).toEqual({ stage: "done", version: "9.9.9" });
-		expect(fs.statSync(path.join(binDir, "gh")).mode & 0o111).toBeTruthy();
+		const binary = fs.statSync(path.join(binDir, "gh"));
+		expect(binary.isFile()).toBe(true);
+		if (process.platform !== "win32") expect(binary.mode & 0o111).toBeTruthy();
 	});
 
 	test("installs nothing that GitHub did not sign", async () => {

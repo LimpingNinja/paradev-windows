@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { NodeWebSocket } from "@hono/node-ws";
 import { resolveAppHomeDir } from "@superset/agent-setup/paths";
@@ -26,6 +26,7 @@ import {
 	createScanState,
 	type ShellReadyScanState,
 	scanForShellReady,
+	shellNameOf,
 } from "@superset/shared/shell-ready-scanner";
 import {
 	type TerminalColors,
@@ -38,6 +39,7 @@ import {
 } from "@superset/shared/terminal-title-scanner";
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Hono } from "hono";
+import { resolveWindowsProgram } from "../chat-v3/agentCli.ts";
 import { getSupervisor } from "../daemon/index.ts";
 import { isProcessAlive, readPtyDaemonManifest } from "../daemon/manifest.ts";
 import type { HostDb } from "../db/index.ts";
@@ -81,6 +83,11 @@ import {
 	TerminalLifecycleOperations,
 	terminalLifecycleState,
 } from "./lifecycle/lifecycle.ts";
+import {
+	buildPowerShellLaunchScript,
+	parsePosixLaunch,
+	powerShellRunScriptLine,
+} from "./powershell-launch.ts";
 import { repaintNudgeIntermediateSize } from "./repaint-nudge.ts";
 import { listTerminalResourceSessions } from "./resource-sessions.ts";
 import {
@@ -94,6 +101,7 @@ import {
 	type TerminalSnapshot,
 } from "./terminal-mode-tracker.ts";
 import { reconstructTerminalTranscript } from "./terminal-transcript.ts";
+import { getNativeWindowsShell } from "./user-shell.ts";
 import { toWsCloseReason } from "./ws-close-reason.ts";
 
 /**
@@ -249,7 +257,11 @@ type TerminalClientMessage =
 // on attach) is a binary frame too; the renderer doesn't distinguish it
 // from live data.
 type TerminalServerMessage =
-	| { type: "attached"; terminalId: string }
+	| {
+			type: "attached";
+			terminalId: string;
+			shellKind: "cmd" | "powershell" | "posix";
+	  }
 	// `code: "session-gone"` marks the session as permanently destroyed (not
 	// found / disposed / exited) so the renderer can drop persisted scrollback;
 	// `code: "attach-retryable"` marks a transient host-side failure (pty-daemon
@@ -2614,6 +2626,65 @@ const FISH_PROMPT_STAGE_FAILED_NOTICE = new TextEncoder().encode(
 	"\r\n\x1b[31m[superset] Failed to stage the agent prompt for fish — the agent was not started. Retry the launch; see host-service logs for the cause.\x1b[0m\r\n",
 );
 
+function isPowerShellSession(session: TerminalSession): boolean {
+	return (
+		process.platform === "win32" &&
+		getNativeWindowsShell(session.launchShellName) === "powershell"
+	);
+}
+
+/**
+ * Rewrite a POSIX launch (env prefix, heredoc prompt) for a PowerShell launch
+ * shell as a staged script that starts the program directly. Returns null for
+ * a plain command PowerShell can run as typed, and "failed" when the launch
+ * cannot run on Windows; the caller must not type the POSIX text then.
+ */
+function stagePowerShellLaunch(
+	session: TerminalSession,
+	commandText: string,
+): { typedLine: string; scriptPath: string } | null | "failed" {
+	const parsed = parsePromptHeredocCommand(commandText);
+	const launch = parsePosixLaunch(parsed?.command ?? commandText);
+	if (!parsed && (!launch || Object.keys(launch.env).length === 0)) return null;
+	const suffix = parsed?.suffix ? parsePosixLaunch(parsed.suffix) : null;
+	const [binary, ...args] = launch?.argv ?? [];
+	if (!launch || !binary || (parsed?.suffix && !suffix)) return "failed";
+	const program = resolveWindowsProgram(binary, getTerminalBaseEnv());
+	if (!program) return "failed";
+
+	if (parsed?.transport === "argv") {
+		args.push(parsed.prompt.replace(/\n+$/, ""));
+	}
+	args.push(...(suffix?.argv ?? []));
+	const safeId = session.terminalId.replace(/[^\w-]/g, "_").slice(0, 60);
+	const scriptPath = join(
+		tmpdir(),
+		`superset-launch-${safeId}-${randomBytes(4).toString("hex")}.ps1`,
+	);
+	const script = buildPowerShellLaunchScript({
+		scriptPath,
+		program,
+		args,
+		env: launch.env,
+		stdin: parsed?.transport === "stdin" ? `${parsed.prompt}\n` : undefined,
+	});
+	if (!script) return "failed";
+	try {
+		writeFileSync(scriptPath, script, { mode: 0o600, flag: "wx" });
+	} catch (error) {
+		console.error("[terminal] failed to stage PowerShell launch", {
+			terminalId: session.terminalId,
+			error,
+		});
+		return "failed";
+	}
+	return { typedLine: powerShellRunScriptLine(scriptPath), scriptPath };
+}
+
+const POWERSHELL_LAUNCH_FAILED_NOTICE = new TextEncoder().encode(
+	"\r\n\x1b[31m[superset] This launch command cannot run in PowerShell, so the agent was not started. Check that the agent is installed and on PATH; see host-service logs for the cause.\x1b[0m\r\n",
+);
+
 function queueInitialCommand(
 	session: TerminalSession,
 	initialCommand: string,
@@ -2621,6 +2692,9 @@ function queueInitialCommand(
 	if (session.initialCommandQueued || session.exited) return;
 	session.initialCommandQueued = true;
 	const commandText = initialCommand.replace(/[\r\n]+$/, "");
+	const nativeWindowsShell =
+		process.platform === "win32" &&
+		getNativeWindowsShell(session.launchShellName);
 	// Marker-backed shells can run interactive startup hooks that read or flush
 	// PTY input before the first prompt (direnv/devenv is one example). Wait for
 	// that prompt so the command cannot be consumed as startup input. Launches
@@ -2660,6 +2734,16 @@ function queueInitialCommand(
 				effectiveCommand = fishStaged.commandText;
 				stagedPaths.push(fishStaged.promptPath);
 			}
+		} else if (isPowerShellSession(session)) {
+			const powerShellStaged = stagePowerShellLaunch(session, commandText);
+			if (powerShellStaged === "failed") {
+				deliverOutput(session, POWERSHELL_LAUNCH_FAILED_NOTICE);
+				return;
+			}
+			if (powerShellStaged) {
+				effectiveCommand = powerShellStaged.typedLine;
+				stagedPaths.push(powerShellStaged.scriptPath);
+			}
 		}
 		// Even after the marker, the TTY is still in canonical mode (the marker
 		// fires from precmd, before the line editor takes over), so whatever we
@@ -2667,8 +2751,9 @@ function queueInitialCommand(
 		// to disk; only a short source line is typed.
 		let typedText = effectiveCommand;
 		if (
+			!nativeWindowsShell &&
 			Buffer.byteLength(effectiveCommand, "utf8") >
-			MAX_TYPED_INITIAL_COMMAND_BYTES
+				MAX_TYPED_INITIAL_COMMAND_BYTES
 		) {
 			const staged = stageInitialCommandScript(session, effectiveCommand);
 			if (staged) {
@@ -2679,21 +2764,20 @@ function queueInitialCommand(
 		// A grace-window timeout typed on learned evidence alone — no marker, no
 		// observed prompt — so startup may still be reading stdin. That path
 		// must verify its own echo instead of trusting the write.
+		const probe = nativeWindowsShell ? null : commandEchoProbe(typedText);
 		if (
 			session.shellReadyState === "timed_out" &&
-			session.usedMissingMarkerGrace
+			session.usedMissingMarkerGrace &&
+			probe
 		) {
-			const probe = commandEchoProbe(typedText);
-			if (probe) {
-				void typeInitialCommandVerifyingEcho(
-					session,
-					typedText,
-					probe,
-					dropStagedFiles,
-					isDefunct,
-				);
-				return;
-			}
+			void typeInitialCommandVerifyingEcho(
+				session,
+				typedText,
+				probe,
+				dropStagedFiles,
+				isDefunct,
+			);
+			return;
 		}
 		// No marker was ever expected for this launch (unwrapped bash, sh/ksh,
 		// nushell): quiesce, type, and echo-verify instead of typing blind into
@@ -2703,7 +2787,7 @@ function queueInitialCommand(
 			void typeInitialCommandUngated(
 				session,
 				typedText,
-				commandEchoProbe(typedText),
+				probe,
 				dropStagedFiles,
 				isDefunct,
 			);
@@ -3445,7 +3529,7 @@ async function createTerminalSessionUnlocked({
 		initialCommandQueued: isAdopted,
 		trackCommandCompletion,
 		commandCompletionArmed: false,
-		launchShellName: basename(shell),
+		launchShellName: shellNameOf(shell),
 		portHintDecoder: new StringDecoder("utf8"),
 		modeTracker,
 		adoptionReplaySettled: Promise.resolve(),
@@ -3463,7 +3547,11 @@ async function createTerminalSessionUnlocked({
 	};
 	reclaimSession = session;
 	sessions.set(terminalId, session);
-	portManager.upsertSession(terminalId, workspaceId, pty.pid);
+	portManager.upsertSession(
+		terminalId,
+		workspaceId,
+		pty.pid > 0 ? pty.pid : null,
+	);
 	if (session.listed) announceListed(session);
 
 	if (session.shellReadyState === "pending") {
@@ -3482,6 +3570,7 @@ async function createTerminalSessionUnlocked({
 		);
 	}
 
+	let pidRefreshPending = false;
 	// Replay carries screen contents; the following checkpoint restores modes
 	// even when the program set them before the retained output begins.
 	session.unsubscribeDaemon = daemon.subscribe(
@@ -3492,6 +3581,33 @@ async function createTerminalSessionUnlocked({
 				session.modeTracker.restoreModes(modes);
 			},
 			onOutput(chunk) {
+				if (
+					process.platform === "win32" &&
+					pty.pid <= 0 &&
+					!pidRefreshPending
+				) {
+					pidRefreshPending = true;
+					void daemon
+						.list()
+						.then((entries) => {
+							const live = entries.find(
+								(entry) =>
+									entry.id === terminalId && entry.alive && entry.pid > 0,
+							);
+							if (
+								!live ||
+								sessions.get(terminalId) !== session ||
+								session.exited
+							)
+								return;
+							pty.pid = live.pid;
+							portManager.upsertSession(terminalId, workspaceId, live.pid);
+						})
+						.catch(() => {})
+						.finally(() => {
+							pidRefreshPending = false;
+						});
+				}
 				// Bytes flow daemon → host → xterm without UTF-8 decoding;
 				// per-chunk `.toString("utf8")` here would mangle codepoints
 				// straddling chunk boundaries. (See no-encoding-hops.test.ts.)
@@ -3735,7 +3851,14 @@ export function registerWorkspaceTerminalRoute({
 			): boolean => {
 				if (session.sockets.has(ws)) return false;
 				session.sockets.add(ws);
-				sendMessage(ws, { type: "attached", terminalId });
+				sendMessage(ws, {
+					type: "attached",
+					terminalId,
+					shellKind:
+						process.platform === "win32"
+							? (getNativeWindowsShell(session.launchShellName) ?? "posix")
+							: "posix",
+				});
 				// Ping straight away so a client that speaks pong declares itself
 				// within a round trip, not after the first sweep interval — a
 				// phone can go half-open inside that window.

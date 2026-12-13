@@ -7,9 +7,20 @@
  * 2) required native runtime packages are missing from apps/desktop/node_modules
  */
 
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { builtinModules } from "node:module";
+import { spawnSync } from "node:child_process";
+import {
+	existsSync,
+	lstatSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { builtinModules, createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { distDirName } from "./dist-dir";
 import ts from "@typescript/typescript6";
 import {
 	mainExternalizedDependencies,
@@ -17,6 +28,7 @@ import {
 } from "../runtime-dependencies";
 
 const projectRoot = join(import.meta.dirname, "..");
+const distDir = join(projectRoot, distDirName);
 const allowedBareRequirePackages = new Set([
 	"electron",
 	...mainExternalizedDependencies,
@@ -40,7 +52,7 @@ function assertExists(path: string, reason: string): void {
 }
 
 function validateParcelWatcherNotBundled(): void {
-	const sourceMapPath = join(projectRoot, "dist", "main", "index.js.map");
+	const sourceMapPath = join(distDir, "main", "index.js.map");
 	assertExists(
 		sourceMapPath,
 		"Main bundle sourcemap not found. Run `bun run compile:app` first.",
@@ -57,7 +69,7 @@ function validateParcelWatcherNotBundled(): void {
 		);
 	}
 
-	const distMainDir = join(projectRoot, "dist", "main");
+	const distMainDir = join(distDir, "main");
 	assertExists(
 		distMainDir,
 		"Main bundle output not found. Run `bun run compile:app` first.",
@@ -90,7 +102,7 @@ function validateParcelWatcherNotBundled(): void {
 }
 
 function validateWorkspacePackagesBundled(): void {
-	const distMainDir = join(projectRoot, "dist", "main");
+	const distMainDir = join(distDir, "main");
 	assertExists(
 		distMainDir,
 		"Main bundle output not found. Run `bun run compile:app` first.",
@@ -177,7 +189,7 @@ function collectBareRequireSpecifiers(filePath: string): string[] {
 }
 
 function validateOnlyExpectedExternalRequires(): void {
-	const distMainDir = join(projectRoot, "dist", "main");
+	const distMainDir = join(distDir, "main");
 	assertExists(
 		distMainDir,
 		"Main bundle output not found. Run `bun run compile:app` first.",
@@ -362,13 +374,124 @@ function validateBrowserExtensionPreloadsBuilt(): void {
 		"preload/browser-extension-shims.js",
 	]) {
 		assertExists(
-			join(projectRoot, "dist", file),
+			join(distDir, file),
 			"Browser extension preload missing from the build. Run `bun run compile:app` first.",
 		);
 	}
 	console.log(
 		"[validate:native-runtime] OK: browser extension preloads present",
 	);
+}
+
+// A file on disk says nothing about its ABI. Electron run as Node has the
+// same NODE_MODULE_VERSION as the app, so it can load the staged binaries
+// without opening a window.
+const ABI_PROBE_SOURCE = String.raw`
+const fs = require("node:fs");
+const path = require("node:path");
+const nodeModules = process.env.PROBE_NODE_MODULES;
+const results = {};
+function probe(name, fn) {
+	try {
+		results[name] = { ok: true, value: fn() };
+	} catch (error) {
+		results[name] = { ok: false, error: String((error && error.message) || error) };
+	}
+}
+probe("better-sqlite3", () => {
+	const Database = require(path.join(nodeModules, "better-sqlite3"));
+	const db = new Database(":memory:");
+	try {
+		return db.prepare("select sqlite_version() as version").get().version;
+	} finally {
+		db.close();
+	}
+});
+probe("node-pty", () => {
+	const pty = require(path.join(nodeModules, "node-pty"));
+	if (typeof pty.spawn !== "function") throw new Error("spawn is not a function");
+	return "spawn";
+});
+probe("@parcel/watcher", () => {
+	const watcher = require(path.join(nodeModules, "@parcel/watcher"));
+	if (typeof watcher.subscribe !== "function") {
+		throw new Error("subscribe is not a function");
+	}
+	return "subscribe";
+});
+probe("native-keymap", () => {
+	const keymapPath = path.join(nodeModules, "native-keymap");
+	const hasBinary = require("node:fs").existsSync(
+		path.join(keymapPath, "build", "Release", "keymapping.node"),
+	);
+	const layout = require(keymapPath).getCurrentKeyboardLayout();
+	return (hasBinary ? "binary:" : "fallback:") + (layout || "no-layout");
+});
+fs.writeFileSync(process.env.PROBE_OUT, JSON.stringify(results));
+`;
+
+const REQUIRED_ABI_MODULES = ["better-sqlite3", "node-pty", "@parcel/watcher"];
+
+type AbiProbeResult = Record<string, { ok: boolean; value?: string; error?: string }>;
+
+function validateNativeModuleAbi(): void {
+	// Other hosts rebuild natives inside electron-builder after this check.
+	if (process.platform !== "win32") return;
+
+	const electronPath = createRequire(import.meta.url)("electron") as string;
+	if (!existsSync(electronPath)) {
+		console.warn(
+			"[validate:native-runtime] Skipping ABI probe: Electron is not installed",
+		);
+		return;
+	}
+
+	const probeDir = mkdtempSync(join(tmpdir(), "native-abi-probe-"));
+	try {
+		const probeFile = join(probeDir, "probe.cjs");
+		const probeOut = join(probeDir, "probe.json");
+		writeFileSync(probeFile, ABI_PROBE_SOURCE);
+		const run = spawnSync(electronPath, [probeFile], {
+			encoding: "utf8",
+			env: {
+				...process.env,
+				ELECTRON_RUN_AS_NODE: "1",
+				PROBE_NODE_MODULES: join(projectRoot, "node_modules"),
+				PROBE_OUT: probeOut,
+			},
+			timeout: 60_000,
+		});
+		if (!existsSync(probeOut)) {
+			const output = `${run.stdout ?? ""}${run.stderr ?? ""}`;
+			fail(
+				`Electron ABI probe produced no result.\n${output.slice(-2000)}`,
+			);
+		}
+		const results = JSON.parse(readFileSync(probeOut, "utf8")) as AbiProbeResult;
+		for (const moduleName of REQUIRED_ABI_MODULES) {
+			const result = results[moduleName];
+			if (!result?.ok) {
+				fail(
+					`${moduleName} does not load under Electron's ABI.\n${result?.error ?? "no result"}`,
+				);
+			}
+		}
+		const keymap = results["native-keymap"];
+		if (keymap?.ok && keymap.value?.startsWith("binary:")) {
+			console.log(
+				`[validate:native-runtime] OK: native-keymap loads (${keymap.value.slice("binary:".length)})`,
+			);
+		} else {
+			console.warn(
+				"[validate:native-runtime] native-keymap has no loadable binary; keyboard layout falls back",
+			);
+		}
+		console.log(
+			"[validate:native-runtime] OK: native modules load under Electron's ABI",
+		);
+	} finally {
+		rmSync(probeDir, { recursive: true, force: true });
+	}
 }
 
 function main(): void {
@@ -378,6 +501,7 @@ function main(): void {
 	validateParcelWatcherNotBundled();
 	validateNativeModulesPrepared();
 	validateParcelWatcherPrepared();
+	validateNativeModuleAbi();
 	console.log("[validate:native-runtime] All checks passed");
 }
 

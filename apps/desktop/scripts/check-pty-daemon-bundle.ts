@@ -14,6 +14,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { distDirName } from "./dist-dir";
 
 interface Marker {
 	pattern: RegExp;
@@ -65,7 +66,13 @@ function parseArgs(argv: string[]): { bundle: string } {
 	// fileURLToPath, not URL.pathname — the latter returns a URL-encoded string
 	// that doesn't round-trip on Windows (drive-letter paths break).
 	const here = path.dirname(fileURLToPath(import.meta.url));
-	let bundle = path.resolve(here, "..", "dist", "main", "pty-daemon.js");
+	let bundle = path.resolve(
+		here,
+		"..",
+		distDirName,
+		"main",
+		"pty-daemon.js",
+	);
 	for (const arg of argv) {
 		if (arg.startsWith("--bundle=")) {
 			bundle = path.resolve(arg.slice("--bundle=".length));

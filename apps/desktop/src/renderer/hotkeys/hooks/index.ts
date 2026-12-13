@@ -5,5 +5,9 @@ export {
 	useDispatchChord,
 } from "./useBinding";
 export { useHotkey } from "./useHotkey";
-export { useFormatBinding, useHotkeyDisplay } from "./useHotkeyDisplay";
+export {
+	useFormatBinding,
+	useHotkeyDisplay,
+	useHotkeyDisplays,
+} from "./useHotkeyDisplay";
 export { useRecordHotkeys } from "./useRecordHotkeys";

@@ -7,6 +7,7 @@ import {
 	pathIsMissing,
 	RelativePathWithoutCwdError,
 	resolvePath,
+	spawnAsync,
 	stripPathWrappers,
 } from "./helpers";
 
@@ -286,6 +287,40 @@ describe("getAppCommand", () => {
 			{ command: "intellij-idea-community", args: ["/path/to/file"] },
 		]);
 	});
+
+	test("uses the Windows lookup on win32", () => {
+		const result = getAppCommand("sublime", "C:\\repo", "win32", {
+			env: { ProgramFiles: "C:\\Program Files" },
+			fileExists: (p) => p === "C:\\Program Files\\Sublime Text\\subl.exe",
+			isDirectory: () => true,
+			listDir: () => [],
+		});
+		expect(result).toEqual([
+			{
+				command: "C:\\Program Files\\Sublime Text\\subl.exe",
+				args: ["C:\\repo"],
+				detached: true,
+				windowsHide: true,
+			},
+		]);
+	});
+});
+
+describe("spawnAsync", () => {
+	test("a detached command resolves once the process starts", async () => {
+		await expect(
+			spawnAsync(process.execPath, ["-e", ""], { detached: true }),
+		).resolves.toBeUndefined();
+	});
+
+	test("a missing detached command reports APP_NOT_INSTALLED", async () => {
+		await expect(
+			spawnAsync("superset-missing-editor-binary", [], { detached: true }),
+		).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+			cause: { kind: "APP_NOT_INSTALLED" },
+		});
+	});
 });
 
 describe("resolvePath", () => {
@@ -297,7 +332,8 @@ describe("resolvePath", () => {
 	});
 
 	afterEach(() => {
-		process.env.HOME = originalHome;
+		if (originalHome === undefined) delete process.env.HOME;
+		else process.env.HOME = originalHome;
 	});
 
 	describe("home directory expansion", () => {
@@ -332,17 +368,19 @@ describe("resolvePath", () => {
 	describe("relative paths", () => {
 		test("resolves relative path against cwd", () => {
 			const result = resolvePath("src/file.ts", "/project");
-			expect(result).toBe("/project/src/file.ts");
+			expect(result).toBe(path.resolve("/project", "src/file.ts"));
 		});
 
 		test("resolves ./prefixed path against cwd", () => {
 			const result = resolvePath("./src/file.ts", "/project");
-			expect(result).toBe("/project/src/file.ts");
+			expect(result).toBe(path.resolve("/project", "src/file.ts"));
 		});
 
 		test("resolves ../prefixed path against cwd", () => {
 			const result = resolvePath("../sibling/file.ts", "/project/subdir");
-			expect(result).toBe("/project/sibling/file.ts");
+			expect(result).toBe(
+				path.resolve("/project/subdir", "../sibling/file.ts"),
+			);
 		});
 
 		test("throws RelativePathWithoutCwdError when no cwd provided", () => {
@@ -360,19 +398,21 @@ describe("resolvePath", () => {
 	describe("file:// URL handling", () => {
 		test("converts file:// URL to regular path", () => {
 			const result = resolvePath("file:///Users/test/Documents/file.ts");
-			expect(result).toBe("/Users/test/Documents/file.ts");
+			expect(result).toBe(path.normalize("/Users/test/Documents/file.ts"));
 		});
 
 		test("decodes URL-encoded characters in file:// URL", () => {
 			const result = resolvePath("file:///Users/test/My%20Documents/file.ts");
-			expect(result).toBe("/Users/test/My Documents/file.ts");
+			expect(result).toBe(path.normalize("/Users/test/My Documents/file.ts"));
 		});
 
 		test("handles file:// URL with special characters", () => {
 			const result = resolvePath(
 				"file:///Users/test/path%20with%20spaces/file%2B1.ts",
 			);
-			expect(result).toBe("/Users/test/path with spaces/file+1.ts");
+			expect(result).toBe(
+				path.normalize("/Users/test/path with spaces/file+1.ts"),
+			);
 		});
 
 		test("handles file:// URL unchanged when already absolute", () => {
@@ -380,7 +420,26 @@ describe("resolvePath", () => {
 				"file:///absolute/path/file.ts",
 				"/ignored/cwd",
 			);
-			expect(result).toBe("/absolute/path/file.ts");
+			expect(result).toBe(path.normalize("/absolute/path/file.ts"));
+		});
+
+		test("preserves the server and share in a Windows file URL", () => {
+			expect(
+				resolvePath(
+					"file://files.example/team/Project%20A",
+					undefined,
+					"win32",
+				),
+			).toBe("\\\\files.example\\team\\Project A");
+		});
+
+		test("converts a Windows file:// URL to a drive path on win32", () => {
+			const result = resolvePath(
+				"file:///C:/Users/me/My%20Repo/file.ts",
+				undefined,
+				"win32",
+			);
+			expect(result).toBe("C:\\Users\\me\\My Repo\\file.ts");
 		});
 	});
 
@@ -432,7 +491,7 @@ describe("resolvePath", () => {
 
 		test("handles wrappers combined with relative paths", () => {
 			const result = resolvePath("(src/file.ts)", "/project");
-			expect(result).toBe("/project/src/file.ts");
+			expect(result).toBe(path.resolve("/project", "src/file.ts"));
 		});
 	});
 });
@@ -595,6 +654,13 @@ describe("stripPathWrappers", () => {
 			expect(stripPathWrappers("see (src/file.ts) for")).toBe("src/file.ts");
 		});
 
+		test("extracts Windows paths from parentheses", () => {
+			expect(stripPathWrappers("see (C:\\repo\\file.ts) for")).toBe(
+				"C:\\repo\\file.ts",
+			);
+			expect(stripPathWrappers("in (src\\file.ts)")).toBe("src\\file.ts");
+		});
+
 		test("extracts path from 'applied to (path)' pattern", () => {
 			expect(stripPathWrappers("applied to (src/file.ts)")).toBe("src/file.ts");
 		});
@@ -748,7 +814,7 @@ describe("resolvePath guards against process.cwd() fallback", () => {
 
 	test("a relative path with a cwd resolves correctly", () => {
 		expect(resolvePath("src/index.ts", "/workspace")).toBe(
-			"/workspace/src/index.ts",
+			path.resolve("/workspace", "src/index.ts"),
 		);
 	});
 });
@@ -795,9 +861,14 @@ describe("pathIsMissing", () => {
 		expect(await pathIsMissing(link)).toBe(true);
 	});
 
-	test("a stat failure that is not absence does not count as missing", async () => {
-		// ENAMETOOLONG: we cannot tell whether the path is there, so the app
-		// still gets to try and its failure still reports.
-		expect(await pathIsMissing(`/${"a".repeat(5000)}`)).toBe(false);
-	});
+	// Windows reports an over-long path as ENOENT, so it cannot be told apart
+	// from absence; only POSIX surfaces ENAMETOOLONG.
+	test.skipIf(process.platform === "win32")(
+		"a stat failure that is not absence does not count as missing",
+		async () => {
+			// ENAMETOOLONG: we cannot tell whether the path is there, so the app
+			// still gets to try and its failure still reports.
+			expect(await pathIsMissing(`/${"a".repeat(5000)}`)).toBe(false);
+		},
+	);
 });

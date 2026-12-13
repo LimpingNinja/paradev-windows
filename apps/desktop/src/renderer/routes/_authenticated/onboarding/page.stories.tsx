@@ -81,7 +81,11 @@ export const NotInstalled: Story = {
 	parameters: {
 		electron: {
 			"system.detectGhCli": () => ghStatus(false, false),
-			"system.detectBrew": () => ({ installed: true, version: "4.6.3" }),
+			"system.detectBrew": () => ({
+				installed: true,
+				version: "4.6.3",
+				manager: "brew",
+			}),
 		},
 	},
 	play: async ({ canvasElement }) => {
@@ -112,7 +116,11 @@ export const NotSignedIn: Story = {
 	parameters: {
 		electron: {
 			"system.detectGhCli": () => ghStatus(true, false),
-			"system.detectBrew": () => ({ installed: true, version: "4.6.3" }),
+			"system.detectBrew": () => ({
+				installed: true,
+				version: "4.6.3",
+				manager: "brew",
+			}),
 		},
 	},
 	play: async ({ canvasElement }) => {
@@ -160,7 +168,11 @@ export const SignInSucceedsFocusesRow: Story = {
 	parameters: {
 		electron: {
 			"system.detectGhCli": () => ghStatus(true, signedIn),
-			"system.detectBrew": () => ({ installed: true, version: "4.6.3" }),
+			"system.detectBrew": () => ({
+				installed: true,
+				version: "4.6.3",
+				manager: "brew",
+			}),
 			"system.ghAuthLogin": () => {
 				signedIn = true;
 				return { type: "done" };
@@ -189,7 +201,11 @@ export const Connected: Story = {
 	parameters: {
 		electron: {
 			"system.detectGhCli": () => ghStatus(true, true),
-			"system.detectBrew": () => ({ installed: true, version: "4.6.3" }),
+			"system.detectBrew": () => ({
+				installed: true,
+				version: "4.6.3",
+				manager: "brew",
+			}),
 		},
 	},
 	play: async ({ canvasElement }) => {

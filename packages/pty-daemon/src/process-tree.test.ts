@@ -4,6 +4,7 @@ import {
 	hasRunningForegroundProcess,
 	parseForegroundProcessState,
 	parseProcessTable,
+	parseWindowsProcessTable,
 } from "./process-tree.ts";
 
 describe("parseProcessTable", () => {
@@ -44,6 +45,56 @@ describe("parseProcessTable", () => {
 	});
 });
 
+describe("parseWindowsProcessTable", () => {
+	test("parses pid/ppid pairs and gives each row its own pseudo-group", () => {
+		const rows = parseWindowsProcessTable(
+			["  100 1", "  200 100", "garbage", "  0 0", "  300 200"].join("\r\n"),
+		);
+		expect(rows).toEqual([
+			{ pid: 100, ppid: 1, pgid: 100, tty: null },
+			{ pid: 200, ppid: 100, pgid: 200, tty: null },
+			{ pid: 300, ppid: 200, pgid: 300, tty: null },
+		]);
+	});
+});
+
+describe("collectProcessSignalTargets on Windows", () => {
+	const row = (pid: number, ppid: number) => ({
+		pid,
+		ppid,
+		pgid: pid,
+		tty: null,
+	});
+
+	test("emits pid targets only — Windows has no process groups", () => {
+		const table = [
+			row(process.pid, 4000),
+			row(4000, 1),
+			row(100, 1),
+			row(101, 100),
+			row(102, 100),
+		];
+		const targets = collectProcessSignalTargets(100, {
+			table,
+			platform: "win32",
+		});
+		expect(targets.every((t) => t.target === "pid")).toBe(true);
+		expect(targets.map((t) => t.id)).toEqual(expect.arrayContaining([100, 101, 102]));
+	});
+
+	test("the ppid walk still works after the root exits", () => {
+		// Win32 keeps the creator pid as ParentProcessId, so a dead root's
+		// children remain reachable through the tree walk.
+		const table = [row(500, 1), row(101, 500), row(102, 101)];
+		const targets = collectProcessSignalTargets(500, {
+			table,
+			platform: "win32",
+			includeRoot: false,
+		});
+		expect(targets.map((t) => t.id)).toEqual(expect.arrayContaining([101, 102]));
+	});
+});
+
 describe("collectProcessSignalTargets — caller-ancestry protection", () => {
 	const row = (
 		pid: number,
@@ -64,7 +115,10 @@ describe("collectProcessSignalTargets — caller-ancestry protection", () => {
 			row(101, 100, 4500), // tree member colliding with ancestor's group
 			row(102, 100, 102), // tree member in its own group
 		];
-		const targets = collectProcessSignalTargets(100, { table });
+		const targets = collectProcessSignalTargets(100, {
+			table,
+			signalGroups: true,
+		});
 		const pgids = targets.filter((t) => t.target === "pgid").map((t) => t.id);
 		const pids = targets.filter((t) => t.target === "pid").map((t) => t.id);
 		expect(pgids).not.toContain(4500);
@@ -108,5 +162,9 @@ describe("hasRunningForegroundProcess", () => {
 		expect(await hasRunningForegroundProcess(-5)).toBe(false);
 		expect(await hasRunningForegroundProcess(Number.NaN)).toBe(false);
 		expect(await hasRunningForegroundProcess(1.5)).toBe(false);
+	});
+
+	test("fails closed on Windows, where there is no foreground process group", async () => {
+		expect(await hasRunningForegroundProcess(1234, "win32")).toBe(false);
 	});
 });

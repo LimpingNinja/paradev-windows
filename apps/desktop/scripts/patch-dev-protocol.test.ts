@@ -1,12 +1,14 @@
 import { describe, expect, it } from "bun:test";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import {
 	deriveWorktreePathFromSegments,
 	getWorktreeSegmentsFromCwd,
 	resolveWorkspaceIdentity,
 } from "./patch-dev-protocol";
 
-const WORKTREE_BASE = join("/tmp", "superset-worktrees");
+// The resolver returns absolute paths, so the fixture base is absolute too.
+const WORKTREE_BASE = resolve(tmpdir(), "superset-worktrees");
 
 describe("patch-dev-protocol workspace resolution", () => {
 	it("derives worktree segments from a desktop worktree cwd", () => {
@@ -34,7 +36,7 @@ describe("patch-dev-protocol workspace resolution", () => {
 				["superset", "kitenite", "feature-2058", "apps", "desktop"],
 				WORKTREE_BASE,
 			),
-		).toBe(join(WORKTREE_BASE, "superset", "kitenite", "feature-2058"));
+		).toBe(resolve(WORKTREE_BASE, "superset", "kitenite", "feature-2058"));
 	});
 
 	it("prefers the path-derived workspace name over a stale env value", () => {
@@ -66,7 +68,7 @@ describe("patch-dev-protocol workspace resolution", () => {
 
 	it("falls back to the env workspace name outside the worktree root", () => {
 		const identity = resolveWorkspaceIdentity({
-			cwd: join("/tmp", "not-a-worktree"),
+			cwd: join(tmpdir(), "not-a-worktree"),
 			envWorkspaceName: "env-workspace",
 			worktreeBase: WORKTREE_BASE,
 		});

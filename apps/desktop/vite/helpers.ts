@@ -5,9 +5,10 @@ import { transformAsync } from "@babel/core";
 import { withOwnDomainTwins } from "@superset/shared/own-domains";
 import type { Plugin } from "vite";
 
-import { main, resources } from "../package.json";
+import { resources } from "../package.json";
+import { distDirName } from "../scripts/dist-dir";
 
-export const devPath = normalize(dirname(main)).split(/\/|\\/g)[0];
+export const devPath = distDirName;
 
 function copyDir({ src, dest }: { src: string; dest: string }): void {
 	if (!existsSync(src)) return;
@@ -23,7 +24,8 @@ export function defineEnv(
 	value: string | undefined,
 	fallback?: string,
 ): string {
-	return JSON.stringify(fallback === undefined ? value : value || fallback);
+	// GitHub Actions exports unset optional secrets as empty strings.
+	return JSON.stringify(value || fallback);
 }
 
 const RESOURCES_TO_COPY = [

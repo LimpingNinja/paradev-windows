@@ -1,6 +1,7 @@
 import {
 	getBinDir,
 	getToolsBinDir,
+	normalizeWindowsPathEnv,
 	withPathDirs,
 } from "@superset/agent-setup/paths";
 import { eq } from "drizzle-orm";
@@ -106,10 +107,8 @@ export async function buildChatAgentEnv(options: {
 		options.workspaceId,
 		options.projectId,
 	);
-	const overlay = configEnv(
-		options.db,
-		options.agentConfigId,
-		options.presetId,
+	const overlay = normalizeWindowsPathEnv(
+		configEnv(options.db, options.agentConfigId, options.presetId),
 	);
 	return withAppPathDirs({
 		...withoutReplacedKeys(

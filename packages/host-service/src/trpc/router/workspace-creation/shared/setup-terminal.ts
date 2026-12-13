@@ -6,6 +6,11 @@ import {
 	loadProjectConfig,
 } from "../../../../runtime/setup/config";
 import { trackConfigResolved } from "../../../../runtime/setup/track-config-resolved";
+import {
+	getTerminalBaseEnv,
+	resolveLaunchShell,
+	waitForTerminalBaseEnv,
+} from "../../../../terminal/env";
 import { createTerminalSessionInternal } from "../../../../terminal/terminal";
 import type { HostServiceContext } from "../../../../types";
 import type { TerminalDescriptor } from "./types";
@@ -14,7 +19,7 @@ interface StartSetupTerminalArgs {
 	ctx: HostServiceContext;
 	workspaceId: string;
 	/**
-	 * Appended to the resolved setup command with ` && `, so it runs in the
+	 * Appended to the resolved setup command so it runs in the
 	 * setup terminal only after setup succeeds. Ignored when no setup command
 	 * resolves — the caller must then dispatch it separately.
 	 */
@@ -31,8 +36,8 @@ interface StartSetupTerminalResult {
 /**
  * Resolve and start the workspace-creation setup terminal, if any.
  *
- * Runs `[install]` then `[setup]` from {@link loadProjectConfig}, joined with
- * ` && ` so failures short-circuit. Scripts that need the canonical
+ * Runs `[install]` then `[setup]` from {@link loadProjectConfig}. Failures
+ * short-circuit in the terminal's shell. Scripts that need the canonical
  * config dir read `$SUPERSET_ROOT_PATH`, injected by the v2 terminal
  * env builder. Configured `cwd` is honored via the terminal session.
  *
@@ -58,11 +63,12 @@ export async function startSetupTerminalIfPresent(
 		return { terminal: null, warning: null, chained: false };
 	}
 
-	const resolved = resolveInitialCommand({
+	const configArgs = {
 		repoPath: row.repoPath,
 		projectId: row.projectId,
 		worktreePath: row.worktreePath,
-	});
+	};
+	const config = loadProjectConfig(configArgs);
 	trackConfigResolved({
 		api: args.ctx.api,
 		organizationId: args.ctx.organizationId,
@@ -72,13 +78,20 @@ export async function startSetupTerminalIfPresent(
 		projectId: row.projectId,
 		worktreePath: row.worktreePath,
 	});
+	if (!config) return { terminal: null, warning: null, chained: false };
+
+	await waitForTerminalBaseEnv();
+	const resolved = resolveInitialCommand(
+		{
+			...configArgs,
+			shell: resolveLaunchShell(getTerminalBaseEnv()),
+			chainCommand: args.chainCommand,
+		},
+		config,
+	);
 	if (!resolved) {
 		return { terminal: null, warning: null, chained: false };
 	}
-
-	const initialCommand = args.chainCommand
-		? `${resolved.initialCommand} && ${args.chainCommand}`
-		: resolved.initialCommand;
 
 	const terminalId = crypto.randomUUID();
 	const result = await createTerminalSessionInternal({
@@ -86,7 +99,7 @@ export async function startSetupTerminalIfPresent(
 		workspaceId: args.workspaceId,
 		db: args.ctx.db,
 		eventBus: args.ctx.eventBus,
-		initialCommand,
+		initialCommand: resolved.initialCommand,
 		...(resolved.cwd && { cwd: resolved.cwd }),
 	});
 	if ("error" in result) {
@@ -109,13 +122,17 @@ export async function startSetupTerminalIfPresent(
 }
 
 /** Exported for tests. Resolves the initial command for the setup terminal. */
-export function resolveInitialCommand(args: {
-	repoPath: string;
-	projectId: string;
-	worktreePath?: string;
-	appHomeDir?: string;
-}): { initialCommand: string; cwd?: string } | null {
-	const config = loadProjectConfig(args);
+export function resolveInitialCommand(
+	args: {
+		repoPath: string;
+		projectId: string;
+		worktreePath?: string;
+		appHomeDir?: string;
+		shell?: string;
+		chainCommand?: string;
+	},
+	config = loadProjectConfig(args),
+): { initialCommand: string; cwd?: string } | null {
 	if (!config) return null;
 	if (config.kind === "invalid") {
 		return { initialCommand: invalidConfigCommand(config) };
@@ -123,6 +140,7 @@ export function resolveInitialCommand(args: {
 	const setup = chainPhases(
 		[config.resolved.install, config.resolved.setup],
 		args.worktreePath ?? args.repoPath,
+		{ shell: args.shell, after: args.chainCommand },
 	);
 	if (!setup) return null;
 	return {

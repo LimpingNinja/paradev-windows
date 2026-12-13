@@ -55,6 +55,16 @@ require("node:net")
 
 const SLEEPER = "setInterval(() => {}, 1000); console.log('ready');";
 
+function expectTerminated(child: Bun.Subprocess): void {
+	// Windows process.kill is TerminateProcess: no signal name is reported.
+	if (process.platform === "win32") {
+		expect(child.signalCode).toBeNull();
+		expect(child.exitCode).not.toBeNull();
+	} else {
+		expect(child.signalCode).toBe("SIGTERM");
+	}
+}
+
 function writeDaemonManifest(
 	organizationId: string,
 	pid: number,
@@ -79,7 +89,7 @@ describe("stopTerminalDaemon", () => {
 		await daemon.exited;
 
 		expect(pids).toEqual([daemon.pid]);
-		expect(daemon.signalCode).toBe("SIGTERM");
+		expectTerminated(daemon);
 		expect(readPtyDaemonManifest("org-live")).toBeNull();
 	});
 
@@ -97,9 +107,48 @@ describe("stopTerminalDaemon", () => {
 		await successor.exited;
 
 		expect(pids).toContain(successor.pid);
-		expect(successor.signalCode).toBe("SIGTERM");
+		expectTerminated(successor);
 		expect(recycled.exitCode).toBeNull();
 		expect(recycled.signalCode).toBeNull();
+		daemon.kill("SIGKILL");
+	});
+
+	test("retries a draining socket after a stop until no daemon listens", async () => {
+		const socketPath = join(tempHome, "draining.sock");
+		const reported = await startProcess(SLEEPER);
+		const daemon = await startProcess(
+			`
+			const json = Buffer.from(JSON.stringify({
+				type: "hello-ack", protocol: 1, daemonVersion: "0.0.0-test",
+				daemonPid: Number(process.env.REPORTED_PID),
+			}));
+			const frame = Buffer.alloc(8 + json.length);
+			frame.writeUInt32BE(4 + json.length, 0);
+			frame.writeUInt32BE(json.length, 4);
+			json.copy(frame, 8);
+			let connections = 0;
+			require("node:net")
+				.createServer((socket) => {
+					connections += 1;
+					if (connections === 1) {
+						socket.once("data", () => socket.write(frame));
+					} else {
+						// Draining: accept but never answer, then the listener goes.
+						setTimeout(() => process.exit(0), 100);
+					}
+				})
+				.listen(process.env.SOCKET_PATH, () => console.log("ready"));
+			`,
+			{ SOCKET_PATH: socketPath, REPORTED_PID: String(reported.pid) },
+		);
+		writeDaemonManifest("org-draining", daemon.pid, socketPath);
+
+		const pids = await stopTerminalDaemon("org-draining");
+		await reported.exited;
+
+		expect(pids).toEqual([reported.pid]);
+		expectTerminated(reported);
+		expect(readPtyDaemonManifest("org-draining")).toBeNull();
 		daemon.kill("SIGKILL");
 	});
 
@@ -153,7 +202,10 @@ describe("stopTerminalDaemon", () => {
 		expect(readPtyDaemonManifest("org-stale")).toBeNull();
 	});
 
-	test("keeps a manifest that a new daemon wrote while stopping", async () => {
+	// Windows hard-terminates, so a SIGTERM handler never runs to rewrite it.
+	test.skipIf(process.platform === "win32")(
+		"keeps a manifest that a new daemon wrote while stopping",
+		async () => {
 		const socketPath = join(tempHome, "replaced.sock");
 		const daemon = await startProcess(
 			`process.on("SIGTERM", () => {
@@ -179,7 +231,8 @@ describe("stopTerminalDaemon", () => {
 		await stopTerminalDaemon("org-replaced");
 
 		expect(readPtyDaemonManifest("org-replaced")?.pid).toBe(999999);
-	});
+		},
+	);
 
 	test("returns nothing when there is no daemon manifest", async () => {
 		expect(await stopTerminalDaemon("org-none")).toEqual([]);

@@ -12,6 +12,7 @@ import {
 	signalProcessTargets,
 } from "../process-tree.ts";
 import type { SessionMeta } from "../protocol/index.ts";
+import { ptySpawnArgs } from "../pty-args.ts";
 
 const KILL_ESCALATION_TIMEOUT_MS = 1000;
 /**
@@ -71,7 +72,7 @@ class TreeKiller {
 	private ttyName: string | null = null;
 	private readonly knownPgids = new Set<number>();
 	private killChain: Promise<void> | null = null;
-	private readonly rootPid: number;
+	private readonly getRootPid: () => number;
 	private readonly isRootAlive: () => boolean;
 	/** Best-effort signal to the root process itself; must not throw. */
 	private readonly signalRoot: (signal: NodeJS.Signals) => void;
@@ -79,11 +80,11 @@ class TreeKiller {
 	// No parameter properties: the daemon runs under node's strip-only TS
 	// mode, which rejects them.
 	constructor(
-		rootPid: number,
+		getRootPid: () => number,
 		isRootAlive: () => boolean,
 		signalRoot: (signal: NodeJS.Signals) => void,
 	) {
-		this.rootPid = rootPid;
+		this.getRootPid = getRootPid;
 		this.isRootAlive = isRootAlive;
 		this.signalRoot = signalRoot;
 	}
@@ -94,15 +95,19 @@ class TreeKiller {
 	 * by every volley from its own table. Async — session-open path.
 	 */
 	async captureIdentity(): Promise<void> {
-		const { pgid, tty } = await getProcessGroupAndTty(this.rootPid);
+		const { pgid, tty } = await getProcessGroupAndTty(this.getRootPid());
 		if (tty !== null) this.ttyName = tty;
 		if (pgid !== null) this.knownPgids.add(pgid);
 	}
 
 	kill(signal: NodeJS.Signals): void {
-		this.volley(signal);
+		// Windows has no Unix signals or process groups: closing the ConPTY
+		// console is the only way to end the root, and the async escalation
+		// still sweeps descendants that broke away from that console.
+		if (process.platform !== "win32") this.volley(signal);
 		this.signalRoot(signal);
-		if (signal === "SIGKILL" || this.killChain) return;
+		if (this.killChain) return;
+		if (signal === "SIGKILL" && process.platform !== "win32") return;
 		const chain = registerPendingKill(this.runEscalation());
 		this.killChain = chain;
 		// Reset when done so a retried close can escalate again.
@@ -122,13 +127,14 @@ class TreeKiller {
 		signal: NodeJS.Signals,
 		table?: ProcessInfo[],
 	): { survivors: boolean } {
+		const rootPid = this.getRootPid();
 		const psTable = table ?? readProcessTable();
-		const rootRow = psTable.find((r) => r.pid === this.rootPid);
+		const rootRow = psTable.find((r) => r.pid === rootPid);
 		if (rootRow) {
 			if (rootRow.tty !== null) this.ttyName = rootRow.tty;
 			this.knownPgids.add(rootRow.pgid);
 		}
-		const targets = collectProcessSignalTargets(this.rootPid, {
+		const targets = collectProcessSignalTargets(rootPid, {
 			includeRoot: false,
 			// tty targeting only while the root is alive in this same snapshot:
 			// the kernel recycles the pty slot the moment the master fd closes,
@@ -165,14 +171,15 @@ class TreeKiller {
 		// Let the final volley's SIGKILLs land before declaring survivors.
 		await delay(300);
 		const finalTable = await readProcessTableAsync();
+		const rootPid = this.getRootPid();
 		if (finalTable === null) {
 			process.stderr.write(
-				`[pty-daemon] kill escalation for pid ${this.rootPid}: final ps failed, survivor state unknown\n`,
+				`[pty-daemon] kill escalation for pid ${rootPid}: final ps failed, survivor state unknown\n`,
 			);
 			return;
 		}
-		const finalRootRow = finalTable.find((r) => r.pid === this.rootPid);
-		const leftovers = collectProcessSignalTargets(this.rootPid, {
+		const finalRootRow = finalTable.find((r) => r.pid === rootPid);
+		const leftovers = collectProcessSignalTargets(rootPid, {
 			includeRoot: false,
 			ttyName: finalRootRow ? this.ttyName : null,
 			knownPgids: this.knownPgids,
@@ -180,7 +187,7 @@ class TreeKiller {
 		}).filter((t) => t.target === "pid");
 		if (leftovers.length > 0 || this.isRootAlive()) {
 			process.stderr.write(
-				`[pty-daemon] kill escalation for pid ${this.rootPid} left survivors: ` +
+				`[pty-daemon] kill escalation for pid ${rootPid} left survivors: ` +
 					`root=${this.isRootAlive()} pids=[${leftovers.map((t) => t.id).join(",")}]\n`,
 			);
 		}
@@ -201,6 +208,13 @@ export interface DisposeOptions {
 export interface Pty {
 	readonly pid: number;
 	readonly meta: SessionMeta;
+	/**
+	 * Settles once `pid` is usable. ConPTY reports the shell pid after spawn
+	 * returns, so Windows adapters expose this and the Server holds `open-ok`
+	 * until it settles. It never rejects: an early exit or the pid timeout
+	 * also settle it, and the caller decides from `pid` and the session state.
+	 */
+	readonly ready?: Promise<void>;
 	write(data: Buffer): void;
 	resize(cols: number, rows: number): void;
 	kill(signal?: NodeJS.Signals): void;
@@ -237,9 +251,39 @@ export interface SpawnOptions {
 	meta: SessionMeta;
 }
 
+const WINDOWS_PID_POLL_MS = 10;
+const WINDOWS_PID_TIMEOUT_MS = 5_000;
+
+/**
+ * ConPTY connects to the child after `nodePty.spawn` returns, so `pid` reads
+ * 0 until then. Poll until the pid lands, the shell exits, or the timeout
+ * passes; on timeout the caller still proceeds with pid 0 rather than
+ * wedging the open. The poll timer is unref'd so a held `ready` never keeps
+ * a shutting-down daemon alive on its own.
+ */
+export async function waitForWindowsPid(
+	term: { pid: number },
+	hasExited: () => boolean,
+	timeoutMs: number = WINDOWS_PID_TIMEOUT_MS,
+	pollMs: number = WINDOWS_PID_POLL_MS,
+): Promise<void> {
+	const deadline = Date.now() + timeoutMs;
+	while (term.pid <= 0 && !hasExited() && Date.now() < deadline) {
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, pollMs);
+			timer.unref();
+		});
+	}
+	if (term.pid <= 0 && !hasExited()) {
+		process.stderr.write(
+			`[pty-daemon] ConPTY pid not reported within ${timeoutMs}ms; continuing with pid 0\n`,
+		);
+	}
+}
+
 class NodePtyAdapter implements Pty {
-	readonly pid: number;
 	meta: SessionMeta;
+	readonly ready: Promise<void> | undefined;
 	private term: nodePty.IPty;
 	private exited = false;
 	private readonly killer: TreeKiller;
@@ -247,15 +291,25 @@ class NodePtyAdapter implements Pty {
 		null;
 	private exitCallbacks: PtyOnExit[] = [];
 	private disposed = false;
+	private nativeKillSent = false;
 
 	constructor(term: nodePty.IPty, meta: SessionMeta) {
 		this.term = term;
-		this.pid = term.pid;
 		this.meta = meta;
+		this.ready =
+			process.platform === "win32"
+				? waitForWindowsPid(term, () => this.exited || this.disposed)
+				: undefined;
 		this.killer = new TreeKiller(
-			this.pid,
+			() => this.pid,
 			() => !this.exited,
 			(sig) => {
+				// WindowsTerminal.kill(signal) throws for any signal; the
+				// no-argument form closes the console and terminates the shell.
+				if (process.platform === "win32") {
+					this.killNativeTerminal();
+					return;
+				}
 				try {
 					this.term.kill(sig);
 				} catch {
@@ -280,12 +334,39 @@ class NodePtyAdapter implements Pty {
 		});
 	}
 
+	// ConPTY reports zero until node-pty has connected to the child.
+	get pid(): number {
+		return this.term.pid;
+	}
+
+	/**
+	 * The one native Windows kill. node-pty's ConPTY agent frees the native
+	 * pty on kill, so a second call (kill then destroy, which kills again,
+	 * or a repeated close) corrupts the heap and crashes the daemon.
+	 */
+	private killNativeTerminal(): void {
+		if (this.nativeKillSent) return;
+		this.nativeKillSent = true;
+		try {
+			this.term.kill();
+		} catch {
+			// PTY root may have already exited; detached targets still matter.
+		}
+	}
+
 	dispose(_options?: DisposeOptions): void {
 		if (this.disposed) return;
 		this.disposed = true;
 		// Keep TreeKiller's escalation chain intact. A root shell can exit while
 		// a detached descendant that ignored SIGHUP is still alive; the kill
 		// chain's later snapshots are what find and reap those survivors.
+		if (process.platform === "win32") {
+			// WindowsTerminal.destroy() only defers to kill(), and the native
+			// kill above is the full teardown. A shell that already exited
+			// released its handles on node-pty's exit path.
+			if (!this.exited) this.killNativeTerminal();
+			return;
+		}
 		try {
 			// UnixTerminal.destroy() closes the read socket/master fd and its
 			// write stream. node-pty omits destroy() from IPty's public typings.
@@ -296,6 +377,13 @@ class NodePtyAdapter implements Pty {
 	}
 
 	getMasterFd(): number {
+		// Windows ConPTY owns a pair of pipe handles, not one inheritable tty
+		// fd, so there is nothing meaningful to pass to a successor process.
+		if (process.platform === "win32") {
+			throw new Error(
+				"node-pty master fd is not available on Windows: fd handoff is unsupported",
+			);
+		}
 		// node-pty 1.2 beta exposes the master fd as the private property `_fd`.
 		// Pinned exactly in package.json so a future bump can't break this
 		// silently — assert here so a missing/changed field surfaces at the
@@ -401,7 +489,7 @@ export function spawn({ meta }: SpawnOptions): Pty {
 	}
 	let term: nodePty.IPty;
 	try {
-		term = nodePty.spawn(meta.shell, meta.argv, {
+		term = nodePty.spawn(meta.shell, ptySpawnArgs(meta.shell, meta.argv), {
 			name: "xterm-256color",
 			cols: meta.cols,
 			rows: meta.rows,
@@ -422,7 +510,8 @@ export function spawn({ meta }: SpawnOptions): Pty {
 	try {
 		adapter = new NodePtyAdapter(term, meta);
 		// Validate the private-fd dependency at spawn time, not handoff time.
-		adapter.getMasterFd();
+		// Windows has no fd handoff, so there is nothing to validate there.
+		if (process.platform !== "win32") adapter.getMasterFd();
 		return adapter;
 	} catch (err) {
 		// node-pty has already forked and opened the master fd at this point.
@@ -487,7 +576,7 @@ class AdoptedPty implements Pty {
 		this.pid = pid;
 		this.meta = meta;
 		this.killer = new TreeKiller(
-			pid,
+			() => pid,
 			() => !this.exitFired && isPidAlive(pid),
 			(sig) => {
 				// No node-pty here — signal the adopted root directly.
@@ -650,6 +739,14 @@ export interface AdoptOptions {
 }
 
 export function adoptFromFd({ fd, pid, meta }: AdoptOptions): Pty {
+	// Adoption reads and writes the inherited tty master fd directly. A
+	// Windows ConPTY is a pair of pipe handles, not a tty, so the adapter
+	// below cannot represent it.
+	if (process.platform === "win32") {
+		throw new Error(
+			"adopting a PTY from an inherited fd is not supported on Windows",
+		);
+	}
 	if (!Number.isInteger(fd) || fd < 0) {
 		throw new Error(`invalid fd: ${fd}`);
 	}

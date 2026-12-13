@@ -85,6 +85,8 @@ export { getCommandShellArgs, getShellArgs, getShellEnv };
 
 export {
 	type AgentBinary,
+	type AgentLaunchCommand,
+	agentLaunchCommand,
 	isExecutableFile,
 	isWrapperBinDir,
 	meetsMinVersion,

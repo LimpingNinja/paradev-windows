@@ -1,5 +1,6 @@
 import type { workspaceTrpc } from "@superset/workspace-client";
 import type { FsWatchEvent } from "@superset/workspace-fs/client";
+import { isPathInside, isSamePath } from "shared/absolute-paths";
 import { isImageFile, isPdfFile, isVideoFile } from "shared/file-types";
 import type {
 	ConflictResolution,
@@ -485,9 +486,9 @@ export function dispatchFsEvent(
 		const renamedSource =
 			event.kind === "rename" &&
 			event.oldAbsolutePath !== undefined &&
-			(entry.absolutePath === event.oldAbsolutePath ||
+			(isSamePath(entry.absolutePath, event.oldAbsolutePath) ||
 				(event.isDirectory === true &&
-					entry.absolutePath.startsWith(`${event.oldAbsolutePath}/`)));
+					isPathInside(event.oldAbsolutePath, entry.absolutePath)));
 		if (renamedSource && event.oldAbsolutePath) {
 			entry.loadGeneration += 1;
 			const oldKey = key(entry.workspaceId, entry.absolutePath);
@@ -503,7 +504,7 @@ export function dispatchFsEvent(
 		}
 		const affects =
 			event.kind === "overflow" ||
-			entry.absolutePath === event.absolutePath ||
+			isSamePath(entry.absolutePath, event.absolutePath) ||
 			renamedSource;
 		if (!affects) continue;
 		if (event.kind === "rename") {

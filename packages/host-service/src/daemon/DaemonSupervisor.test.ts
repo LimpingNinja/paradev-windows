@@ -86,10 +86,12 @@ async function startFakeDaemon(opts: FakeDaemonOptions): Promise<{
 }> {
 	const socketPath =
 		opts.socketPath ??
-		path.join(
-			os.tmpdir(),
-			`fake-pty-daemon-${process.pid}-${Math.random().toString(36).slice(2, 8)}.sock`,
-		);
+		(process.platform === "win32"
+			? `\\\\.\\pipe\\fake-pty-daemon-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+			: path.join(
+					os.tmpdir(),
+					`fake-pty-daemon-${process.pid}-${Math.random().toString(36).slice(2, 8)}.sock`,
+				));
 	const server = net.createServer((sock) => {
 		const decoder = new FrameDecoder();
 		sock.on("data", (chunk: Buffer) => {
@@ -1422,7 +1424,9 @@ describe("ptyDaemonSocketPath", () => {
 	const ORG = "org-socket-path";
 	const legacyPath = () => {
 		const shortId = createHash("sha256").update(ORG).digest("hex").slice(0, 12);
-		return path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`);
+		return process.platform === "win32"
+			? `\\\\.\\pipe\\superset-ptyd-${shortId}`
+			: path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`);
 	};
 
 	test("default production homes keep the legacy org-only path", () => {
@@ -1526,12 +1530,15 @@ describe("ptyDaemonSocketPath", () => {
 		).toBe(legacyPath());
 	});
 
-	test("stays under Darwin's 104-byte sun_path limit for long worktree homes", () => {
-		const socket = ptyDaemonSocketPath("a1b2c3d4-e5f6-7890-abcd-ef1234567890", {
-			NODE_ENV: "development",
-			SUPERSET_HOME_DIR:
-				"/Users/someone/.superset/worktrees/0123456789abcdef-0123/very-long-branch-name-for-a-feature/paradev-dev-data",
-		});
-		expect(Buffer.byteLength(socket)).toBeLessThan(104);
-	});
+	test.skipIf(process.platform === "win32")(
+		"stays under Darwin's 104-byte sun_path limit for long worktree homes",
+		() => {
+			const socket = ptyDaemonSocketPath("a1b2c3d4-e5f6-7890-abcd-ef1234567890", {
+				NODE_ENV: "development",
+				SUPERSET_HOME_DIR:
+					"/Users/someone/.superset/worktrees/0123456789abcdef-0123/very-long-branch-name-for-a-feature/paradev-dev-data",
+			});
+			expect(Buffer.byteLength(socket)).toBeLessThan(104);
+		},
+	);
 });

@@ -7,10 +7,13 @@ import { workspaceTrpc } from "@superset/workspace-client";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { LuCheck, LuCopy, LuExternalLink, LuUndo2, LuX } from "react-icons/lu";
 import { useCopyToClipboard } from "renderer/hooks/useCopyToClipboard";
+import { formatPrimaryModifierChord, PLATFORM } from "renderer/hotkeys";
 import type { ClickPolicy } from "renderer/lib/clickPolicy";
 import { DiscardConfirmDialog } from "renderer/routes/_authenticated/_dashboard/components/DiscardConfirmDialog";
 import type { ChangesetFile } from "../../../../../useChangeset";
 import { useDiffHeaderHover } from "../../hooks/useDiffHeaderHover";
+
+const saveShortcut = formatPrimaryModifierChord("s", PLATFORM).text;
 
 interface DiffHeaderMetadataProps {
 	file: ChangesetFile;
@@ -183,7 +186,7 @@ export function DiffHeaderMetadata({
 									</button>
 								</TooltipTrigger>
 								<TooltipContent side="bottom">
-									<Trans>Save edits (⌘S)</Trans>
+									<Trans>Save edits ({saveShortcut})</Trans>
 								</TooltipContent>
 							</Tooltip>
 							<Tooltip>

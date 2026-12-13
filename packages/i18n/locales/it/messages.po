@@ -1009,6 +1009,9 @@ msgstr "{count} host eseguono un servizio host più vecchio di questa app"
 msgid "{count} selected"
 msgstr "{count} selezionate"
 
+msgid "{count} unread"
+msgstr "Non letti: {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} variabili non possono essere salvate. Vedi le righe evidenziate"
 
@@ -11104,6 +11107,9 @@ msgstr "Installa Command Line Tools"
 msgid "Install failed"
 msgstr "Installazione non riuscita"
 
+msgid "Install Git"
+msgstr "Installa Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Installa prima Git. Vedi il messaggio qui sopra."
 
@@ -11148,6 +11154,9 @@ msgstr "Installa l'aggiornamento. Le sessioni restano in esecuzione"
 
 msgid "Install them in any coding agent:"
 msgstr "Installale in qualsiasi agente di programmazione:"
+
+msgid "Install with winget"
+msgstr "Installa con winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Installa, autorizza e delimita i server MCP in tutti i tuoi workspace da un unico posto, con OAuth centralizzato."
@@ -12644,8 +12653,8 @@ msgstr "Contrassegno come pronta…"
 msgid "Match existing patterns"
 msgstr "Segui i pattern esistenti"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Adatta le scorciatoie alle etichette della tua tastiera (es. ⌘Z si attiva sempre sul tasto etichettato \"Z\" — fisicamente KeyY su QWERTZ). Quando è disattivata, le scorciatoie sono ancorate alle posizioni fisiche dei tasti e ignorano la sorgente di input attuale."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Adatta le scorciatoie alle etichette della tua tastiera (es. {undoShortcut} si attiva sempre sul tasto etichettato \"Z\" — fisicamente KeyY su QWERTZ). Quando è disattivata, le scorciatoie sono ancorate alle posizioni fisiche dei tasti e ignorano la sorgente di input attuale."
 
 msgid "Max"
 msgstr "Max"
@@ -18704,8 +18713,8 @@ msgstr "Salva checkpoint"
 msgid "Save edits"
 msgstr "Salva le modifiche"
 
-msgid "Save edits (⌘S)"
-msgstr "Salva le modifiche (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Salva le modifiche ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Salva ambiente"
@@ -23336,6 +23345,9 @@ msgstr "Non classificato"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Non classificato finché {0} giorni non registrano attività."
+
+msgid "Unread activity"
+msgstr "Attività non letta"
 
 msgid "Unresolve"
 msgstr "Riapri"

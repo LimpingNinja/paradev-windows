@@ -1009,6 +1009,9 @@ msgstr "{count} Hosts führen einen älteren Host-Dienst aus als diese App"
 msgid "{count} selected"
 msgstr "{count} ausgewählt"
 
+msgid "{count} unread"
+msgstr "{count} ungelesen"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "{count} Variablen können nicht gespeichert werden. Siehe die markierten Zeilen"
 
@@ -11104,6 +11107,9 @@ msgstr "Command Line Tools installieren"
 msgid "Install failed"
 msgstr "Installation fehlgeschlagen"
 
+msgid "Install Git"
+msgstr "Git installieren"
+
 msgid "Install Git first. See the message above."
 msgstr "Installieren Sie zuerst Git. Siehe Hinweis oben."
 
@@ -11148,6 +11154,9 @@ msgstr "Installiere das Update. Sitzungen laufen weiter"
 
 msgid "Install them in any coding agent:"
 msgstr "Installiere sie in jedem Coding-Agenten:"
+
+msgid "Install with winget"
+msgstr "Mit winget installieren"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "MCP-Server an einem Ort installieren, autorisieren und über alle Arbeitsbereiche hinweg zuweisen — mit zentralem OAuth."
@@ -12644,8 +12653,8 @@ msgstr "Wird als bereit markiert…"
 msgid "Match existing patterns"
 msgstr "An bestehende Muster anpassen"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Kürzel an die Beschriftung deiner Tastatur binden (z. B. löst ⌘Z immer auf der mit \"Z\" beschrifteten Taste aus — physisch KeyY auf QWERTZ). Wenn ausgeschaltet, hängen Kürzel an physischen Tastenpositionen und ignorieren die aktuelle Eingabequelle."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Kürzel an die Beschriftung deiner Tastatur binden (z. B. löst {undoShortcut} immer auf der mit \"Z\" beschrifteten Taste aus — physisch KeyY auf QWERTZ). Wenn ausgeschaltet, hängen Kürzel an physischen Tastenpositionen und ignorieren die aktuelle Eingabequelle."
 
 msgid "Max"
 msgstr "Max"
@@ -18704,8 +18713,8 @@ msgstr "Checkpoint speichern"
 msgid "Save edits"
 msgstr "Bearbeitung speichern"
 
-msgid "Save edits (⌘S)"
-msgstr "Bearbeitung speichern (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Bearbeitung speichern ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Umgebung speichern"
@@ -23336,6 +23345,9 @@ msgstr "Ohne Rang"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Ohne Rang, bis {0} Tage Nutzung aufweisen."
+
+msgid "Unread activity"
+msgstr "Ungelesene Aktivität"
 
 msgid "Unresolve"
 msgstr "Wieder öffnen"
