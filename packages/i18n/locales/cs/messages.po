@@ -11792,6 +11792,10 @@ msgstr "Rozložení"
 msgid "Lead"
 msgstr "Vedoucí"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Hlavní model"
+
 msgid "Leaderboard"
 msgstr "Žebříček"
 
@@ -20014,6 +20018,10 @@ msgstr "Pořadí v panelu"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Štítek v postranním panelu, když je připravená aktualizace aplikace"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Pomocný model"
 
 msgid "Sign in"
 msgstr "Přihlásit se"

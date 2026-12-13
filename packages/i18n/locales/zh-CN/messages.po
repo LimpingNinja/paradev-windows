@@ -11792,6 +11792,10 @@ msgstr "布局"
 msgid "Lead"
 msgstr "负责人"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "主模型"
+
 msgid "Leaderboard"
 msgstr "排行榜"
 
@@ -20014,6 +20018,10 @@ msgstr "侧边栏顺序"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "应用更新可安装时显示在侧边栏的胶囊提示"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "辅助模型"
 
 msgid "Sign in"
 msgstr "登录"

@@ -11792,6 +11792,10 @@ msgstr "Bố cục"
 msgid "Lead"
 msgstr "Người phụ trách"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Mô hình chính"
+
 msgid "Leaderboard"
 msgstr "Bảng xếp hạng"
 
@@ -20014,6 +20018,10 @@ msgstr "Thứ tự thanh bên"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Pill ở thanh bên hiện khi có bản cập nhật ứng dụng sẵn sàng cài"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Mô hình hỗ trợ"
 
 msgid "Sign in"
 msgstr "Đăng nhập"

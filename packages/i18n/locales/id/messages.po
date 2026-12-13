@@ -11792,6 +11792,10 @@ msgstr "Tata letak"
 msgid "Lead"
 msgstr "Pemimpin"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Model utama"
+
 msgid "Leaderboard"
 msgstr "Papan Peringkat"
 
@@ -20014,6 +20018,10 @@ msgstr "Urutan sidebar"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Pil sidebar yang muncul saat pembaruan aplikasi siap dipasang"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Model pendamping"
 
 msgid "Sign in"
 msgstr "Masuk"

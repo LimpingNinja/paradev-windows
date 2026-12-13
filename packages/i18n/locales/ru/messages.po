@@ -11792,6 +11792,10 @@ msgstr "Раскладка"
 msgid "Lead"
 msgstr "Руководитель"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Основная модель"
+
 msgid "Leaderboard"
 msgstr "Рейтинг"
 
@@ -20014,6 +20018,10 @@ msgstr "Порядок в боковой панели"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Плашка в боковой панели, появляется, когда обновление приложения готово к установке"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Вспомогательная модель"
 
 msgid "Sign in"
 msgstr "Войти"
