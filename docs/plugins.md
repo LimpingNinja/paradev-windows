@@ -214,6 +214,23 @@ left alone, while disabling or uninstalling a plugin removes unchanged managed e
 Paradev proxy entries use `headersHelper` to read current auth at connection time rather
 than store a token. pdev needs a build with `headersHelper` support; older builds ignore it.
 
+### Muse and Devin chat
+
+When you start or resume a chat, Paradev reads the enabled plugins on the host.
+It supplies their MCP servers to Muse through MSP and to Devin through ACP.
+The host leaves your personal Muse and Devin configuration files alone.
+To pick up a plugin change, start a new chat or reopen a stopped session.
+
+Muse requires workspace trust to run these servers. **Trust and enable plugins**
+also lets Muse load rules and skills from this workspace. Choose **Continue
+without plugins** to chat without granting that trust. Model discovery does
+not start plugin servers.
+
+For a connected plugin, the local CLI checks that the server still belongs to
+an enabled plugin and connects to the Paradev proxy on the first tool request.
+The chat configuration contains the server name and command. Credentials stay
+out of the chat configuration. Cloud workspaces keep using their proxy URLs.
+
 ## Organization plugins
 
 An organization gets its own plugins from a GitHub repository. An owner or admin adds the
