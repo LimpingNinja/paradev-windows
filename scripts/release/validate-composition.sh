@@ -7,15 +7,29 @@ core=$(git rev-parse "$remote/feat/chat-core")
 muse=$(git rev-parse "$remote/feat/muse-chat")
 devin=$(git rev-parse "$remote/feat/devin-chat")
 base=$(git merge-base "$remote/main" "$windows")
-echo "Verifying source branches against $base"
+anchor=$(git merge-base "$windows" "$core")
+echo "Verifying source branches against $base via shared README anchor $anchor"
 
+test "$(git rev-parse "$anchor^")" = "$base"
+test "$(git diff --name-only "$base" "$anchor")" = "README.md"
 for ref in "$windows" "$core" "$muse" "$devin"; do
   git merge-base --is-ancestor "$base" "$ref"
-  git diff --exit-code "$base" "$ref" -- .github README.md
+  git diff --exit-code "$base" "$ref" -- .github
 done
-test "$(git merge-base "$windows" "$core")" = "$base"
-test "$(git merge-base "$windows" "$muse")" = "$base"
-test "$(git merge-base "$windows" "$devin")" = "$base"
+upstream_readme_size=$(git cat-file -s "$base:README.md")
+check_readme() {
+  local ref=$1 branch=$2
+  test "$(git show "$ref:README.md" | sed -n '1p')" = "> [!CAUTION]"
+  git show "$ref:README.md" | awk -v name="$branch" 'NR <= 20 && index($0, name) { found = 1 } END { exit !found }'
+  cmp <(git show "$ref:README.md" | tail -c "$upstream_readme_size") <(git show "$base:README.md")
+}
+check_readme "$windows" "feat/windows"
+check_readme "$core" "feat/chat-core"
+check_readme "$muse" "feat/muse-chat"
+check_readme "$devin" "feat/devin-chat"
+test "$(git merge-base "$windows" "$core")" = "$anchor"
+test "$(git merge-base "$windows" "$muse")" = "$anchor"
+test "$(git merge-base "$windows" "$devin")" = "$anchor"
 test "$(git merge-base "$muse" "$devin")" = "$core"
 git diff --exit-code "$windows" "$remote/release/windows" -- apps packages
 git diff --exit-code "$base" "$remote/main" -- . ':(exclude)README.md' ':(exclude).github/workflows/build-upstream-windows.yml'
