@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0}이(가) 이 컴퓨터에는 설정되어 있지만 계정에는 없습니다"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0}은(는) 이 호스트에 스테이징되었지만 아직 실행되지 않습니다. 제공자 마켓플레이스에서 승인하면 설치할 수 있습니다. 설치 후 할당량, 모델, 권한 세부 정보가 여기에 표시됩니다."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0}은(는) 이 호스트에 스테이징되었지만 아직 실행되지 않습니다. 채팅 에이전트 마켓플레이스에서 승인하면 설치할 수 있습니다. 설치 후 할당량, 모델, 권한 세부 정보가 여기에 표시됩니다."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "계정 추가"
 msgid "Add address or domain…"
 msgstr "주소 또는 도메인 추가…"
 
-msgid "Add agent"
-msgstr "에이전트 추가"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "나중에 공개하고 싶은 에이전트 설정을 여기에 추가하세요."
 
@@ -2278,8 +2275,8 @@ msgstr "첨부 파일 추가"
 msgid "Add back"
 msgstr "다시 추가"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "에이전트를 실행하는 호스트에 채팅 제공자를 추가하세요. 각 설치에는 해당 호스트에서의 승인이 필요합니다."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "에이전트를 실행하는 호스트에 채팅 에이전트를 추가하세요. 각 설치에는 해당 호스트에서의 승인이 필요합니다."
 
 msgid "Add command"
 msgstr "명령 추가"
@@ -2289,6 +2286,9 @@ msgstr "코멘트 추가"
 
 msgid "Add custom audio"
 msgstr "사용자 지정 오디오 추가"
+
+msgid "Add custom console agent"
+msgstr "사용자 지정 콘솔 에이전트 추가"
 
 msgid "Add description..."
 msgstr "설명 추가..."
@@ -2347,6 +2347,9 @@ msgstr "플러그인 추가"
 
 msgid "Add port"
 msgstr "포트 추가"
+
+msgid "Add preset agent"
+msgstr "프리셋 에이전트 추가"
 
 msgid "Add project"
 msgstr "프로젝트 추가"
@@ -2445,8 +2448,8 @@ msgstr "내 Devs 추가"
 msgid "Add your first project"
 msgstr "첫 프로젝트 추가"
 
-msgid "Add your own terminal agent to this device."
-msgstr "이 기기에 직접 만든 터미널 에이전트를 추가합니다."
+msgid "Add your own custom console agent to this device."
+msgstr "이 기기에 직접 만든 사용자 지정 콘솔 에이전트를 추가합니다."
 
 msgid "Add your repos"
 msgstr "저장소 추가"
@@ -4533,6 +4536,15 @@ msgstr "채팅"
 msgid "Chat ({unreadChats} unread)"
 msgstr "채팅(읽지 않음 {unreadChats}개)"
 
+msgid "Chat Agent Marketplace"
+msgstr "채팅 에이전트 마켓플레이스"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "채팅 에이전트 마켓플레이스는 이 호스트에서 아직 사용할 수 없습니다"
+
+msgid "Chat Agents"
+msgstr "채팅 에이전트"
+
 msgid "Chat closed"
 msgstr "채팅을 닫았습니다"
 
@@ -5848,6 +5860,9 @@ msgstr "동의가 부여되지 않았습니다. 테넌트 관리자가 승인해
 
 msgid "Consider alternatives"
 msgstr "대안을 검토해 주세요"
+
+msgid "Console-only Agents"
+msgstr "콘솔 전용 에이전트"
 
 msgid "Constraints"
 msgstr "제약 조건"
@@ -7324,9 +7339,6 @@ msgstr "커서 모양"
 
 msgid "Custom"
 msgstr "사용자 지정"
-
-msgid "Custom agent…"
-msgstr "사용자 지정 에이전트…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcn 세트를 넘어선 커스텀 컴포넌트"
@@ -13153,6 +13165,9 @@ msgstr "추가 작업"
 msgid "More actions for {0}"
 msgstr "{0}에 대한 추가 작업"
 
+msgid "More agent actions"
+msgstr "에이전트 추가 작업"
+
 msgid "More create options"
 msgstr "추가 생성 옵션"
 
@@ -13430,9 +13445,6 @@ msgstr "새 {providerLabel} 에이전트는 {accountLabel}을(를) 사용합니�
 msgid "New {providerLabel} agents will use this account."
 msgstr "새 {providerLabel} 에이전트가 이 계정을 사용합니다."
 
-msgid "New agent"
-msgstr "새 에이전트"
-
 msgid "New agent launches use the default account."
 msgstr "새로 실행하는 에이전트는 기본 계정을 사용합니다."
 
@@ -13706,8 +13718,8 @@ msgstr "{0}에 설정된 에이전트가 없습니다"
 msgid "No agents configured on this machine"
 msgstr "이 컴퓨터에 구성된 에이전트가 없습니다"
 
-msgid "No agents match \"{q}\"."
-msgstr "\"{q}\"과(와) 일치하는 에이전트가 없습니다."
+msgid "No agents match \"{trimmed}\"."
+msgstr "\"{trimmed}\"과(와) 일치하는 에이전트가 없습니다."
 
 msgid "No agents yet"
 msgstr "아직 에이전트가 없습니다"
@@ -13763,6 +13775,9 @@ msgstr "아직 이 브랜치에 변경 사항이 없습니다."
 
 msgid "No changes to display."
 msgstr "표시할 변경 사항이 없습니다."
+
+msgid "No chat agents yet."
+msgstr "아직 채팅 에이전트가 없습니다."
 
 msgid "No chats found"
 msgstr "채팅을 찾을 수 없습니다"
@@ -13820,6 +13835,9 @@ msgstr "풀 리퀘스트를 만들 커밋이 없습니다"
 
 msgid "No comparisons yet."
 msgstr "아직 비교가 없습니다."
+
+msgid "No console agents yet."
+msgstr "아직 콘솔 에이전트가 없습니다."
 
 msgid "No contributors found."
 msgstr "기여자를 찾을 수 없습니다."
@@ -15067,6 +15085,9 @@ msgstr "변경 열기"
 msgid "Open Chat"
 msgstr "채팅 열기"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "채팅 에이전트 마켓플레이스 열기"
+
 msgid "Open ChatGPT settings"
 msgstr "ChatGPT 설정 열기"
 
@@ -15301,9 +15322,6 @@ msgstr "프로젝트 열기"
 
 msgid "Open Projects"
 msgstr "프로젝트 열기"
-
-msgid "Open Provider Marketplace"
-msgstr "제공자 마켓플레이스 열기"
 
 msgid "Open pull request"
 msgstr "풀 리퀘스트 열기"
@@ -16903,12 +16921,6 @@ msgstr "id 또는 슬러그 중 하나를 제공하세요"
 
 msgid "Provider"
 msgstr "제공자"
-
-msgid "Provider Marketplace"
-msgstr "제공자 마켓플레이스"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "제공자 마켓플레이스는 이 호스트에서 아직 사용할 수 없습니다"
 
 msgid "Provider not installed on this host"
 msgstr "이 호스트에 제공자가 설치되지 않음"
@@ -22641,8 +22653,8 @@ msgstr "이 호스트"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "이 호스트는 아직 카탈로그 스테이징을 지원하지 않습니다. 이 방법으로 제공자를 추가하려면 호스트를 업데이트하세요. 기존 에이전트는 계속 작동합니다."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "이 호스트는 아직 다운로드 가능한 제공자를 지원하지 않습니다. 제공자 마켓플레이스를 사용하려면 호스트를 업데이트하세요."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "이 호스트는 아직 다운로드 가능한 제공자를 지원하지 않습니다. 채팅 에이전트 마켓플레이스를 사용하려면 호스트를 업데이트하세요."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "이 호스트는 아직 제공자 팩 가져오기를 지원하지 않습니다. 이 방법으로 제공자를 추가하려면 호스트를 업데이트하세요. 기존 에이전트는 계속 작동합니다."
@@ -22824,8 +22836,8 @@ msgstr "이 제공자는 검토하는 사이에 변경되어 아무것도 적용
 msgid "This provider declares no extra access."
 msgstr "이 제공자는 추가적인 액세스를 선언하지 않습니다."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "이 제공자는 이 호스트에서 비활성화되어 있습니다. 기존 채팅은 계속 읽을 수 있지만, 제공자 마켓플레이스에서 활성화하기 전까지 새 채팅을 시작할 수 없습니다."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "이 제공자는 이 호스트에서 비활성화되어 있습니다. 기존 채팅은 계속 읽을 수 있지만, 채팅 에이전트 마켓플레이스에서 활성화하기 전까지 새 채팅을 시작할 수 없습니다."
 
 msgid "This provider is installed and ready on this host."
 msgstr "이 제공자는 이 호스트에 설치되어 준비가 되었습니다."
@@ -22836,8 +22848,8 @@ msgstr "이 제공자는 이 호스트에서 사용할 수 없습니다. 이 프
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "이 제공자는 이 호스트와 호환되지 않습니다. 이 프로필을 계속 편집하고 기존 채팅을 읽을 수 있습니다."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "이 제공자는 이 호스트에 스테이징되었지만 아직 실행되지 않습니다. 제공자 마켓플레이스에서 승인하면 설치할 수 있습니다."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "이 제공자는 이 호스트에 스테이징되었지만 아직 실행되지 않습니다. 채팅 에이전트 마켓플레이스에서 승인하면 설치할 수 있습니다."
 
 msgid "This provider needs sign-in on this host."
 msgstr "이 제공자는 이 호스트에서 로그인이 필요합니다."

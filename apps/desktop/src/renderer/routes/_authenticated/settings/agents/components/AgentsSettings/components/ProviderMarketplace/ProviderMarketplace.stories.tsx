@@ -88,6 +88,9 @@ type Story = StoryObj<typeof meta>;
 export const Typical: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("heading", { name: "Chat Agent Marketplace" }),
+		).toBeVisible();
 		await expect(canvas.getByText("Acme Agent")).toBeVisible();
 		await expect(canvas.getByText("New Unknown Agent")).toBeVisible();
 		await expect(
@@ -169,7 +172,7 @@ export const UnavailableLegacyFallback: Story = {
 		const canvas = within(canvasElement);
 		await expect(
 			canvas.getByText(
-				"Provider Marketplace is not available on this host yet",
+				"Chat Agent Marketplace is not available on this host yet",
 			),
 		).toBeVisible();
 		await expect(

@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} はこのマシンには設定されていますが、アカウントには設定されていません"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} はこのホストにステージングされていますが、まだ実行されません。プロバイダーマーケットプレイスで承認するとインストールできます。インストール後、そのクォータ、モデル、権限の詳細がここに表示されます。"
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} はこのホストにステージングされていますが、まだ実行されません。チャットエージェントマーケットプレイスで承認するとインストールできます。インストール後、そのクォータ、モデル、権限の詳細がここに表示されます。"
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "アカウントを追加"
 msgid "Add address or domain…"
 msgstr "アドレスまたはドメインを追加…"
 
-msgid "Add agent"
-msgstr "エージェントを追加"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "公開したいエージェント設定ができたら、ここに追加してください。"
 
@@ -2278,8 +2275,8 @@ msgstr "添付ファイルを追加"
 msgid "Add back"
 msgstr "戻す"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "エージェントを実行するホストにチャットプロバイダーを追加します。インストールにはそのホストでの承認が必要です。"
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "エージェントを実行するホストにチャットエージェントを追加します。インストールにはそのホストでの承認が必要です。"
 
 msgid "Add command"
 msgstr "コマンドを追加"
@@ -2289,6 +2286,9 @@ msgstr "コメントを追加"
 
 msgid "Add custom audio"
 msgstr "カスタム音声を追加"
+
+msgid "Add custom console agent"
+msgstr "カスタムコンソールエージェントを追加"
 
 msgid "Add description..."
 msgstr "説明を追加..."
@@ -2347,6 +2347,9 @@ msgstr "プラグインを追加"
 
 msgid "Add port"
 msgstr "ポートを追加"
+
+msgid "Add preset agent"
+msgstr "プリセットエージェントを追加"
 
 msgid "Add project"
 msgstr "プロジェクトを追加"
@@ -2445,8 +2448,8 @@ msgstr "自分の Devs を追加"
 msgid "Add your first project"
 msgstr "最初のプロジェクトを追加"
 
-msgid "Add your own terminal agent to this device."
-msgstr "このデバイスに独自のターミナルエージェントを追加します。"
+msgid "Add your own custom console agent to this device."
+msgstr "このデバイスに独自のカスタムコンソールエージェントを追加します。"
 
 msgid "Add your repos"
 msgstr "リポジトリを追加"
@@ -4533,6 +4536,15 @@ msgstr "チャット"
 msgid "Chat ({unreadChats} unread)"
 msgstr "チャット（未読 {unreadChats} 件）"
 
+msgid "Chat Agent Marketplace"
+msgstr "チャットエージェントマーケットプレイス"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "チャットエージェントマーケットプレイスはこのホストでまだ利用できません"
+
+msgid "Chat Agents"
+msgstr "チャットエージェント"
+
 msgid "Chat closed"
 msgstr "チャットを閉じました"
 
@@ -5848,6 +5860,9 @@ msgstr "同意が付与されませんでした。テナント管理者の承認
 
 msgid "Consider alternatives"
 msgstr "代替案を検討して"
+
+msgid "Console-only Agents"
+msgstr "コンソールのみのエージェント"
 
 msgid "Constraints"
 msgstr "制約"
@@ -7324,9 +7339,6 @@ msgstr "カーソルスタイル"
 
 msgid "Custom"
 msgstr "カスタム"
-
-msgid "Custom agent…"
-msgstr "カスタムエージェント…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcnのセットにない独自コンポーネント"
@@ -13153,6 +13165,9 @@ msgstr "その他の操作"
 msgid "More actions for {0}"
 msgstr "{0} のその他の操作"
 
+msgid "More agent actions"
+msgstr "エージェントのその他の操作"
+
 msgid "More create options"
 msgstr "その他の作成オプション"
 
@@ -13430,9 +13445,6 @@ msgstr "新規の{providerLabel}エージェントは{accountLabel}を使用し�
 msgid "New {providerLabel} agents will use this account."
 msgstr "新しい{providerLabel}エージェントはこのアカウントを使用します。"
 
-msgid "New agent"
-msgstr "新しいエージェント"
-
 msgid "New agent launches use the default account."
 msgstr "新しく起動するエージェントはデフォルトのアカウントを使います。"
 
@@ -13706,8 +13718,8 @@ msgstr "{0}にはエージェントが設定されていません"
 msgid "No agents configured on this machine"
 msgstr "このマシンにはエージェントが設定されていません"
 
-msgid "No agents match \"{q}\"."
-msgstr "「{q}」に一致するエージェントはありません。"
+msgid "No agents match \"{trimmed}\"."
+msgstr "「{trimmed}」に一致するエージェントはありません。"
 
 msgid "No agents yet"
 msgstr "エージェントはまだありません"
@@ -13763,6 +13775,9 @@ msgstr "このブランチにはまだ変更がありません。"
 
 msgid "No changes to display."
 msgstr "表示する変更がありません。"
+
+msgid "No chat agents yet."
+msgstr "チャットエージェントはまだありません。"
 
 msgid "No chats found"
 msgstr "チャットが見つかりません"
@@ -13820,6 +13835,9 @@ msgstr "プルリクエストを作成できるコミットがありません"
 
 msgid "No comparisons yet."
 msgstr "比較はまだありません。"
+
+msgid "No console agents yet."
+msgstr "コンソールエージェントはまだありません。"
 
 msgid "No contributors found."
 msgstr "コントリビューターが見つかりません。"
@@ -15067,6 +15085,9 @@ msgstr "変更を開く"
 msgid "Open Chat"
 msgstr "チャットを開く"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "チャットエージェントマーケットプレイスを開く"
+
 msgid "Open ChatGPT settings"
 msgstr "ChatGPT の設定を開く"
 
@@ -15301,9 +15322,6 @@ msgstr "プロジェクトを開く"
 
 msgid "Open Projects"
 msgstr "プロジェクトを開く"
-
-msgid "Open Provider Marketplace"
-msgstr "プロバイダーマーケットプレイスを開く"
 
 msgid "Open pull request"
 msgstr "プルリクエストを開く"
@@ -16903,12 +16921,6 @@ msgstr "idまたはslugのいずれかを指定してください"
 
 msgid "Provider"
 msgstr "プロバイダー"
-
-msgid "Provider Marketplace"
-msgstr "プロバイダーマーケットプレイス"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "プロバイダーマーケットプレイスはこのホストでまだ利用できません"
 
 msgid "Provider not installed on this host"
 msgstr "このホストにプロバイダーがインストールされていません"
@@ -22641,8 +22653,8 @@ msgstr "このホスト"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "このホストはまだカタログステージングをサポートしていません。この方法でプロバイダーを追加するにはホストをアップデートしてください。既存のエージェントは継続して動作します。"
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "このホストはまだダウンロード可能なプロバイダーをサポートしていません。プロバイダーマーケットプレイスを使用するには、ホストを更新してください。"
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "このホストはまだダウンロード可能なプロバイダーをサポートしていません。チャットエージェントマーケットプレイスを使用するには、ホストを更新してください。"
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "このホストはまだプロバイダーパックのインポートをサポートしていません。この方法でプロバイダーを追加するにはホストをアップデートしてください。既存のエージェントは継続して動作します。"
@@ -22824,8 +22836,8 @@ msgstr "確認中にこのプロバイダーが変更されたため、何も適
 msgid "This provider declares no extra access."
 msgstr "このプロバイダーは追加のアクセス権を宣言しません。"
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "このプロバイダーはこのホストで無効化されています。既存のチャットは引き続き読めますが、プロバイダーマーケットプレイスで有効にするまで、新しいチャットを開始できません。"
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "このプロバイダーはこのホストで無効化されています。既存のチャットは引き続き読めますが、チャットエージェントマーケットプレイスで有効にするまで、新しいチャットを開始できません。"
 
 msgid "This provider is installed and ready on this host."
 msgstr "このプロバイダーはこのホストにインストール済みで、利用可能です。"
@@ -22836,8 +22848,8 @@ msgstr "このプロバイダーはこのホストで利用できません。こ
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "このプロバイダーはこのホストと互換性がありません。このプロファイルを引き続き編集でき、既存のチャットも読めます。"
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "このプロバイダーはこのホストにステージングされていますが、まだ実行されません。プロバイダーマーケットプレイスで承認するとインストールできます。"
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "このプロバイダーはこのホストにステージングされていますが、まだ実行されません。チャットエージェントマーケットプレイスで承認するとインストールできます。"
 
 msgid "This provider needs sign-in on this host."
 msgstr "このプロバイダーはこのホストでのサインインが必要です。"

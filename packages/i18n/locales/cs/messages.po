@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} je nastaven na tomto počítači, ale ne ve vašem účtu"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} je na tomto hostu zatím připraven, ale ještě se nespouští. Schvalte ho v Tržišti poskytovatelů, aby se nainstaloval. Po instalaci se zde zobrazí podrobnosti o jeho kvótě, modelu a oprávněních."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} je na tomto hostu zatím připraven, ale ještě se nespouští. Schvalte ho v Tržišti chatovacích agentů, aby se nainstaloval. Po instalaci se zde zobrazí podrobnosti o jeho kvótě, modelu a oprávněních."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "Přidat účty"
 msgid "Add address or domain…"
 msgstr "Přidat adresu nebo doménu…"
 
-msgid "Add agent"
-msgstr "Přidat agenta"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Konfigurace agentů sem přidejte později, až je budete chtít zveřejnit."
 
@@ -2278,8 +2275,8 @@ msgstr "Přidat přílohu"
 msgid "Add back"
 msgstr "Přidat zpět"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "Přidejte poskytovatele chatů na host, který spouští vaše agenty. Každá instalace potřebuje vaše schválení na daném hostu."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Přidejte chatovací agenty na host, který spouští vaše agenty. Každá instalace potřebuje vaše schválení na daném hostu."
 
 msgid "Add command"
 msgstr "Přidat příkaz"
@@ -2289,6 +2286,9 @@ msgstr "Přidat komentář"
 
 msgid "Add custom audio"
 msgstr "Přidat vlastní zvuk"
+
+msgid "Add custom console agent"
+msgstr "Přidat vlastního konzolového agenta"
 
 msgid "Add description..."
 msgstr "Přidat popis..."
@@ -2347,6 +2347,9 @@ msgstr "Přidat pluginy"
 
 msgid "Add port"
 msgstr "Přidat port"
+
+msgid "Add preset agent"
+msgstr "Přidat přednastaveného agenta"
 
 msgid "Add project"
 msgstr "Přidat projekt"
@@ -2445,8 +2448,8 @@ msgstr "Přidat vaše Devs"
 msgid "Add your first project"
 msgstr "Přidejte svůj první projekt"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Přidejte na toto zařízení vlastního terminálového agenta."
+msgid "Add your own custom console agent to this device."
+msgstr "Přidejte na toto zařízení vlastního konzolového agenta."
 
 msgid "Add your repos"
 msgstr "Přidejte své repozitáře"
@@ -4533,6 +4536,15 @@ msgstr "Chat"
 msgid "Chat ({unreadChats} unread)"
 msgstr "Chat (nepřečtené: {unreadChats})"
 
+msgid "Chat Agent Marketplace"
+msgstr "Tržiště chatovacích agentů"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "Tržiště chatovacích agentů na tomto hostu zatím není dostupné"
+
+msgid "Chat Agents"
+msgstr "Chatovací agenti"
+
 msgid "Chat closed"
 msgstr "Chat zavřen"
 
@@ -5848,6 +5860,9 @@ msgstr "Souhlas nebyl udělen. Musí ho schválit administrátor tenantu."
 
 msgid "Consider alternatives"
 msgstr "Zvaž alternativy"
+
+msgid "Console-only Agents"
+msgstr "Pouze konzoloví agenti"
 
 msgid "Constraints"
 msgstr "Omezení"
@@ -7324,9 +7339,6 @@ msgstr "Styl kurzoru"
 
 msgid "Custom"
 msgstr "Vlastní"
-
-msgid "Custom agent…"
-msgstr "Vlastní agent…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "Vlastní komponenty nad rámec sady shadcn"
@@ -13153,6 +13165,9 @@ msgstr "Další akce"
 msgid "More actions for {0}"
 msgstr "Další akce pro {0}"
 
+msgid "More agent actions"
+msgstr "Další akce agenta"
+
 msgid "More create options"
 msgstr "Další možnosti vytvoření"
 
@@ -13430,9 +13445,6 @@ msgstr "Noví agenti {providerLabel} použijí {accountLabel}."
 msgid "New {providerLabel} agents will use this account."
 msgstr "Noví agenti {providerLabel} budou používat tento účet."
 
-msgid "New agent"
-msgstr "Nový agent"
-
 msgid "New agent launches use the default account."
 msgstr "Nově spuštění agenti používají výchozí účet."
 
@@ -13706,8 +13718,8 @@ msgstr "Na {0} nejsou nastavení žádní agenti"
 msgid "No agents configured on this machine"
 msgstr "Na tomto počítači nejsou nastavení žádní agenti"
 
-msgid "No agents match \"{q}\"."
-msgstr "Žádný agent neodpovídá „{q}“."
+msgid "No agents match \"{trimmed}\"."
+msgstr "Žádný agent neodpovídá „{trimmed}“."
 
 msgid "No agents yet"
 msgstr "Zatím žádní agenti"
@@ -13763,6 +13775,9 @@ msgstr "V této větvi zatím nejsou žádné změny."
 
 msgid "No changes to display."
 msgstr "Žádné změny k zobrazení."
+
+msgid "No chat agents yet."
+msgstr "Zatím žádní chatovací agenti."
 
 msgid "No chats found"
 msgstr "Nebyly nalezeny žádné chaty"
@@ -13820,6 +13835,9 @@ msgstr "Žádné commity, ze kterých by šel otevřít pull request"
 
 msgid "No comparisons yet."
 msgstr "Zatím žádná srovnání."
+
+msgid "No console agents yet."
+msgstr "Zatím žádní konzoloví agenti."
 
 msgid "No contributors found."
 msgstr "Nenalezeni žádní přispěvatelé."
@@ -15067,6 +15085,9 @@ msgstr "Otevřít změny"
 msgid "Open Chat"
 msgstr "Otevřít chat"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "Otevřít Tržiště chatovacích agentů"
+
 msgid "Open ChatGPT settings"
 msgstr "Otevřít nastavení ChatGPT"
 
@@ -15301,9 +15322,6 @@ msgstr "Otevřít projekt"
 
 msgid "Open Projects"
 msgstr "Otevřít projekty"
-
-msgid "Open Provider Marketplace"
-msgstr "Otevřít Tržiště poskytovatelů"
 
 msgid "Open pull request"
 msgstr "Otevřít pull request"
@@ -16903,12 +16921,6 @@ msgstr "Zadejte buď id, nebo slug"
 
 msgid "Provider"
 msgstr "Poskytovatel"
-
-msgid "Provider Marketplace"
-msgstr "Tržiště poskytovatelů"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "Tržiště poskytovatelů na tomto hostu zatím není dostupné"
 
 msgid "Provider not installed on this host"
 msgstr "Poskytovatel není na tomto hostu nainstalován"
@@ -22641,8 +22653,8 @@ msgstr "Tento host"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Tento host zatím nepodporuje přípravu katalogu. Host aktualizujte, aby přidával poskytovatele tímto způsobem. Vaši stávající agenti dál fungují."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "Tento host zatím nepodporuje poskytovatele ke stažení. Aktualizujte host, abyste mohli používat Tržiště poskytovatelů."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Tento host zatím nepodporuje poskytovatele ke stažení. Aktualizujte host, abyste mohli používat Tržiště chatovacích agentů."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Tento host zatím nepodporuje import balíčků poskytovatelů. Host aktualizujte, aby přidával poskytovatele tímto způsobem. Vaši stávající agenti dál fungují."
@@ -22824,8 +22836,8 @@ msgstr "Tento poskytovatel se během vašeho prohlížení změnil, takže se ni
 msgid "This provider declares no extra access."
 msgstr "Tento poskytovatel nedeklaruje žádný dodatečný přístup."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "Tento poskytovatel je na tomto hostu vypnutý. Stávající chaty zůstávají čitelné, ale nové chaty s ním nelze zahájit, dokud ho nezapnete v Tržišti poskytovatelů."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Tento poskytovatel je na tomto hostu vypnutý. Stávající chaty zůstávají čitelné, ale nové chaty s ním nelze zahájit, dokud ho nezapnete v Tržišti chatovacích agentů."
 
 msgid "This provider is installed and ready on this host."
 msgstr "Tento poskytovatel je na tomto hostu nainstalovaný a připravený."
@@ -22836,8 +22848,8 @@ msgstr "Tento poskytovatel není na tomto hostu dostupný. Tento profil můžete
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "Tento poskytovatel není s tímto hostem kompatibilní. Tento profil můžete stále upravovat a číst stávající chaty."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "Tento poskytovatel je na tomto hostu zatím připraven, ale ještě se nespouští. Schvalte ho v Tržišti poskytovatelů, aby se nainstaloval."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Tento poskytovatel je na tomto hostu zatím připraven, ale ještě se nespouští. Schvalte ho v Tržišti chatovacích agentů, aby se nainstaloval."
 
 msgid "This provider needs sign-in on this host."
 msgstr "Tento poskytovatel vyžaduje na tomto hostu přihlášení."

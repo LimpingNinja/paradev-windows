@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} đã được thiết lập trên máy này, nhưng chưa có trên tài khoản của bạn"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} đã được stage trên host này nhưng chưa chạy. Hãy duyệt trong Marketplace nhà cung cấp để cài đặt. Chi tiết về hạn mức, mô hình và quyền của nó sẽ xuất hiện tại đây sau khi cài đặt."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} đã được stage trên host này nhưng chưa chạy. Hãy duyệt trong Marketplace agent chat để cài đặt. Chi tiết về hạn mức, mô hình và quyền của nó sẽ xuất hiện tại đây sau khi cài đặt."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "Thêm tài khoản"
 msgid "Add address or domain…"
 msgstr "Thêm địa chỉ hoặc tên miền…"
 
-msgid "Add agent"
-msgstr "Thêm agent"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Thêm cấu hình agent vào đây khi bạn muốn công bố chúng."
 
@@ -2278,8 +2275,8 @@ msgstr "Thêm tệp đính kèm"
 msgid "Add back"
 msgstr "Thêm lại"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "Thêm nhà cung cấp chat vào host chạy các agent của bạn. Mỗi lần cài đặt cần sự chấp thuận của bạn trên host đó."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Thêm agent chat vào host chạy các agent của bạn. Mỗi lần cài đặt cần sự chấp thuận của bạn trên host đó."
 
 msgid "Add command"
 msgstr "Thêm lệnh"
@@ -2289,6 +2286,9 @@ msgstr "Thêm bình luận"
 
 msgid "Add custom audio"
 msgstr "Thêm âm thanh riêng"
+
+msgid "Add custom console agent"
+msgstr "Thêm agent console tùy chỉnh"
 
 msgid "Add description..."
 msgstr "Thêm mô tả..."
@@ -2347,6 +2347,9 @@ msgstr "Thêm plugin"
 
 msgid "Add port"
 msgstr "Thêm cổng"
+
+msgid "Add preset agent"
+msgstr "Thêm agent preset"
 
 msgid "Add project"
 msgstr "Thêm dự án"
@@ -2445,8 +2448,8 @@ msgstr "Thêm Devs của bạn"
 msgid "Add your first project"
 msgstr "Thêm dự án đầu tiên của bạn"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Thêm agent terminal của riêng bạn vào thiết bị này."
+msgid "Add your own custom console agent to this device."
+msgstr "Thêm agent console tùy chỉnh của riêng bạn vào thiết bị này."
 
 msgid "Add your repos"
 msgstr "Thêm repo của bạn"
@@ -4533,6 +4536,15 @@ msgstr "Chat"
 msgid "Chat ({unreadChats} unread)"
 msgstr "Trò chuyện ({unreadChats} chưa đọc)"
 
+msgid "Chat Agent Marketplace"
+msgstr "Marketplace agent chat"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "Marketplace agent chat chưa khả dụng trên host này"
+
+msgid "Chat Agents"
+msgstr "Agent chat"
+
 msgid "Chat closed"
 msgstr "Đã đóng cuộc trò chuyện"
 
@@ -5848,6 +5860,9 @@ msgstr "Quyền chưa được cấp. Cần quản trị viên tenant phê duy�
 
 msgid "Consider alternatives"
 msgstr "Cân nhắc phương án khác"
+
+msgid "Console-only Agents"
+msgstr "Agent chỉ dùng console"
 
 msgid "Constraints"
 msgstr "Ràng buộc"
@@ -7324,9 +7339,6 @@ msgstr "Kiểu con trỏ"
 
 msgid "Custom"
 msgstr "Tùy chỉnh"
-
-msgid "Custom agent…"
-msgstr "Agent tùy chỉnh…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "Component tùy chỉnh ngoài bộ shadcn"
@@ -13153,6 +13165,9 @@ msgstr "Thêm hành động"
 msgid "More actions for {0}"
 msgstr "Thao tác khác cho {0}"
 
+msgid "More agent actions"
+msgstr "Thêm hành động của agent"
+
 msgid "More create options"
 msgstr "Thêm tùy chọn tạo"
 
@@ -13430,9 +13445,6 @@ msgstr "Các agent {providerLabel} mới sẽ dùng {accountLabel}."
 msgid "New {providerLabel} agents will use this account."
 msgstr "Các agent {providerLabel} mới sẽ dùng tài khoản này."
 
-msgid "New agent"
-msgstr "Agent mới"
-
 msgid "New agent launches use the default account."
 msgstr "Các agent mới khởi chạy dùng tài khoản mặc định."
 
@@ -13706,8 +13718,8 @@ msgstr "Chưa cấu hình agent nào trên {0}"
 msgid "No agents configured on this machine"
 msgstr "Chưa cấu hình agent nào trên máy này"
 
-msgid "No agents match \"{q}\"."
-msgstr "Không có agent nào khớp \"{q}\"."
+msgid "No agents match \"{trimmed}\"."
+msgstr "Không có agent nào khớp \"{trimmed}\"."
 
 msgid "No agents yet"
 msgstr "Chưa có agent nào"
@@ -13763,6 +13775,9 @@ msgstr "Chưa có thay đổi nào trên nhánh này."
 
 msgid "No changes to display."
 msgstr "Không có thay đổi nào để hiển thị."
+
+msgid "No chat agents yet."
+msgstr "Chưa có agent chat nào."
 
 msgid "No chats found"
 msgstr "Không tìm thấy cuộc trò chuyện"
@@ -13820,6 +13835,9 @@ msgstr "Không có commit nào để mở pull request"
 
 msgid "No comparisons yet."
 msgstr "Chưa có so sánh nào."
+
+msgid "No console agents yet."
+msgstr "Chưa có agent console nào."
 
 msgid "No contributors found."
 msgstr "Không tìm thấy người đóng góp nào."
@@ -15067,6 +15085,9 @@ msgstr "Mở thay đổi"
 msgid "Open Chat"
 msgstr "Mở chat"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "Mở Marketplace agent chat"
+
 msgid "Open ChatGPT settings"
 msgstr "Mở cài đặt ChatGPT"
 
@@ -15301,9 +15322,6 @@ msgstr "Mở dự án"
 
 msgid "Open Projects"
 msgstr "Mở Dự án"
-
-msgid "Open Provider Marketplace"
-msgstr "Mở Marketplace nhà cung cấp"
 
 msgid "Open pull request"
 msgstr "Mở pull request"
@@ -16903,12 +16921,6 @@ msgstr "Hãy cung cấp id hoặc slug"
 
 msgid "Provider"
 msgstr "Nhà cung cấp"
-
-msgid "Provider Marketplace"
-msgstr "Marketplace nhà cung cấp"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "Marketplace nhà cung cấp chưa khả dụng trên host này"
 
 msgid "Provider not installed on this host"
 msgstr "Nhà cung cấp chưa được cài đặt trên host này"
@@ -22641,8 +22653,8 @@ msgstr "Host này"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Host này chưa hỗ trợ stage danh mục. Cập nhật host để thêm nhà cung cấp theo cách này. Các agent hiện tại của bạn vẫn hoạt động."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "Host này chưa hỗ trợ nhà cung cấp có thể tải xuống. Cập nhật host để dùng Marketplace nhà cung cấp."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Host này chưa hỗ trợ nhà cung cấp có thể tải xuống. Cập nhật host để dùng Marketplace agent chat."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Host này chưa hỗ trợ nhập gói nhà cung cấp. Cập nhật host để thêm nhà cung cấp theo cách này. Các agent hiện tại của bạn vẫn hoạt động."
@@ -22824,8 +22836,8 @@ msgstr "Nhà cung cấp này đã thay đổi trong khi bạn đang xem xét nó
 msgid "This provider declares no extra access."
 msgstr "Nhà cung cấp này không khai báo thêm quyền truy cập nào."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "Nhà cung cấp này đã bị tắt trên host này. Chat hiện có vẫn đọc được, nhưng chat mới không thể bắt đầu với nó cho đến khi bạn bật trong Marketplace nhà cung cấp."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Nhà cung cấp này đã bị tắt trên host này. Chat hiện có vẫn đọc được, nhưng chat mới không thể bắt đầu với nó cho đến khi bạn bật trong Marketplace agent chat."
 
 msgid "This provider is installed and ready on this host."
 msgstr "Nhà cung cấp này đã cài đặt và sẵn sàng trên host này."
@@ -22836,8 +22848,8 @@ msgstr "Nhà cung cấp này không khả dụng trên host này. Bạn vẫn c�
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "Nhà cung cấp này không tương thích với host này. Bạn vẫn có thể chỉnh hồ sơ này và đọc các chat hiện có."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "Nhà cung cấp này đã được stage trên host này nhưng chưa chạy. Hãy duyệt trong Marketplace nhà cung cấp để cài đặt."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Nhà cung cấp này đã được stage trên host này nhưng chưa chạy. Hãy duyệt trong Marketplace agent chat để cài đặt."
 
 msgid "This provider needs sign-in on this host."
 msgstr "Nhà cung cấp này cần đăng nhập trên host này."

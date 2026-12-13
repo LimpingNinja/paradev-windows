@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} 已在本機設定，但未在你的帳戶中設定"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} 已暫存到此主機，但尚未執行。請在提供者市集中核准它以安裝。安裝後，其配額、模型和權限詳細資料將顯示在此處。"
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} 已暫存到此主機，但尚未執行。請在聊天代理程式市集中核准它以安裝。安裝後，其配額、模型和權限詳細資料將顯示在此處。"
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "新增帳號"
 msgid "Add address or domain…"
 msgstr "新增地址或域名…"
 
-msgid "Add agent"
-msgstr "新增代理程式"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "以後想釋出代理程式配置時，可以加到這裡。"
 
@@ -2278,8 +2275,8 @@ msgstr "新增附件"
 msgid "Add back"
 msgstr "加回"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "將聊天提供者新增到執行代理程式的主機。每次安裝都需要在該主機上獲得你的核准。"
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "將聊天代理程式新增到執行代理程式的主機。每次安裝都需要在該主機上獲得你的核准。"
 
 msgid "Add command"
 msgstr "新增命令"
@@ -2289,6 +2286,9 @@ msgstr "新增評論"
 
 msgid "Add custom audio"
 msgstr "新增自訂音訊"
+
+msgid "Add custom console agent"
+msgstr "新增自訂主控台代理程式"
 
 msgid "Add description..."
 msgstr "新增描述..."
@@ -2347,6 +2347,9 @@ msgstr "新增外掛"
 
 msgid "Add port"
 msgstr "新增埠"
+
+msgid "Add preset agent"
+msgstr "新增預設代理程式"
 
 msgid "Add project"
 msgstr "新增專案"
@@ -2445,8 +2448,8 @@ msgstr "新增你的 Devs"
 msgid "Add your first project"
 msgstr "新增你的第一個專案"
 
-msgid "Add your own terminal agent to this device."
-msgstr "向此裝置新增你自己的終端代理程式。"
+msgid "Add your own custom console agent to this device."
+msgstr "向此裝置新增你自己的自訂主控台代理程式。"
 
 msgid "Add your repos"
 msgstr "新增你的儲存庫"
@@ -4533,6 +4536,15 @@ msgstr "聊天"
 msgid "Chat ({unreadChats} unread)"
 msgstr "聊天（{unreadChats} 則未讀）"
 
+msgid "Chat Agent Marketplace"
+msgstr "聊天代理程式市集"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "聊天代理程式市集在此主機上尚無法使用"
+
+msgid "Chat Agents"
+msgstr "聊天代理程式"
+
 msgid "Chat closed"
 msgstr "聊天已關閉"
 
@@ -5848,6 +5860,9 @@ msgstr "未獲得授權同意。需要租戶管理員批准。"
 
 msgid "Consider alternatives"
 msgstr "考慮其他方案"
+
+msgid "Console-only Agents"
+msgstr "僅主控台代理程式"
 
 msgid "Constraints"
 msgstr "約束"
@@ -7324,9 +7339,6 @@ msgstr "游標樣式"
 
 msgid "Custom"
 msgstr "自訂"
-
-msgid "Custom agent…"
-msgstr "自訂代理程式…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcn元件集之外的自訂元件"
@@ -13153,6 +13165,9 @@ msgstr "更多操作"
 msgid "More actions for {0}"
 msgstr "{0}的更多操作"
 
+msgid "More agent actions"
+msgstr "代理程式的更多操作"
+
 msgid "More create options"
 msgstr "更多建立選項"
 
@@ -13430,9 +13445,6 @@ msgstr "新的{providerLabel}代理程式將使用{accountLabel}。"
 msgid "New {providerLabel} agents will use this account."
 msgstr "新的 {providerLabel} 代理程式將使用此帳戶。"
 
-msgid "New agent"
-msgstr "新建代理程式"
-
 msgid "New agent launches use the default account."
 msgstr "新啟動的代理程式會使用預設帳戶。"
 
@@ -13706,8 +13718,8 @@ msgstr "{0}上沒有配置代理程式"
 msgid "No agents configured on this machine"
 msgstr "這臺機器上沒有配置代理程式"
 
-msgid "No agents match \"{q}\"."
-msgstr "沒有匹配「{q}」的代理程式。"
+msgid "No agents match \"{trimmed}\"."
+msgstr "沒有匹配「{trimmed}」的代理程式。"
 
 msgid "No agents yet"
 msgstr "暫無代理程式"
@@ -13763,6 +13775,9 @@ msgstr "此分支上還沒有改動。"
 
 msgid "No changes to display."
 msgstr "沒有可顯示的改動。"
+
+msgid "No chat agents yet."
+msgstr "暫無聊天代理程式。"
 
 msgid "No chats found"
 msgstr "找不到聊天"
@@ -13820,6 +13835,9 @@ msgstr "沒有可用於建立拉取請求的提交"
 
 msgid "No comparisons yet."
 msgstr "暫無對比。"
+
+msgid "No console agents yet."
+msgstr "暫無主控台代理程式。"
 
 msgid "No contributors found."
 msgstr "未找到貢獻者。"
@@ -15067,6 +15085,9 @@ msgstr "開啟更改"
 msgid "Open Chat"
 msgstr "開啟聊天"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "開啟聊天代理程式市集"
+
 msgid "Open ChatGPT settings"
 msgstr "開啟 ChatGPT 設定"
 
@@ -15301,9 +15322,6 @@ msgstr "開啟專案"
 
 msgid "Open Projects"
 msgstr "開啟專案"
-
-msgid "Open Provider Marketplace"
-msgstr "開啟提供者市集"
 
 msgid "Open pull request"
 msgstr "開啟拉取請求"
@@ -16903,12 +16921,6 @@ msgstr "請提供id或slug"
 
 msgid "Provider"
 msgstr "提供者"
-
-msgid "Provider Marketplace"
-msgstr "提供者市集"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "提供者市集在此主機上尚無法使用"
 
 msgid "Provider not installed on this host"
 msgstr "此主機上未安裝提供者"
@@ -22641,8 +22653,8 @@ msgstr "此主機"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "此主機尚未支援目錄暫存。請更新主機，以便用此方法新增提供者。你現有的代理程式仍可照常運作。"
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "此主機尚未支援可下載的提供者。更新主機以便使用提供者市集。"
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "此主機尚未支援可下載的提供者。更新主機以便使用聊天代理程式市集。"
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "此主機尚未支援匯入提供者套件。請更新主機，以便用此方法新增提供者。你現有的代理程式仍可照常運作。"
@@ -22824,8 +22836,8 @@ msgstr "此提供者在你檢視期間已有所變動，因此未套用任何變
 msgid "This provider declares no extra access."
 msgstr "此提供者未宣告額外的存取權限。"
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "此提供者已在此主機上停用。現有聊天仍可閱讀，但必須先在提供者市集中啟用它，才能開始新的聊天。"
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "此提供者已在此主機上停用。現有聊天仍可閱讀，但必須先在聊天代理程式市集中啟用它，才能開始新的聊天。"
 
 msgid "This provider is installed and ready on this host."
 msgstr "此提供者已安裝在此主機並就緒。"
@@ -22836,8 +22848,8 @@ msgstr "此提供者在此主機上無法使用。你仍可編輯此設定檔並
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "此提供者與此主機不相容。你仍可編輯此設定檔並閱讀現有聊天。"
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "此提供者已暫存到此主機，但尚未執行。請在提供者市集中核准它以安裝。"
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "此提供者已暫存到此主機，但尚未執行。請在聊天代理程式市集中核准它以安裝。"
 
 msgid "This provider needs sign-in on this host."
 msgstr "此提供者需要在此主機上登入。"

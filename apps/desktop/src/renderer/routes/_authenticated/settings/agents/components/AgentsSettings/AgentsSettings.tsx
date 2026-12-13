@@ -204,6 +204,7 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 		},
 		onSuccess: (added) => {
 			setIsCreating(false);
+			setIsMarketplaceOpen(false);
 			invalidate();
 			if (added?.id) {
 				setSelectedAgentId(added.id);
@@ -417,7 +418,10 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 				<AgentsSettingsSidebar
 					configs={configs}
 					presets={addablePresets}
+					providers={chatProviders.providers}
+					providerSnapshotState={providerSnapshotState}
 					selectedAgentId={selectedAgentId}
+					isCreatingCustomAgent={isCreating}
 					isMarketplaceOpen={isMarketplaceOpen}
 					onOpenMarketplace={() => {
 						setIsMarketplaceOpen(true);
@@ -447,6 +451,7 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 				{isMarketplaceOpen ? (
 					<ProviderMarketplace
 						providers={chatProviders.providers}
+						isLoading={chatProviders.isLoading}
 						canManage={chatProviders.canManage}
 						hostUrl={activeHostUrl}
 						unavailableMessage={
@@ -455,7 +460,7 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 								: chatProviders.revision === "legacy"
 									? t({
 											message:
-												"This host does not support downloadable providers yet. Update the host to use the Provider Marketplace.",
+												"This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace.",
 										})
 									: null
 						}

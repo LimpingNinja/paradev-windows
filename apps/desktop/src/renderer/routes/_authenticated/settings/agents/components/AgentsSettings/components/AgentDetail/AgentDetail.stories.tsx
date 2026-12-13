@@ -104,6 +104,9 @@ export const DisabledProvider: Story = {
 		await expect(canvasElement).toHaveTextContent(
 			"This provider is disabled on this host.",
 		);
+		await expect(
+			canvas.getByRole("button", { name: "Open Chat Agent Marketplace" }),
+		).toBeVisible();
 		await expect(canvas.queryByText("Models")).toBeNull();
 		await expect(canvas.queryByText("Permissions")).toBeNull();
 	},

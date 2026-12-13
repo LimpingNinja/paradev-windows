@@ -96,11 +96,11 @@ export function ProviderMarketplace({
 				</span>
 				<div className="min-w-0 flex-1">
 					<h2 className="text-xl font-semibold">
-						<Trans>Provider Marketplace</Trans>
+						<Trans>Chat Agent Marketplace</Trans>
 					</h2>
 					<p className="mt-0.5 text-sm text-muted-foreground">
 						<Trans>
-							Add chat providers to the host that runs your agents. Each install
+							Add chat agents to the host that runs your agents. Each install
 							needs your approval on that host.
 						</Trans>
 					</p>
@@ -155,7 +155,7 @@ export function ProviderMarketplace({
 					<div>
 						<p className="font-medium">
 							<Trans>
-								Provider Marketplace is not available on this host yet
+								Chat Agent Marketplace is not available on this host yet
 							</Trans>
 						</p>
 						<p className="mt-0.5 text-muted-foreground">{unavailableMessage}</p>

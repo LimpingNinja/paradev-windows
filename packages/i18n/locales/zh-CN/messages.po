@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} 已在本机设置，但未在你的账户中设置"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} 已暂存到此主机，但尚未运行。请在提供方市场中批准它以安装。安装后，其配额、模型和权限详情将显示在此处。"
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} 已暂存到此主机，但尚未运行。请在聊天智能体市场中批准它以安装。安装后，其配额、模型和权限详情将显示在此处。"
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "添加账号"
 msgid "Add address or domain…"
 msgstr "添加地址或域名…"
 
-msgid "Add agent"
-msgstr "添加智能体"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "以后想发布智能体配置时，可以加到这里。"
 
@@ -2278,8 +2275,8 @@ msgstr "添加附件"
 msgid "Add back"
 msgstr "加回"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "将聊天提供方添加到运行智能体的主机。每次安装都需要在该主机上获得你的批准。"
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "将聊天智能体添加到运行智能体的主机。每次安装都需要在该主机上获得你的批准。"
 
 msgid "Add command"
 msgstr "添加命令"
@@ -2289,6 +2286,9 @@ msgstr "添加评论"
 
 msgid "Add custom audio"
 msgstr "添加自定义音频"
+
+msgid "Add custom console agent"
+msgstr "添加自定义控制台智能体"
 
 msgid "Add description..."
 msgstr "添加描述..."
@@ -2347,6 +2347,9 @@ msgstr "添加插件"
 
 msgid "Add port"
 msgstr "添加端口"
+
+msgid "Add preset agent"
+msgstr "添加预设智能体"
 
 msgid "Add project"
 msgstr "添加项目"
@@ -2445,8 +2448,8 @@ msgstr "添加你的 Devs"
 msgid "Add your first project"
 msgstr "添加你的第一个项目"
 
-msgid "Add your own terminal agent to this device."
-msgstr "向此设备添加你自己的终端智能体。"
+msgid "Add your own custom console agent to this device."
+msgstr "向此设备添加你自己的自定义控制台智能体。"
 
 msgid "Add your repos"
 msgstr "添加你的仓库"
@@ -4533,6 +4536,15 @@ msgstr "聊天"
 msgid "Chat ({unreadChats} unread)"
 msgstr "聊天（{unreadChats} 条未读）"
 
+msgid "Chat Agent Marketplace"
+msgstr "聊天智能体市场"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "聊天智能体市场在此主机上尚不可用"
+
+msgid "Chat Agents"
+msgstr "聊天智能体"
+
 msgid "Chat closed"
 msgstr "聊天已关闭"
 
@@ -5848,6 +5860,9 @@ msgstr "未获得授权同意。需要租户管理员批准。"
 
 msgid "Consider alternatives"
 msgstr "考虑其他方案"
+
+msgid "Console-only Agents"
+msgstr "仅限控制台的智能体"
 
 msgid "Constraints"
 msgstr "约束"
@@ -7324,9 +7339,6 @@ msgstr "光标样式"
 
 msgid "Custom"
 msgstr "自定义"
-
-msgid "Custom agent…"
-msgstr "自定义智能体…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcn组件集之外的自定义组件"
@@ -13153,6 +13165,9 @@ msgstr "更多操作"
 msgid "More actions for {0}"
 msgstr "{0}的更多操作"
 
+msgid "More agent actions"
+msgstr "智能体的更多操作"
+
 msgid "More create options"
 msgstr "更多创建选项"
 
@@ -13430,9 +13445,6 @@ msgstr "新的{providerLabel}智能体将使用{accountLabel}。"
 msgid "New {providerLabel} agents will use this account."
 msgstr "新的 {providerLabel} 智能体将使用此账户。"
 
-msgid "New agent"
-msgstr "新建智能体"
-
 msgid "New agent launches use the default account."
 msgstr "新启动的智能体使用默认账户。"
 
@@ -13706,8 +13718,8 @@ msgstr "{0}上没有配置智能体"
 msgid "No agents configured on this machine"
 msgstr "这台机器上没有配置智能体"
 
-msgid "No agents match \"{q}\"."
-msgstr "没有匹配“{q}”的智能体。"
+msgid "No agents match \"{trimmed}\"."
+msgstr "没有匹配“{trimmed}”的智能体。"
 
 msgid "No agents yet"
 msgstr "暂无智能体"
@@ -13763,6 +13775,9 @@ msgstr "此分支上还没有改动。"
 
 msgid "No changes to display."
 msgstr "没有可显示的改动。"
+
+msgid "No chat agents yet."
+msgstr "暂无聊天智能体。"
 
 msgid "No chats found"
 msgstr "未找到聊天"
@@ -13820,6 +13835,9 @@ msgstr "没有可用于创建拉取请求的提交"
 
 msgid "No comparisons yet."
 msgstr "暂无对比。"
+
+msgid "No console agents yet."
+msgstr "暂无控制台智能体。"
 
 msgid "No contributors found."
 msgstr "未找到贡献者。"
@@ -15067,6 +15085,9 @@ msgstr "打开更改"
 msgid "Open Chat"
 msgstr "打开聊天"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "打开聊天智能体市场"
+
 msgid "Open ChatGPT settings"
 msgstr "打开 ChatGPT 设置"
 
@@ -15301,9 +15322,6 @@ msgstr "打开项目"
 
 msgid "Open Projects"
 msgstr "打开项目"
-
-msgid "Open Provider Marketplace"
-msgstr "打开提供方市场"
 
 msgid "Open pull request"
 msgstr "打开拉取请求"
@@ -16903,12 +16921,6 @@ msgstr "请提供id或slug"
 
 msgid "Provider"
 msgstr "提供方"
-
-msgid "Provider Marketplace"
-msgstr "提供方市场"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "提供方市场在此主机上尚不可用"
 
 msgid "Provider not installed on this host"
 msgstr "此主机上未安装提供方"
@@ -22641,8 +22653,8 @@ msgstr "此主机"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "此主机尚未支持目录暂存。请更新主机，以便用此方法添加提供方。你现有的智能体仍可照常工作。"
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "此主机尚未支持可下载的提供方。更新主机后即可使用提供方市场。"
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "此主机尚未支持可下载的提供方。更新主机后即可使用聊天智能体市场。"
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "此主机尚未支持导入提供方包。请更新主机，以便用此方法添加提供方。你现有的智能体仍可照常工作。"
@@ -22824,8 +22836,8 @@ msgstr "此提供方在你查看期间发生了变更，因此未应用任何更
 msgid "This provider declares no extra access."
 msgstr "此提供方未声明额外的访问权限。"
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "此提供方已在此主机上禁用。现有聊天仍可阅读，但必须先在提供方市场中启用它，才能开始新聊天。"
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "此提供方已在此主机上禁用。现有聊天仍可阅读，但必须先在聊天智能体市场中启用它，才能开始新聊天。"
 
 msgid "This provider is installed and ready on this host."
 msgstr "此提供方已安装在此主机上，准备就绪。"
@@ -22836,8 +22848,8 @@ msgstr "此提供方在此主机上不可用。你仍可编辑此配置文件并
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "此提供方与此主机不兼容。你仍可编辑此配置文件并阅读现有聊天。"
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "此提供方已暂存到此主机，但尚未运行。请在提供方市场中批准它以安装。"
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "此提供方已暂存到此主机，但尚未运行。请在聊天智能体市场中批准它以安装。"
 
 msgid "This provider needs sign-in on this host."
 msgstr "此提供方需要在此主机上登录。"

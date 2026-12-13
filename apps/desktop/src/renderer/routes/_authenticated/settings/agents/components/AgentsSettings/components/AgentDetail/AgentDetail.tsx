@@ -314,7 +314,7 @@ export function AgentDetail({
 			className="mt-2"
 			onClick={onOpenMarketplace}
 		>
-			<Trans>Open Provider Marketplace</Trans>
+			<Trans>Open Chat Agent Marketplace</Trans>
 		</Button>
 	) : null;
 
@@ -337,7 +337,7 @@ export function AgentDetail({
 								<Trans>
 									This provider is disabled on this host. Existing chats stay
 									readable, but new chats cannot start with it until you enable
-									it in the Provider Marketplace.
+									it in the Chat Agent Marketplace.
 								</Trans>
 							) : resolution.kind === "ready" ? (
 								<Trans>
@@ -382,14 +382,14 @@ export function AgentDetail({
 							{stagedProvider ? (
 								<Trans>
 									{stagedProvider.label} is staged on this host but does not
-									run yet. Approve it in the Provider Marketplace to install
+									run yet. Approve it in the Chat Agent Marketplace to install
 									it. Its quota, model and permission details appear here
 									after install.
 								</Trans>
 							) : (
 								<Trans>
 									This provider is staged on this host but does not run yet.
-									Approve it in the Provider Marketplace to install it.
+									Approve it in the Chat Agent Marketplace to install it.
 								</Trans>
 							)}
 						</p>

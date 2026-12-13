@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} sudah disiapkan di mesin ini, tetapi tidak di akun Anda"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} sudah di-stage di host ini tetapi belum berjalan. Setujui di Marketplace Penyedia untuk menginstalnya. Detail kuota, model, dan izinnya akan muncul di sini setelah terinstal."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} sudah di-stage di host ini tetapi belum berjalan. Setujui di Marketplace Agen Chat untuk menginstalnya. Detail kuota, model, dan izinnya akan muncul di sini setelah terinstal."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "Tambahkan akun"
 msgid "Add address or domain…"
 msgstr "Tambah alamat atau domain…"
 
-msgid "Add agent"
-msgstr "Tambah agen"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Tambahkan konfigurasi agen di sini nanti saat Anda ingin mempublikasikannya."
 
@@ -2278,8 +2275,8 @@ msgstr "Tambah Lampiran"
 msgid "Add back"
 msgstr "Tambahkan lagi"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "Tambahkan penyedia chat ke host yang menjalankan agen Anda. Setiap penginstalan perlu persetujuan Anda di host tersebut."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Tambahkan agen chat ke host yang menjalankan agen Anda. Setiap penginstalan perlu persetujuan Anda di host tersebut."
 
 msgid "Add command"
 msgstr "Tambah perintah"
@@ -2289,6 +2286,9 @@ msgstr "Tambah komentar"
 
 msgid "Add custom audio"
 msgstr "Tambah audio kustom"
+
+msgid "Add custom console agent"
+msgstr "Tambah agen konsol khusus"
 
 msgid "Add description..."
 msgstr "Tambah deskripsi..."
@@ -2347,6 +2347,9 @@ msgstr "Tambahkan plugin"
 
 msgid "Add port"
 msgstr "Tambah port"
+
+msgid "Add preset agent"
+msgstr "Tambah agen preset"
 
 msgid "Add project"
 msgstr "Tambah proyek"
@@ -2445,8 +2448,8 @@ msgstr "Tambahkan Devs Anda"
 msgid "Add your first project"
 msgstr "Tambahkan proyek pertama Anda"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Tambahkan agen terminal Anda sendiri ke perangkat ini."
+msgid "Add your own custom console agent to this device."
+msgstr "Tambahkan agen konsol khusus Anda sendiri ke perangkat ini."
 
 msgid "Add your repos"
 msgstr "Tambahkan repo Anda"
@@ -4533,6 +4536,15 @@ msgstr "Chat"
 msgid "Chat ({unreadChats} unread)"
 msgstr "Chat ({unreadChats} belum dibaca)"
 
+msgid "Chat Agent Marketplace"
+msgstr "Marketplace Agen Chat"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "Marketplace Agen Chat belum tersedia di host ini"
+
+msgid "Chat Agents"
+msgstr "Agen Chat"
+
 msgid "Chat closed"
 msgstr "Chat ditutup"
 
@@ -5848,6 +5860,9 @@ msgstr "Persetujuan tidak diberikan. Administrator tenant harus menyetujuinya."
 
 msgid "Consider alternatives"
 msgstr "Pertimbangkan alternatif"
+
+msgid "Console-only Agents"
+msgstr "Agen khusus konsol"
 
 msgid "Constraints"
 msgstr "Constraint"
@@ -7324,9 +7339,6 @@ msgstr "Gaya kursor"
 
 msgid "Custom"
 msgstr "Kustom"
-
-msgid "Custom agent…"
-msgstr "Agen kustom…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "Komponen kustom di luar set shadcn"
@@ -13153,6 +13165,9 @@ msgstr "Aksi lainnya"
 msgid "More actions for {0}"
 msgstr "Tindakan lain untuk {0}"
 
+msgid "More agent actions"
+msgstr "Aksi agen lainnya"
+
 msgid "More create options"
 msgstr "Opsi pembuatan lainnya"
 
@@ -13430,9 +13445,6 @@ msgstr "Agen {providerLabel} yang baru akan memakai {accountLabel}."
 msgid "New {providerLabel} agents will use this account."
 msgstr "Agen {providerLabel} baru akan memakai akun ini."
 
-msgid "New agent"
-msgstr "Agen baru"
-
 msgid "New agent launches use the default account."
 msgstr "Agen yang baru dijalankan memakai akun default."
 
@@ -13706,8 +13718,8 @@ msgstr "Tidak ada agen yang dikonfigurasi di {0}"
 msgid "No agents configured on this machine"
 msgstr "Tidak ada agen yang dikonfigurasi di mesin ini"
 
-msgid "No agents match \"{q}\"."
-msgstr "Tidak ada agen yang cocok dengan \"{q}\"."
+msgid "No agents match \"{trimmed}\"."
+msgstr "Tidak ada agen yang cocok dengan \"{trimmed}\"."
 
 msgid "No agents yet"
 msgstr "Belum ada agen"
@@ -13763,6 +13775,9 @@ msgstr "Belum ada perubahan di branch ini."
 
 msgid "No changes to display."
 msgstr "Tidak ada perubahan untuk ditampilkan."
+
+msgid "No chat agents yet."
+msgstr "Belum ada agen chat."
 
 msgid "No chats found"
 msgstr "Tidak ada obrolan ditemukan"
@@ -13820,6 +13835,9 @@ msgstr "Tidak ada commit untuk membuka pull request"
 
 msgid "No comparisons yet."
 msgstr "Belum ada perbandingan."
+
+msgid "No console agents yet."
+msgstr "Belum ada agen konsol."
 
 msgid "No contributors found."
 msgstr "Tidak ada kontributor ditemukan."
@@ -15067,6 +15085,9 @@ msgstr "Buka Perubahan"
 msgid "Open Chat"
 msgstr "Buka Chat"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "Buka Marketplace Agen Chat"
+
 msgid "Open ChatGPT settings"
 msgstr "Buka pengaturan ChatGPT"
 
@@ -15301,9 +15322,6 @@ msgstr "Buka proyek"
 
 msgid "Open Projects"
 msgstr "Buka Proyek"
-
-msgid "Open Provider Marketplace"
-msgstr "Buka Marketplace Penyedia"
 
 msgid "Open pull request"
 msgstr "Buka pull request"
@@ -16903,12 +16921,6 @@ msgstr "Berikan id atau slug"
 
 msgid "Provider"
 msgstr "Penyedia"
-
-msgid "Provider Marketplace"
-msgstr "Marketplace Penyedia"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "Marketplace Penyedia belum tersedia di host ini"
 
 msgid "Provider not installed on this host"
 msgstr "Penyedia belum terinstal di host ini"
@@ -22641,8 +22653,8 @@ msgstr "Host ini"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Host ini belum mendukung staging katalog. Perbarui host untuk menambahkan penyedia dengan cara ini. Agen Anda yang sudah ada tetap bekerja."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "Host ini belum mendukung penyedia yang dapat diunduh. Perbarui host untuk menggunakan Marketplace Penyedia."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Host ini belum mendukung penyedia yang dapat diunduh. Perbarui host untuk menggunakan Marketplace Agen Chat."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Host ini belum mendukung mengimpor paket penyedia. Perbarui host untuk menambahkan penyedia dengan cara ini. Agen Anda yang sudah ada tetap bekerja."
@@ -22824,8 +22836,8 @@ msgstr "Penyedia ini berubah saat Anda meninjaunya, sehingga tidak ada yang dite
 msgid "This provider declares no extra access."
 msgstr "Penyedia ini tidak mendeklarasikan akses ekstra."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "Penyedia ini dinonaktifkan di host ini. Chat yang sudah ada tetap dapat dibaca, tetapi chat baru tidak dapat dimulai dengannya sampai Anda mengaktifkannya di Marketplace Penyedia."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Penyedia ini dinonaktifkan di host ini. Chat yang sudah ada tetap dapat dibaca, tetapi chat baru tidak dapat dimulai dengannya sampai Anda mengaktifkannya di Marketplace Agen Chat."
 
 msgid "This provider is installed and ready on this host."
 msgstr "Penyedia ini terinstal dan siap di host ini."
@@ -22836,8 +22848,8 @@ msgstr "Penyedia ini tidak tersedia di host ini. Anda masih dapat mengedit profi
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "Penyedia ini tidak kompatibel dengan host ini. Anda masih dapat mengedit profil ini dan membaca chat yang sudah ada."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "Penyedia ini sudah di-stage di host ini tetapi belum berjalan. Setujui di Marketplace Penyedia untuk menginstalnya."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Penyedia ini sudah di-stage di host ini tetapi belum berjalan. Setujui di Marketplace Agen Chat untuk menginstalnya."
 
 msgid "This provider needs sign-in on this host."
 msgstr "Penyedia ini perlu masuk di host ini."

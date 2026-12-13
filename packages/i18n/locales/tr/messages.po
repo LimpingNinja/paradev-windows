@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} bu makinede kurulu, ancak hesabınızda değil"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} bu hosta hazırlandı ancak henüz çalışmıyor. Kurmak için Sağlayıcı Marketplace içinde onaylayın. Kurulumdan sonra kota, model ve izin ayrıntıları burada görünecek."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} bu hosta hazırlandı ancak henüz çalışmıyor. Kurmak için Sohbet Ajanı Marketplace içinde onaylayın. Kurulumdan sonra kota, model ve izin ayrıntıları burada görünecek."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "Hesap ekle"
 msgid "Add address or domain…"
 msgstr "Adres veya alan adı ekleyin…"
 
-msgid "Add agent"
-msgstr "Ajan ekle"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Yayımlamak istediğinizde ajan yapılandırmalarını buraya ekleyin."
 
@@ -2278,8 +2275,8 @@ msgstr "Ek ekle"
 msgid "Add back"
 msgstr "Geri ekle"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "Ajanlarınızı çalıştıran hosta sohbet sağlayıcıları ekleyin. Her kurulum, o hostta onayınızı gerektirir."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Ajanlarınızı çalıştıran hosta sohbet ajanları ekleyin. Her kurulum, o hostta onayınızı gerektirir."
 
 msgid "Add command"
 msgstr "Komut ekle"
@@ -2289,6 +2286,9 @@ msgstr "Yorum ekle"
 
 msgid "Add custom audio"
 msgstr "Özel ses ekle"
+
+msgid "Add custom console agent"
+msgstr "Özel konsol ajanı ekleyin"
 
 msgid "Add description..."
 msgstr "Açıklama ekleyin..."
@@ -2347,6 +2347,9 @@ msgstr "Eklenti ekle"
 
 msgid "Add port"
 msgstr "Port ekle"
+
+msgid "Add preset agent"
+msgstr "Hazır ayarlı ajan ekleyin"
 
 msgid "Add project"
 msgstr "Proje ekle"
@@ -2445,8 +2448,8 @@ msgstr "Devs'lerinizi ekleyin"
 msgid "Add your first project"
 msgstr "İlk projeni ekle"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Bu cihaza kendi terminal ajanınızı ekleyin."
+msgid "Add your own custom console agent to this device."
+msgstr "Bu cihaza kendi özel konsol ajanınızı ekleyin."
 
 msgid "Add your repos"
 msgstr "Depolarınızı ekleyin"
@@ -4533,6 +4536,15 @@ msgstr "Sohbet"
 msgid "Chat ({unreadChats} unread)"
 msgstr "Sohbet ({unreadChats} okunmamış)"
 
+msgid "Chat Agent Marketplace"
+msgstr "Sohbet Ajanı Marketplace"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "Sohbet Ajanı Marketplace bu hostta henüz kullanılamıyor"
+
+msgid "Chat Agents"
+msgstr "Sohbet ajanları"
+
 msgid "Chat closed"
 msgstr "Sohbet kapatıldı"
 
@@ -5848,6 +5860,9 @@ msgstr "Onay verilmedi. Bir kiracı yöneticisinin onaylaması gerekiyor."
 
 msgid "Consider alternatives"
 msgstr "Alternatifleri değerlendir"
+
+msgid "Console-only Agents"
+msgstr "Yalnızca konsol ajanları"
 
 msgid "Constraints"
 msgstr "Kısıtlamalar"
@@ -7324,9 +7339,6 @@ msgstr "İmleç stili"
 
 msgid "Custom"
 msgstr "Özel"
-
-msgid "Custom agent…"
-msgstr "Özel ajan…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcn setinin ötesindeki özel bileşenler"
@@ -13153,6 +13165,9 @@ msgstr "Diğer eylemler"
 msgid "More actions for {0}"
 msgstr "{0} için diğer işlemler"
 
+msgid "More agent actions"
+msgstr "Diğer ajan eylemleri"
+
 msgid "More create options"
 msgstr "Diğer oluşturma seçenekleri"
 
@@ -13430,9 +13445,6 @@ msgstr "Yeni {providerLabel} ajanları {accountLabel} hesabını kullanacak."
 msgid "New {providerLabel} agents will use this account."
 msgstr "Yeni {providerLabel} ajanları bu hesabı kullanacak."
 
-msgid "New agent"
-msgstr "Yeni ajan"
-
 msgid "New agent launches use the default account."
 msgstr "Yeni başlatılan ajanlar varsayılan hesabı kullanır."
 
@@ -13706,8 +13718,8 @@ msgstr "{0} üzerinde yapılandırılmış ajan yok"
 msgid "No agents configured on this machine"
 msgstr "Bu makinede yapılandırılmış ajan yok"
 
-msgid "No agents match \"{q}\"."
-msgstr "\"{q}\" ile eşleşen ajan yok."
+msgid "No agents match \"{trimmed}\"."
+msgstr "\"{trimmed}\" ile eşleşen ajan yok."
 
 msgid "No agents yet"
 msgstr "Henüz ajan yok"
@@ -13763,6 +13775,9 @@ msgstr "Bu dalda henüz değişiklik yok."
 
 msgid "No changes to display."
 msgstr "Gösterilecek değişiklik yok."
+
+msgid "No chat agents yet."
+msgstr "Henüz sohbet ajanı yok."
 
 msgid "No chats found"
 msgstr "Sohbet bulunamadı"
@@ -13820,6 +13835,9 @@ msgstr "Pull request açılabilecek commit yok"
 
 msgid "No comparisons yet."
 msgstr "Henüz karşılaştırma yok."
+
+msgid "No console agents yet."
+msgstr "Henüz konsol ajanı yok."
 
 msgid "No contributors found."
 msgstr "Katkıda bulunan bulunamadı."
@@ -15067,6 +15085,9 @@ msgstr "Değişiklikleri aç"
 msgid "Open Chat"
 msgstr "Sohbeti aç"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "Sohbet Ajanı Marketplace'i açın"
+
 msgid "Open ChatGPT settings"
 msgstr "ChatGPT ayarlarını aç"
 
@@ -15301,9 +15322,6 @@ msgstr "Projeyi aç"
 
 msgid "Open Projects"
 msgstr "Projeleri aç"
-
-msgid "Open Provider Marketplace"
-msgstr "Sağlayıcı Marketplace'i açın"
 
 msgid "Open pull request"
 msgstr "Pull request'i aç"
@@ -16903,12 +16921,6 @@ msgstr "id veya slug değerlerinden birini sağlayın"
 
 msgid "Provider"
 msgstr "Sağlayıcı"
-
-msgid "Provider Marketplace"
-msgstr "Sağlayıcı Marketplace"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "Sağlayıcı Marketplace bu hostta henüz kullanılamıyor"
 
 msgid "Provider not installed on this host"
 msgstr "Sağlayıcı bu hosta kurulu değil"
@@ -22641,8 +22653,8 @@ msgstr "Bu host"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Bu host henüz katalog hazırlamayı desteklemiyor. Bu yolla sağlayıcı eklemek için hostu güncelleyin. Mevcut ajanlarınız çalışmaya devam eder."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "Bu host henüz indirilebilir sağlayıcıları desteklemiyor. Sağlayıcı Marketplace'i kullanmak için hostu güncelleyin."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Bu host henüz indirilebilir sağlayıcıları desteklemiyor. Sohbet Ajanı Marketplace'i kullanmak için hostu güncelleyin."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Bu host henüz sağlayıcı paketi içe aktarmayı desteklemiyor. Bu yolla sağlayıcı eklemek için hostu güncelleyin. Mevcut ajanlarınız çalışmaya devam eder."
@@ -22824,8 +22836,8 @@ msgstr "Bu sağlayıcı siz incelerken değişti, bu nedenle hiçbir değişikli
 msgid "This provider declares no extra access."
 msgstr "Bu sağlayıcı ek erişim bildirmez."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "Bu sağlayıcı bu hostta devre dışı. Mevcut sohbetler okunabilir olmaya devam eder, ancak Sağlayıcı Marketplace içinde etkinleştirene kadar onunla yeni sohbet başlatılamaz."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Bu sağlayıcı bu hostta devre dışı. Mevcut sohbetler okunabilir olmaya devam eder, ancak Sohbet Ajanı Marketplace içinde etkinleştirene kadar onunla yeni sohbet başlatılamaz."
 
 msgid "This provider is installed and ready on this host."
 msgstr "Bu sağlayıcı bu hosta kurulu ve hazır."
@@ -22836,8 +22848,8 @@ msgstr "Bu sağlayıcı bu hostta kullanılamıyor. Bu profili yine de düzenley
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "Bu sağlayıcı bu hostla uyumlu değil. Bu profili yine de düzenleyebilir ve mevcut sohbetleri okuyabilirsiniz."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "Bu sağlayıcı bu hosta hazırlandı ancak henüz çalışmıyor. Kurmak için Sağlayıcı Marketplace içinde onaylayın."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Bu sağlayıcı bu hosta hazırlandı ancak henüz çalışmıyor. Kurmak için Sohbet Ajanı Marketplace içinde onaylayın."
 
 msgid "This provider needs sign-in on this host."
 msgstr "Bu sağlayıcının bu hostta oturum açması gerekiyor."

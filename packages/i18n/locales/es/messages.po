@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} está configurado en este equipo, pero no en tu cuenta"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} está preparado en este host pero aún no se ejecuta. Apruébalo en el Marketplace de proveedores para instalarlo. Sus detalles de cuota, modelo y permisos aparecerán aquí tras la instalación."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} está preparado en este host pero aún no se ejecuta. Apruébalo en el Marketplace de agentes de chat para instalarlo. Sus detalles de cuota, modelo y permisos aparecerán aquí tras la instalación."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "Añadir cuentas"
 msgid "Add address or domain…"
 msgstr "Añade una dirección o dominio…"
 
-msgid "Add agent"
-msgstr "Añadir agente"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Añade aquí configuraciones de agente más adelante, cuando quieras publicarlas."
 
@@ -2278,8 +2275,8 @@ msgstr "Añadir adjunto"
 msgid "Add back"
 msgstr "Volver a añadir"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "Añade proveedores de chat al host que ejecuta tus agentes. Cada instalación necesita tu aprobación en ese host."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Añade agentes de chat al host que ejecuta tus agentes. Cada instalación necesita tu aprobación en ese host."
 
 msgid "Add command"
 msgstr "Añadir comando"
@@ -2289,6 +2286,9 @@ msgstr "Añadir comentario"
 
 msgid "Add custom audio"
 msgstr "Añadir audio propio"
+
+msgid "Add custom console agent"
+msgstr "Añadir agente de consola personalizado"
 
 msgid "Add description..."
 msgstr "Añadir descripción..."
@@ -2347,6 +2347,9 @@ msgstr "Añadir plugins"
 
 msgid "Add port"
 msgstr "Añadir puerto"
+
+msgid "Add preset agent"
+msgstr "Añadir agente preajustado"
 
 msgid "Add project"
 msgstr "Añadir proyecto"
@@ -2445,8 +2448,8 @@ msgstr "Añadir tus Devs"
 msgid "Add your first project"
 msgstr "Añade tu primer proyecto"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Añade tu propio agente de terminal a este dispositivo."
+msgid "Add your own custom console agent to this device."
+msgstr "Añade tu propio agente de consola personalizado a este dispositivo."
 
 msgid "Add your repos"
 msgstr "Añade tus repositorios"
@@ -4533,6 +4536,15 @@ msgstr "Chat"
 msgid "Chat ({unreadChats} unread)"
 msgstr "Chat ({unreadChats} sin leer)"
 
+msgid "Chat Agent Marketplace"
+msgstr "Marketplace de agentes de chat"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "El Marketplace de agentes de chat aún no está disponible en este host"
+
+msgid "Chat Agents"
+msgstr "Agentes de chat"
+
 msgid "Chat closed"
 msgstr "Chat cerrado"
 
@@ -5848,6 +5860,9 @@ msgstr "No se concedió el consentimiento. Tiene que aprobarlo un administrador 
 
 msgid "Consider alternatives"
 msgstr "Considera alternativas"
+
+msgid "Console-only Agents"
+msgstr "Agentes solo de consola"
 
 msgid "Constraints"
 msgstr "Restricciones"
@@ -7324,9 +7339,6 @@ msgstr "Estilo del cursor"
 
 msgid "Custom"
 msgstr "Personalizado"
-
-msgid "Custom agent…"
-msgstr "Agente personalizado…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "Componentes propios más allá del conjunto de shadcn"
@@ -13153,6 +13165,9 @@ msgstr "Más acciones"
 msgid "More actions for {0}"
 msgstr "Más acciones para {0}"
 
+msgid "More agent actions"
+msgstr "Más acciones del agente"
+
 msgid "More create options"
 msgstr "Más opciones de creación"
 
@@ -13430,9 +13445,6 @@ msgstr "Los agentes nuevos de {providerLabel} usarán {accountLabel}."
 msgid "New {providerLabel} agents will use this account."
 msgstr "Los nuevos agentes de {providerLabel} usarán esta cuenta."
 
-msgid "New agent"
-msgstr "Nuevo agente"
-
 msgid "New agent launches use the default account."
 msgstr "Los agentes que se inicien usarán la cuenta predeterminada."
 
@@ -13706,8 +13718,8 @@ msgstr "No hay agentes configurados en {0}"
 msgid "No agents configured on this machine"
 msgstr "No hay agentes configurados en esta máquina"
 
-msgid "No agents match \"{q}\"."
-msgstr "Ningún agente coincide con \"{q}\"."
+msgid "No agents match \"{trimmed}\"."
+msgstr "Ningún agente coincide con \"{trimmed}\"."
 
 msgid "No agents yet"
 msgstr "Aún no hay agentes"
@@ -13763,6 +13775,9 @@ msgstr "Aún no hay cambios en esta rama."
 
 msgid "No changes to display."
 msgstr "No hay cambios que mostrar."
+
+msgid "No chat agents yet."
+msgstr "Aún no hay agentes de chat."
 
 msgid "No chats found"
 msgstr "No se encontraron chats"
@@ -13820,6 +13835,9 @@ msgstr "No hay commits desde los que abrir un pull request"
 
 msgid "No comparisons yet."
 msgstr "Aún no hay comparativas."
+
+msgid "No console agents yet."
+msgstr "Aún no hay agentes de consola."
 
 msgid "No contributors found."
 msgstr "No se encontraron colaboradores."
@@ -15067,6 +15085,9 @@ msgstr "Abrir cambios"
 msgid "Open Chat"
 msgstr "Abrir el chat"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "Abrir el Marketplace de agentes de chat"
+
 msgid "Open ChatGPT settings"
 msgstr "Abrir ajustes de ChatGPT"
 
@@ -15301,9 +15322,6 @@ msgstr "Abrir proyecto"
 
 msgid "Open Projects"
 msgstr "Proyectos abiertos"
-
-msgid "Open Provider Marketplace"
-msgstr "Abrir el Marketplace de proveedores"
 
 msgid "Open pull request"
 msgstr "Abrir pull request"
@@ -16903,12 +16921,6 @@ msgstr "Proporciona id o slug"
 
 msgid "Provider"
 msgstr "Proveedor"
-
-msgid "Provider Marketplace"
-msgstr "Marketplace de proveedores"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "El Marketplace de proveedores aún no está disponible en este host"
 
 msgid "Provider not installed on this host"
 msgstr "Proveedor no instalado en este host"
@@ -22641,8 +22653,8 @@ msgstr "Este host"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Este host no soporta aún staging de catálogo. Actualiza el host para agregar proveedores de esta manera. Tus agentes existentes siguen funcionando."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "Este host aún no admite proveedores descargables. Actualiza el host para usar el Marketplace de proveedores."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Este host aún no admite proveedores descargables. Actualiza el host para usar el Marketplace de agentes de chat."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Este host no soporta aún la importación de paquetes de proveedor. Actualiza el host para agregar proveedores de esta manera. Tus agentes existentes siguen funcionando."
@@ -22824,8 +22836,8 @@ msgstr "Este proveedor cambió mientras lo revisabas, por lo que no se aplicó n
 msgid "This provider declares no extra access."
 msgstr "Este proveedor no declara ningún acceso adicional."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "Este proveedor está desactivado en este host. Los chats existentes siguen siendo legibles, pero no se pueden iniciar chats nuevos con él hasta que lo actives en el Marketplace de proveedores."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Este proveedor está desactivado en este host. Los chats existentes siguen siendo legibles, pero no se pueden iniciar chats nuevos con él hasta que lo actives en el Marketplace de agentes de chat."
 
 msgid "This provider is installed and ready on this host."
 msgstr "Este proveedor está instalado y listo en este host."
@@ -22836,8 +22848,8 @@ msgstr "Este proveedor no está disponible en este host. Aún puedes editar este
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "Este proveedor no es compatible con este host. Aún puedes editar este perfil y leer los chats existentes."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "Este proveedor está preparado en este host pero aún no se ejecuta. Apruébalo en el Marketplace de proveedores para instalarlo."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Este proveedor está preparado en este host pero aún no se ejecuta. Apruébalo en el Marketplace de agentes de chat para instalarlo."
 
 msgid "This provider needs sign-in on this host."
 msgstr "Este proveedor necesita iniciar sesión en este host."

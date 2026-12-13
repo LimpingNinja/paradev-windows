@@ -528,8 +528,8 @@ msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} настроен на этом компьютере, но не в вашем аккаунте"
 
 #. placeholder {0}: stagedProvider.label
-msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
-msgstr "{0} подготовлен на этом хосте, но ещё не запускается. Одобрите его в маркетплейсе провайдеров, чтобы установить. Его данные о лимите, модели и правах доступа появятся здесь после установки."
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} подготовлен на этом хосте, но ещё не запускается. Одобрите его в маркетплейсе чат-агентов, чтобы установить. Его данные о лимите, модели и правах доступа появятся здесь после установки."
 
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
@@ -2239,9 +2239,6 @@ msgstr "Добавить аккаунты"
 msgid "Add address or domain…"
 msgstr "Добавьте адрес или домен…"
 
-msgid "Add agent"
-msgstr "Добавить агента"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Добавляйте сюда конфигурации агентов позже, когда захотите их опубликовать."
 
@@ -2278,8 +2275,8 @@ msgstr "Добавить вложение"
 msgid "Add back"
 msgstr "Вернуть"
 
-msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
-msgstr "Добавляйте провайдеров чатов на хост, на котором работают ваши агенты. Каждая установка требует вашего одобрения на этом хосте."
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Добавляйте чат-агентов на хост, на котором работают ваши агенты. Каждая установка требует вашего одобрения на этом хосте."
 
 msgid "Add command"
 msgstr "Добавить команду"
@@ -2289,6 +2286,9 @@ msgstr "Добавить комментарий"
 
 msgid "Add custom audio"
 msgstr "Добавить свой звук"
+
+msgid "Add custom console agent"
+msgstr "Добавить пользовательского консольного агента"
 
 msgid "Add description..."
 msgstr "Добавьте описание..."
@@ -2347,6 +2347,9 @@ msgstr "Добавить плагины"
 
 msgid "Add port"
 msgstr "Добавить порт"
+
+msgid "Add preset agent"
+msgstr "Добавить пресет-агента"
 
 msgid "Add project"
 msgstr "Добавить проект"
@@ -2445,8 +2448,8 @@ msgstr "Добавить ваших Devs"
 msgid "Add your first project"
 msgstr "Добавьте первый проект"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Добавьте своего терминального агента на это устройство."
+msgid "Add your own custom console agent to this device."
+msgstr "Добавьте своего пользовательского консольного агента на это устройство."
 
 msgid "Add your repos"
 msgstr "Добавьте репозитории"
@@ -4533,6 +4536,15 @@ msgstr "Чат"
 msgid "Chat ({unreadChats} unread)"
 msgstr "Чат (непрочитанных: {unreadChats})"
 
+msgid "Chat Agent Marketplace"
+msgstr "Маркетплейс чат-агентов"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "Маркетплейс чат-агентов на этом хосте пока недоступен"
+
+msgid "Chat Agents"
+msgstr "Чат-агенты"
+
 msgid "Chat closed"
 msgstr "Чат закрыт"
 
@@ -5848,6 +5860,9 @@ msgstr "Согласие не выдано. Его должен одобрить
 
 msgid "Consider alternatives"
 msgstr "Рассмотри альтернативы"
+
+msgid "Console-only Agents"
+msgstr "Только консольные агенты"
 
 msgid "Constraints"
 msgstr "Ограничения"
@@ -7324,9 +7339,6 @@ msgstr "Стиль курсора"
 
 msgid "Custom"
 msgstr "Своя"
-
-msgid "Custom agent…"
-msgstr "Свой агент…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "Свои компоненты за пределами набора shadcn"
@@ -13153,6 +13165,9 @@ msgstr "Ещё действия"
 msgid "More actions for {0}"
 msgstr "Другие действия для {0}"
 
+msgid "More agent actions"
+msgstr "Ещё действия агента"
+
 msgid "More create options"
 msgstr "Другие варианты создания"
 
@@ -13430,9 +13445,6 @@ msgstr "Новые агенты {providerLabel} будут использова�
 msgid "New {providerLabel} agents will use this account."
 msgstr "Новые агенты {providerLabel} будут использовать этот аккаунт."
 
-msgid "New agent"
-msgstr "Новый агент"
-
 msgid "New agent launches use the default account."
 msgstr "Новые запущенные агенты используют аккаунт по умолчанию."
 
@@ -13706,8 +13718,8 @@ msgstr "На {0} не настроено ни одного агента"
 msgid "No agents configured on this machine"
 msgstr "На этой машине не настроено ни одного агента"
 
-msgid "No agents match \"{q}\"."
-msgstr "Нет агентов по запросу «{q}»."
+msgid "No agents match \"{trimmed}\"."
+msgstr "Нет агентов по запросу «{trimmed}»."
 
 msgid "No agents yet"
 msgstr "Агентов пока нет"
@@ -13763,6 +13775,9 @@ msgstr "В этой ветке пока нет изменений."
 
 msgid "No changes to display."
 msgstr "Нет изменений для показа."
+
+msgid "No chat agents yet."
+msgstr "Чат-агентов пока нет."
 
 msgid "No chats found"
 msgstr "Чаты не найдены"
@@ -13820,6 +13835,9 @@ msgstr "Нет коммитов, из которых можно открыть �
 
 msgid "No comparisons yet."
 msgstr "Сравнений пока нет."
+
+msgid "No console agents yet."
+msgstr "Консольных агентов пока нет."
 
 msgid "No contributors found."
 msgstr "Контрибьюторы не найдены."
@@ -15067,6 +15085,9 @@ msgstr "Открыть изменения"
 msgid "Open Chat"
 msgstr "Открыть чат"
 
+msgid "Open Chat Agent Marketplace"
+msgstr "Открыть маркетплейс чат-агентов"
+
 msgid "Open ChatGPT settings"
 msgstr "Открыть настройки ChatGPT"
 
@@ -15301,9 +15322,6 @@ msgstr "Открыть проект"
 
 msgid "Open Projects"
 msgstr "Открыть проекты"
-
-msgid "Open Provider Marketplace"
-msgstr "Открыть маркетплейс провайдеров"
 
 msgid "Open pull request"
 msgstr "Открыть пул-реквест"
@@ -16903,12 +16921,6 @@ msgstr "Укажите id или slug"
 
 msgid "Provider"
 msgstr "Провайдер"
-
-msgid "Provider Marketplace"
-msgstr "Маркетплейс провайдеров"
-
-msgid "Provider Marketplace is not available on this host yet"
-msgstr "Маркетплейс провайдеров на этом хосте пока недоступен"
 
 msgid "Provider not installed on this host"
 msgstr "Провайдер не установлен на этом хосте"
@@ -22641,8 +22653,8 @@ msgstr "Этот хост"
 msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Этот хост пока не поддерживает подготовку провайдеров из каталога. Обновите хост, чтобы добавлять провайдеров таким способом. Ваши существующие агенты продолжают работать."
 
-msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
-msgstr "Этот хост пока не поддерживает загружаемых провайдеров. Обновите хост, чтобы использовать маркетплейс провайдеров."
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Этот хост пока не поддерживает загружаемых провайдеров. Обновите хост, чтобы использовать маркетплейс чат-агентов."
 
 msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
 msgstr "Этот хост пока не поддерживает импорт пакетов провайдеров. Обновите хост, чтобы добавлять провайдеров таким способом. Ваши существующие агенты продолжают работать."
@@ -22824,8 +22836,8 @@ msgstr "Этот провайдер изменился, пока вы просм
 msgid "This provider declares no extra access."
 msgstr "Этот провайдер не заявляет дополнительный доступ."
 
-msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
-msgstr "Этот провайдер отключён на этом хосте. Существующие чаты по-прежнему можно читать, но новые чаты с ним не запустятся, пока вы не включите его в маркетплейсе провайдеров."
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Этот провайдер отключён на этом хосте. Существующие чаты по-прежнему можно читать, но новые чаты с ним не запустятся, пока вы не включите его в маркетплейсе чат-агентов."
 
 msgid "This provider is installed and ready on this host."
 msgstr "Этот провайдер установлен и готов на этом хосте."
@@ -22836,8 +22848,8 @@ msgstr "Этот провайдер недоступен на этом хост�
 msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
 msgstr "Этот провайдер несовместим с этим хостом. Вы по-прежнему можете изменять этот профиль и читать существующие чаты."
 
-msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
-msgstr "Этот провайдер подготовлен на этом хосте, но ещё не запускается. Одобрите его в маркетплейсе провайдеров, чтобы установить."
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Этот провайдер подготовлен на этом хосте, но ещё не запускается. Одобрите его в маркетплейсе чат-агентов, чтобы установить."
 
 msgid "This provider needs sign-in on this host."
 msgstr "Этому провайдеру требуется вход на этом хосте."
