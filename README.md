@@ -1,3 +1,28 @@
+> [!CAUTION]
+> **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
+>
+
+## Download Paradev for Windows
+
+| Edition | What you get |
+| --- | --- |
+| [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with native Muse Code and Devin chat. GitHub lists this edition as a prerelease. |
+
+Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
+
+[upstream]: https://github.com/ParadevAI/Paradev
+
+[snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
+
+[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
+
+[core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
+
+---
+
+## Upstream README
+
 <div align="center">
 
 <a href="https://paradev.com"><img width="100%" alt="Paradev: run many coding agents in parallel. The Paradev desktop app with a sidebar of agent sessions grouped by project, and Claude Code finishing one task while other agents work." src="apps/marketing/public/images/readme/banner.gif" /></a>
