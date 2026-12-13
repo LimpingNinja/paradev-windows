@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
 import type { Item } from "@superset/chat/protocol";
 import { itemSchema } from "@superset/chat/protocol";
 import type { AdapterEvent } from "../types";
@@ -331,7 +332,8 @@ describe("MuseItems", () => {
 	});
 
 	it("maps file edits with patch refs and writes with a diff", () => {
-		const items = make({ cwd: "C:\\repo" });
+		const cwd = join(import.meta.dir, "repo");
+		const items = make({ cwd });
 		const edit = items.map(
 			"item/completed",
 			frame(
@@ -341,7 +343,7 @@ describe("MuseItems", () => {
 					status: "completed",
 					tool: "muse.edit_file",
 					args: JSON.stringify({
-						path: "C:\\repo\\src\\a.ts",
+						path: join(cwd, "src", "a.ts"),
 						find: "old",
 						replace: "new",
 					}),
@@ -357,7 +359,7 @@ describe("MuseItems", () => {
 			toolKind: "edit",
 			toolName: "muse.edit_file",
 			status: "completed",
-			locations: [{ path: "src\\a.ts" }],
+			locations: [{ path: join("src", "a.ts") }],
 			content: [{ type: "text", text: "edited" }],
 			rawOutput: {
 				patchRef: { id: "patch-1" },
