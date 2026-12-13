@@ -368,16 +368,15 @@ publisher key first (`paradev providers trust add <publisher> --key
 <folder> --key <pem>`. `gc` deletes versions that no install, staged entry or running chat holds.
 Learn exact options with `paradev schema`, as above.
 
-The vendor CLI in the manifest is separate: install and sign in to it on
-the host, or new chats cannot start. Build, author-kit, install and test
-steps live in `providers/README.md`. In short: `bun run
-providers/build.ts [--pack] [dir ...]` builds to `providers/dist/<id>/`
-and, with `--pack`, writes unsigned packs plus the standalone
-`providers/artifacts/provider-author-kit/` (its own `build.ts`, `sdk/` and
-`example/`, so it builds with no Paradev checkout). First-party packages
-sit in `providers/muse/` and `providers/devin/`. `bun run check:providers`
-runs the packaged-provider gate in `providers/verification/` against a
-temporary home, with no vendor account or live provider call.
+Some providers require a separate CLI or sign-in on the host. Build,
+author-kit, install and test steps live in `providers/README.md`. In short:
+`bun run providers/build.ts [--pack] [dir ...]` builds to
+`providers/dist/<id>/` and, with `--pack`, writes unsigned packs plus the
+standalone `providers/artifacts/provider-author-kit/` (its own `build.ts`,
+`sdk/` and `example/`, so it builds with no Paradev checkout).
+`bun run check:providers` runs the packaged-provider gate in
+`providers/verification/` against a temporary home, with no vendor account
+or live provider call.
 
 ## MCP
 

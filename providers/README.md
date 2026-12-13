@@ -16,8 +16,7 @@ providers/
   build.ts          Build tool. Run: bun run providers/build.ts [dir ...]
   sdk/              Standalone author SDK. No Paradev checkout imports.
   example/          Working third-party style provider built on the SDK.
-  muse/             First-party Muse provider (worker).
-  devin/            First-party Devin provider (worker).
+  <provider>/       Source and manifest for an individual provider.
   verification/     Packaged-provider end-to-end checks. See verification/README.md.
   dist/<id>/        Build output. Ignored by git, one folder per manifest id.
 ```
@@ -29,7 +28,7 @@ A provider source folder carries its own `provider.json`, `worker.ts` (worker en
 `provider.json` is the contract the installer and host validate before any code runs. It follows `providerManifestSchema` in `packages/shared/src/chat-providers.ts` (format `1`, api `1`):
 
 - `id` is the stable publisher-owned package and preset id (for example `example.studio`); `harness` is the journal compatibility key. A version never changes identity, and an installed package cannot claim a built-in identity without a verified migration record.
-- `binary`, `minVersion` and `loginArgs` describe the vendor CLI the user still needs. The host resolves the executable; the manifest never carries shell text.
+- `binary` names the executable. Providers that use a vendor CLI can specify a minimum version in `minVersion` and sign-in arguments in `loginArgs`.
 - `capabilities` states what the adapter implements (`chat` is required; add `terminal`, `models`, `quota`, `history`, `resume`, `fork`, `steer`, `tools`, `images`, `nativeChildren`, `controls`, `delegate` only when the code honors them). `access` states the powers the package requests (`workspace`, `workspaceWrite`, `login`, `usage`, `managedTools`, `process`, `vendorNetwork`, `delegation`); undeclared host requests are denied, and `tools` requires `managedTools`.
 - `engine` is `{ "kind": "worker", "entry": "worker.mjs" }` or `{ "kind": "acp", "args": [...], "protocolVersion": 1 }`. ACP `args` is an argument array, never a command string.
 - `models`, `efforts`, `startModes` (with an existing `defaultModeId`) and `terminal` seed the pickers before discovery. A running session's reported selections override the static lists.
@@ -43,12 +42,11 @@ Run these from the repo root, after `bun install` there:
 ```sh
 bun run providers/build.ts            # every providers/<dir> with a provider.json (same as bun run build:providers)
 bun run providers/build.ts example    # one provider, by source directory name
-bun run providers/build.ts muse devin
 ```
 
 The build validates the manifest, bundles `worker.ts` with every dependency inlined (`Bun.build`, target `node`, ESM), and rejects bundles that still import a bare package, a relative or absolute path, a native addon marker or a Bun runtime API. A failed build leaves the previous output for that provider untouched. With no names, a provider whose `worker.ts` does not exist yet is skipped with a warning; naming it directly is an error, so a half-written provider cannot pass silently. An `acp` engine needs no worker: the build copies the manifest and icon only and warns when a stray `worker.ts` would be ignored.
 
-The root `package.json` lists provider workspaces explicitly (`providers/devin`, `providers/example`, `providers/muse`, `providers/sdk`, `providers/verification`), never as a `providers/*` glob, so the generated `providers/dist` and `providers/artifacts` folders can never look like unfinished workspaces to Bun or Sherif. A new provider package joins by adding one explicit `providers/<dir>` entry to that list in the same change; generated output folders are never added. After the edit, run `bun install --frozen-lockfile --ignore-scripts`, `bun run providers/build.ts` and `bunx sherif` (CI's Sherif job) and keep all three green; a deliberate dependency change updates the lockfile in its own change, never as a side effect of adding a workspace.
+The root `package.json` lists each provider workspace explicitly as `providers/<dir>`. This keeps the generated `providers/dist/` and `providers/artifacts/` directories out of the workspace list.
 
 Output lands in `providers/dist/<manifest-id>/` with exactly `provider.json`, `worker.mjs` (worker engine) and `icon.png` when declared. Both `providers/dist/` and any in-place `worker.mjs` built by a provider's own `build` script are generated artifacts: `providers/.gitignore` covers them, so never commit a built worker.
 
@@ -61,7 +59,7 @@ bun run providers/build.ts --pack            # build all, then pack unsigned dis
 bun run providers/build.ts --pack example    # one provider
 ```
 
-`--pack` writes `providers/artifacts/<id>-<version>.pack.json` for each built provider (`muse`, `devin`, `example.studio`), plus a standalone `providers/artifacts/provider-author-kit/`. Packs are unsigned: no keys are read and nothing is published. A pack is one JSON file with the manifest digest and a base64 copy of every package file; the build refuses to finish when the pack digest differs from the build digest. `providers/artifacts/` is ignored like `providers/dist/`.
+`--pack` writes an unsigned `providers/artifacts/<id>-<version>.pack.json` for each built provider and a standalone author kit in `providers/artifacts/provider-author-kit/`. Each pack contains the package digest and a base64 copy of every package file. The build fails if the pack digest differs from the build digest.
 
 The author kit is a self-contained mini provider tree: `build.ts` (the standalone build and pack tool), `sdk/`, `example/`, this guide and a kit `package.json`, with no `node_modules` and no Paradev checkout imports. The example's own scripts keep working inside it because `../build.ts` now exists at the kit root. From the kit root, with Bun and Node 22 available:
 
@@ -90,13 +88,13 @@ No source checkout is required. On the machine running the host, open **Settings
 1. Get one pack file, for example `example.studio-1.0.0.pack.json`, and keep its digest from the distributor. Unsigned packs need explicit local approval because provider code runs with your operating system rights.
 2. Check it without running provider code: `paradev providers verify example.studio-1.0.0.pack.json`. Confirm the id, version, publisher and digest match what you expected.
 3. Stage and activate it: `paradev providers stage-pack example.studio-1.0.0.pack.json --trust-local --install`. Staging alone (`stage-pack` without `--install`, or `paradev providers stage <folder> --trust-local` for an unpacked `providers/dist/<id>` folder) only copies the verified files into the machine store; `--install`, or `paradev providers install example.studio --digest sha256:...` afterwards, makes new chats use it.
-4. Confirm with `paradev providers list --available` and `paradev providers inspect example.studio`. The vendor CLI from the manifest (`binary`, at or above `minVersion`) must be installed and signed in separately; the provider package never carries it.
-5. Manage it with `paradev providers disable`, `enable`, `update`, `rollback` and `remove` (each takes the provider id; `install`, `update` and `rollback` act on a `--digest` you name, and `rollback` without one uses the previous version). Running chats keep the version they started with; transcripts stay readable after removal, and removing the package never deletes the vendor account or its local history.
+4. Confirm with `paradev providers list --available` and `paradev providers inspect example.studio`. Example Studio runs without a vendor CLI or account.
+5. Manage it with `paradev providers disable`, `enable`, `update`, `rollback` and `remove` (each takes the provider id; `install`, `update` and `rollback` act on a `--digest` you name, and `rollback` without one uses the previous version). Running chats keep the version they started with; transcripts stay readable after removal, and removing the package never deletes any vendor account or its local history.
 
 ## Limits
 
-- Provider code is not sandboxed. An installed worker and the vendor CLI it drives run with your operating system rights, so only install packs whose publisher and digest you trust. Unsigned packs always need explicit local approval (`--trust-local` or the desktop consent); catalog packs must be signed and never accept local approval instead.
-- The package never carries the vendor CLI, an account or credentials. Install and sign in to that CLI separately on the host machine; a missing or too-old CLI blocks new chats, not the install.
+- Provider code is not sandboxed. An installed worker, and any vendor CLI it drives, run with your operating system rights, so only install packs whose publisher and digest you trust. Unsigned packs always need explicit local approval (`--trust-local` or the desktop consent); catalog packs must be signed and never accept local approval instead.
+- If a provider requires a vendor CLI, install it on the host and sign in if required. A missing or outdated CLI can prevent new chats even after the package is installed.
 - Format and wire API are `1`. A worker must stay portable JavaScript for a Node 22-compatible runtime: Node built-ins plus bundled code only, no native addons and no runtime package installs.
 - Updates, rollback, disable and removal affect new chats. A running chat stays on its pinned digest until it ends, and a version a running chat holds is kept until then.
 - Optional pieces stay optional: missing model discovery falls back to the manifest list, and missing quota or history must never block chat.

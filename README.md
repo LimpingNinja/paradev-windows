@@ -4,11 +4,11 @@
 
 ## Chat Agent Marketplace
 
-In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**. A terminal preset for Muse Code or Devin can appear before its chat provider is installed.
+In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**.
 
 1. Build this branch using the instructions below. Run `bun run providers/build.ts --pack` at the repository root to create local packs and the standalone author kit in `providers/artifacts/`.
 2. Open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
-3. Stage and install the package. Try **Example Studio** without a vendor account, or install [Muse Code](providers/muse/) or [Devin](providers/devin/) and sign in to the corresponding CLI.
+3. Stage and install the package. Follow the provider’s setup instructions if it requires a separate CLI or sign-in.
 
 Compatible providers can be added and updated without rebuilding Paradev. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
 
@@ -19,7 +19,7 @@ The branch also adds recovery for interrupted chats and [cross-provider delegati
 | Edition | What you get |
 | --- | --- |
 | [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with native Muse Code and Devin chat. GitHub lists this edition as a prerelease. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with additional chat integrations. GitHub lists this edition as a prerelease. |
 
 Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
 
@@ -57,7 +57,7 @@ git merge --no-ff FETCH_HEAD
 
 ## Shared chat core
 
-[feat/chat-core][core] provides the common pieces used by [Muse Code](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat). Merge either provider to get the core automatically. Git includes it only once when you merge both.
+[feat/chat-core][core] provides the shared infrastructure for chat providers.
 
 - **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
 - **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
