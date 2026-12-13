@@ -1,3 +1,58 @@
+> [!CAUTION]
+> **🔴 Unofficial Windows fork. The `main` branch cannot run Paradev on Windows by itself.**
+>
+> [ParadevAI/Paradev](https://github.com/ParadevAI/Paradev) is the upstream project. This fork keeps upstream source on `main` with just this README introduction and a small hourly release scheduler. For Windows, download a build below or check out a Windows branch.
+
+## Download Paradev for Windows
+
+| Edition | What you get |
+| --- | --- |
+| [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | The same Windows port with [Muse Code](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL/QoL-Features/MuseCode) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL/QoL-Features/DevinCode) native chat. GitHub marks this edition as a prerelease so **Latest** stays on Windows. |
+
+Choose the **x64 .exe** for the desktop app or **superset-win32-x64.tar.gz** for the standalone bridge. The installer is unsigned. Both editions keep the upstream app version. The suffix on the release tag identifies the build revision.
+
+## Build Windows from source
+
+Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. In PowerShell, use `feat/windows` for Windows alone or replace it with `Paradev-windows-QoL` for both chats.
+
+```powershell
+git clone --branch feat/windows https://github.com/LimpingNinja/paradev-windows.git
+Set-Location paradev-windows
+bun install --frozen --ignore-scripts
+bun run --cwd packages/cli build:dist --target=win32-x64
+```
+
+Then follow the [Windows desktop build instructions](https://github.com/LimpingNinja/paradev-windows/blob/feat/windows/apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Build the bridge first because the desktop build recompiles native modules for Electron. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
+
+## Choose individual features
+
+Each feature starts from the same [upstream snapshot](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661). Source branches contain no fork release workflows. Both chat branches include the shared chat commit, so you can merge either directly into a compatible upstream checkout, in either order, with or without Windows.
+
+| Branch | Contents |
+| --- | --- |
+| [feat/windows](https://github.com/LimpingNinja/paradev-windows/tree/feat/windows) | Windows desktop, terminal, host, CLI and packaging support. |
+| [feat/chat-core](https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core) | Shared provider registration, plugin tools, model discovery and usage views. |
+| [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) | Shared core and [Muse-specific changes](https://github.com/LimpingNinja/paradev-windows/compare/feat/chat-core...feat/muse-chat), including MSP sessions, approvals and usage. |
+| [feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) | Shared core and [Devin-specific changes](https://github.com/LimpingNinja/paradev-windows/compare/feat/chat-core...feat/devin-chat), including ACP sessions, Fusion pairs and quotas. |
+
+For example, to add just Devin, run the following on a clean topic branch based on the upstream snapshot. Merge the branch tip to bring in its shared parent. Git includes that parent only once if you also merge Muse.
+
+```sh
+git fetch https://github.com/LimpingNinja/paradev-windows.git feat/devin-chat
+git merge --no-ff FETCH_HEAD
+```
+
+## How releases work
+
+[release/windows](https://github.com/LimpingNinja/paradev-windows/tree/release/windows) combines the Windows feature and build automation. [Paradev-windows-QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) combines that branch with the two chat branches. See the [QoL history and screenshots](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/QoL-History.md).
+
+Pushes to an integration branch build its edition. The [hourly check](https://github.com/LimpingNinja/paradev-windows/actions/workflows/build-upstream-windows.yml) checks both editions for missing builds. Release jobs apply the feature changes to a published upstream desktop tag, so a source checkout can be ahead of a download. The original branch tips are preserved under `archive/pre-split/` tags.
+
+---
+
+## Upstream README
+
 <div align="center">
 
 <a href="https://paradev.com"><img width="100%" alt="Paradev: run many coding agents in parallel. The Paradev desktop app with a sidebar of agent sessions grouped by project, and Claude Code finishing one task while other agents work." src="apps/marketing/public/images/readme/banner.gif" /></a>

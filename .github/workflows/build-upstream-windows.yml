@@ -1,0 +1,23 @@
+name: Build Windows from upstream releases
+run-name: "Windows builds (${{ github.event_name }}, ${{ github.ref_name }}) #${{ github.run_number }}"
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: Published desktop tag to rebuild in both channels (leave blank to check for new releases)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.repository == 'LimpingNinja/paradev-windows' && github.ref == 'refs/heads/main'
+    uses: LimpingNinja/paradev-windows/.github/workflows/windows-pipeline.yml@release/windows
+    permissions:
+      contents: write
+    with:
+      upstream_tag: ${{ inputs.upstream_tag || '' }}
