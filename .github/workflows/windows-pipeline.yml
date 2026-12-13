@@ -29,8 +29,9 @@ jobs:
           ref: release/windows
           persist-credentials: false
 
-      - name: Test release selection
-        run: node --test scripts/release/plan-windows-builds.test.mjs
+      - name: Test release selection, notes and publication
+        shell: bash
+        run: node --test scripts/release/*windows*.test.mjs
 
       - name: Plan Windows builds for published desktop releases
         id: releases
