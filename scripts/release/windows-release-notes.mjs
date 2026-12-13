@@ -22,7 +22,10 @@ const TYPE_ORDER = [
 const KNOWN_TYPES = new Set(TYPE_ORDER);
 const SHA = /^[a-f0-9]{40}$/;
 const UPSTREAM_TAG = /^desktop-v(\d+)\.(\d+)\.(\d+)$/;
-const RELEASE_TAG = /^windows-(qol-)?v(\d+)\.(\d+)\.(\d+)-r(\d+)\.(\d+)$/;
+const LEGACY_TAG =
+	/^windows-(?<qol>qol-)?v(?<version>\d+\.\d+\.\d+)-r(?<run>\d+)\.(?<attempt>\d+)$/;
+const RELEASE_TAG =
+	/^windows-v(?<version>\d+\.\d+\.\d+)-rev(?<run>\d+)\.(?<attempt>\d+)(?<qol>-qol)?$/;
 
 const execFileAsync = promisify(execFile);
 
@@ -36,13 +39,20 @@ async function defaultExec(file, args) {
 	return stdout;
 }
 
+export function windowsReleaseTag(version, revision, qol) {
+	const [run, attempt] = revision.slice(1).split(".");
+	// GitHub can sort same-day releases by tag text. Keep both editions in one sequence.
+	return `windows-v${version}-rev${run.padStart(6, "0")}.${attempt.padStart(3, "0")}${qol ? "-qol" : ""}`;
+}
+
 function parseReleaseTag(value) {
-	const match = RELEASE_TAG.exec(value ?? "");
+	const match = RELEASE_TAG.exec(value) ?? LEGACY_TAG.exec(value);
 	if (!match) return null;
+	const { version, run, attempt, qol } = match.groups;
 	return {
-		qol: Boolean(match[1]),
-		version: `${match[2]}.${match[3]}.${match[4]}`,
-		key: [match[2], match[3], match[4], match[5], match[6]].map(Number),
+		qol: Boolean(qol),
+		version,
+		key: [...version.split("."), run, attempt].map(Number),
 	};
 }
 
@@ -400,8 +410,8 @@ export async function windowsReleaseNotes(
 		isQol ? "## Windows QoL" : "## Windows",
 		"",
 		isQol
-			? "The Windows port of the upstream desktop release, plus the QoL patches below."
-			: "The Windows port of the upstream desktop release, without the optional QoL chat integrations.",
+			? `> **NOTICE** — This is the QoL version. It includes the additional feature patches listed below. The [non-QoL Windows release](${source}/releases/latest) contains only upstream Paradev and Windows fixes.`
+			: "This edition contains only upstream Paradev and Windows fixes.",
 		"",
 		"Windows x64 desktop installer and standalone bridge. The installer is unsigned.",
 		"",

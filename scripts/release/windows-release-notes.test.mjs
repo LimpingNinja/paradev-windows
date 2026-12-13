@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { windowsReleaseNotes } from "./windows-release-notes.mjs";
+import {
+	windowsReleaseNotes,
+	windowsReleaseTag,
+} from "./windows-release-notes.mjs";
 
 const sha = (n) => n.toString(16).padStart(40, "0");
 const UP_OLD = sha(0xaa);
@@ -93,12 +96,12 @@ const baseInput = {
 	upstreamCommit: UP,
 	windowsCommit: WIN,
 	qolCommit: "",
-	tag: "windows-v2.0.17-r1.0",
+	tag: windowsReleaseTag("2.0.17", "r1.0", false),
 };
 const qolInput = {
 	...baseInput,
 	qolCommit: QOL,
-	tag: "windows-qol-v2.0.17-r1.0",
+	tag: windowsReleaseTag("2.0.17", "r1.0", true),
 };
 const prevBase = {
 	list: [rel("windows-v2.0.16-r2.0")],
@@ -106,6 +109,20 @@ const prevBase = {
 		"windows-v2.0.16-r2.0": body({ upstreamTag: "desktop-v2.0.16" }),
 	},
 };
+
+test("descending tag order keeps a paired QoL build first, even at digit boundaries", () => {
+	const tag = (revision, qol = false) =>
+		windowsReleaseTag("2.0.16", revision, qol);
+	const expected = [
+		tag("r100.1", true),
+		tag("r100.1"),
+		tag("r99.10", true),
+		tag("r99.9"),
+		"windows-v2.0.16-r23.1",
+		"windows-qol-v2.0.16-r25.1",
+	];
+	assert.deepEqual([...expected].sort().reverse(), expected);
+});
 
 test("base notes group changes by type with scope, links and upstream diff", async () => {
 	const exec = makeExec({
@@ -154,6 +171,8 @@ test("base notes group changes by type with scope, links and upstream diff", asy
 	assert.match(notes, new RegExp(`^- Windows integration \`${WIN}\`$`, "m"));
 	assert.match(notes, /actions\/runs\/123/);
 	assert.doesNotMatch(notes, /This includes the following patches/);
+	assert.doesNotMatch(notes, /NOTICE/);
+	assert.match(notes, /only upstream Paradev and Windows fixes/);
 });
 
 test("commit subjects cannot inject markdown links or html", async () => {
@@ -344,6 +363,10 @@ test("QoL notes put the exact-commit patch inventory above grouped changes", asy
 		env: { INCLUDE_PROVIDER_PACKS: "true" },
 	});
 	const patchesAt = notes.indexOf("## This includes the following patches:");
+	assert.match(
+		notes,
+		/^## Windows QoL\n\n> \*\*NOTICE\*\*.*feature patches listed below.*releases\/latest.*only upstream Paradev and Windows fixes\./,
+	);
 	const changesAt = notes.indexOf("## Changes in this release");
 	assert.ok(patchesAt > -1 && patchesAt < changesAt);
 	assert.match(
@@ -381,6 +404,28 @@ test("QoL notes put the exact-commit patch inventory above grouped changes", asy
 	assert.match(notes, /### QoL[\s\S]*#### \(feat\)\n\n- providers: load packs/);
 	assert.match(notes, /#### \(docs\)\n\n- qol: explain packs/);
 	assert.match(notes, new RegExp(`^- QoL \`${QOL}\`$`, "m"));
+});
+
+test("a new QoL tag compares to the previous QoL revision and skips newer Windows builds", async () => {
+	const previous = windowsReleaseTag("2.0.17", "r2.1", true);
+	const stable = windowsReleaseTag("2.0.17", "r3.1", false);
+	const exec = makeExec({
+		list: [rel(stable), rel(previous), rel("windows-qol-v2.0.17-r1.0")],
+		bodies: {
+			[previous]: body({
+				upstreamTag: "desktop-v2.0.17",
+				upstream: UP,
+				windows: WIN,
+				qol: QOL,
+			}),
+		},
+		patches: "- Example feature",
+	});
+	const notes = await windowsReleaseNotes(
+		{ ...qolInput, tag: windowsReleaseTag("2.0.17", "r4.1", true) },
+		{ exec },
+	);
+	assert.match(notes, /rebuild of the same commits/);
 });
 
 test("platform QoL without a patch inventory fails instead of publishing wrong notes", async () => {
