@@ -1,11 +1,4 @@
-import {
-	afterAll,
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	test,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -30,80 +23,83 @@ import serveCommand from "./command";
 const ORG_A = "organization-aaaaaaaa-1111";
 const ORG_B = "organization-bbbbbbbb-2222";
 
-const seen: {
+type SeenRequest = {
 	path: string;
 	method: string | null;
 	authorization: string | null;
 	org: string | null;
-}[] = [];
+};
 
-/** While set, the fixture holds every request open until it resolves. */
-let gate: Promise<void> | undefined;
+type Fixture = { seen: SeenRequest[]; gate?: Promise<void> };
+let fixture: Fixture;
+let proxy: ReturnType<typeof startProxy>;
 
-const proxy = Bun.serve({
-	port: 0,
-	async fetch(request) {
-		const body = await request
-			.clone()
-			.text()
-			.catch(() => "");
-		let method: string | null = null;
-		try {
-			method = (JSON.parse(body) as { method?: string }).method ?? null;
-		} catch {}
-		seen.push({
-			path: new URL(request.url).pathname,
-			method,
-			authorization: request.headers.get("authorization"),
-			org: request.headers.get(ORGANIZATION_HEADER),
-		});
-		if (gate) await gate;
-		const transport = new WebStandardStreamableHTTPServerTransport({
-			enableJsonResponse: true,
-		});
-		const server = new Server(
-			{ name: "stub", version: "1.0.0" },
-			{ capabilities: { tools: {} } },
-		);
-		server.setRequestHandler(ListToolsRequestSchema, async (req) => {
-			const tool = (name: string) => ({
-				name,
-				description: `${name} tool`,
-				inputSchema: {
-					type: "object" as const,
-					properties: { text: { type: "string" } },
-				},
+function startProxy(state: Fixture) {
+	return Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			const body = await request
+				.clone()
+				.text()
+				.catch(() => "");
+			let method: string | null = null;
+			try {
+				method = (JSON.parse(body) as { method?: string }).method ?? null;
+			} catch {}
+			state.seen.push({
+				path: new URL(request.url).pathname,
+				method,
+				authorization: request.headers.get("authorization"),
+				org: request.headers.get(ORGANIZATION_HEADER),
 			});
-			return req.params?.cursor === "page-2"
-				? { tools: [tool("fail")] }
-				: { tools: [tool("echo")], nextCursor: "page-2" };
-		});
-		server.setRequestHandler(CallToolRequestSchema, async (call) => {
-			if (call.params.name === "fail") {
+			if (state.gate) await state.gate;
+			const transport = new WebStandardStreamableHTTPServerTransport({
+				enableJsonResponse: true,
+			});
+			const server = new Server(
+				{ name: "stub", version: "1.0.0" },
+				{ capabilities: { tools: {} } },
+			);
+			server.setRequestHandler(ListToolsRequestSchema, async (req) => {
+				const tool = (name: string) => ({
+					name,
+					description: `${name} tool`,
+					inputSchema: {
+						type: "object" as const,
+						properties: { text: { type: "string" } },
+					},
+				});
+				return req.params?.cursor === "page-2"
+					? { tools: [tool("fail")] }
+					: { tools: [tool("echo")], nextCursor: "page-2" };
+			});
+			server.setRequestHandler(CallToolRequestSchema, async (call) => {
+				if (call.params.name === "fail") {
+					return {
+						content: [{ type: "text" as const, text: "boom" }],
+						isError: true,
+					};
+				}
+				const text = String(call.params.arguments?.text ?? "");
 				return {
-					content: [{ type: "text" as const, text: "boom" }],
-					isError: true,
+					content: [{ type: "text" as const, text }],
+					structuredContent: { echoed: text },
 				};
-			}
-			const text = String(call.params.arguments?.text ?? "");
-			return {
-				content: [{ type: "text" as const, text }],
-				structuredContent: { echoed: text },
-			};
-		});
-		await server.connect(transport);
-		return transport.handleRequest(request);
-	},
-});
-afterAll(() => proxy.stop(true));
+			});
+			await server.connect(transport);
+			return transport.handleRequest(request);
+		},
+	});
+}
 
 const home = withTempSupersetHome("superset-cli-mcp-serve-");
 const originalApiUrl = env.SUPERSET_API_URL;
 
 beforeEach(() => {
-	env.SUPERSET_API_URL = `http://localhost:${proxy.port}`;
-	seen.length = 0;
-	gate = undefined;
+	fixture = { seen: [] };
+	proxy = startProxy(fixture);
+	env.SUPERSET_API_URL = `http://127.0.0.1:${proxy.port}`;
 	const dir = join(home.dir, "plugins");
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(
@@ -125,8 +121,9 @@ beforeEach(() => {
 		}),
 	);
 });
-afterEach(() => {
+afterEach(async () => {
 	env.SUPERSET_API_URL = originalApiUrl;
+	await proxy.stop(true);
 });
 
 describe("resolveManagedMcpServer", () => {
@@ -181,7 +178,7 @@ test("forwards paged tools and structured and error results", async () => {
 	try {
 		// Initialize alone opens no upstream connection: a slow plugin must
 		// not delay the host bringing up the other servers.
-		expect(seen).toEqual([]);
+		expect(fixture.seen).toEqual([]);
 
 		const [first, echoed] = await Promise.all([
 			client.listTools(),
@@ -192,7 +189,9 @@ test("forwards paged tools and structured and error results", async () => {
 		expect(echoed.structuredContent).toEqual({ echoed: "hello" });
 		expect(echoed.content).toEqual([{ type: "text", text: "hello" }]);
 		// Both first requests shared the one upstream connect.
-		expect(seen.filter((req) => req.method === "initialize")).toHaveLength(1);
+		expect(
+			fixture.seen.filter((req) => req.method === "initialize"),
+		).toHaveLength(1);
 
 		const second = await client.listTools({ cursor: first.nextCursor });
 		expect(second.tools.map((tool) => tool.name)).toEqual(["fail"]);
@@ -203,14 +202,14 @@ test("forwards paged tools and structured and error results", async () => {
 		expect(failed.content).toEqual([{ type: "text", text: "boom" }]);
 
 		expect(
-			seen.every(
+			fixture.seen.every(
 				(req) =>
 					req.path === `/mcp/plugins/${ORG_B}/deploy` &&
 					req.authorization === "Bearer test-key" &&
 					req.org === "org-active",
 			),
 		).toBe(true);
-		expect(seen.length).toBeGreaterThan(0);
+		expect(fixture.seen.length).toBeGreaterThan(0);
 	} finally {
 		await client.close();
 	}
@@ -227,12 +226,12 @@ test("refuses a server that is disabled or has no tools", async () => {
 			}),
 		).rejects.toThrow("is not an active Paradev plugin MCP server");
 	}
-	expect(seen).toEqual([]);
+	expect(fixture.seen).toEqual([]);
 });
 
 test("a connect that overruns its bound fails that call and can retry", async () => {
 	let release: () => void = () => {};
-	gate = new Promise<void>((resolve) => {
+	fixture.gate = new Promise<void>((resolve) => {
 		release = resolve;
 	});
 	const [clientTransport, serverTransport] =
@@ -247,15 +246,15 @@ test("a connect that overruns its bound fails that call and can retry", async ()
 	await client.connect(clientTransport);
 	try {
 		await expect(client.listTools()).rejects.toThrow("Timed out connecting");
-		gate = undefined;
+		fixture.gate = undefined;
 		release();
 		const first = await client.listTools();
 		expect(first.tools.map((tool) => tool.name)).toEqual(["echo"]);
 		expect(
-			seen.every((req) => req.path === `/mcp/plugins/${ORG_A}/deploy`),
+			fixture.seen.every((req) => req.path === `/mcp/plugins/${ORG_A}/deploy`),
 		).toBe(true);
 	} finally {
-		gate = undefined;
+		fixture.gate = undefined;
 		release();
 		await client.close();
 	}
@@ -274,5 +273,5 @@ test("closes when the host ends stdin, without touching upstream", async () => {
 	});
 	stdin.end();
 	await serving;
-	expect(seen).toEqual([]);
+	expect(fixture.seen).toEqual([]);
 });
