@@ -17,8 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: ${{ fromJSON(github.ref_name == 'release/windows' && '["feat/windows"]' || '["feat/chat-core","feat/muse-chat","feat/devin-chat","Paradev-windows-QoL"]') }}
-    runs-on: ${{ matrix.branch == 'feat/windows' && 'windows-2025' || 'ubuntu-latest' }}
+        branch: ${{ fromJSON(github.ref_name == 'release/windows' && '["feat/windows"]' || '["feat/chat-core","feat/muse-chat","feat/devin-chat","feat/provider-platform","Paradev-windows-QoL"]') }}
+    runs-on: ${{ (matrix.branch == 'feat/windows' || matrix.branch == 'feat/provider-platform') && 'windows-2025' || 'ubuntu-latest' }}
     timeout-minutes: 20
     defaults:
       run:
@@ -32,7 +32,7 @@ jobs:
           ref: ${{ matrix.branch == github.ref_name && github.sha || matrix.branch }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify the feature graph and both merge orders
+      - name: Verify platform source and independent feature merges
         if: matrix.branch == 'Paradev-windows-QoL'
         run: bash scripts/release/validate-composition.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -41,6 +41,11 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
+      - name: Test Windows release planning and notes
+        if: matrix.branch == 'Paradev-windows-QoL'
+        run: |
+          node --test scripts/release/plan-windows-builds.test.mjs
+          node --test scripts/release/windows-release-notes.test.mjs scripts/release/publish-windows-build.test.mjs
       - name: Install and check types
         run: |
           bun install --frozen-lockfile --ignore-scripts
@@ -49,10 +54,29 @@ jobs:
           bun run --cwd packages/host-service typecheck
           bun run --cwd apps/desktop typecheck
       - name: Check Windows support
-        if: matrix.branch == 'feat/windows'
+        if: runner.os == 'Windows'
         run: bun test apps/desktop/vite/helpers.test.ts packages/host-service/src/chat-v3/agentCli.test.ts
+      - name: Build provider packs and verify the installed local fixture
+        if: matrix.branch == 'feat/provider-platform' || matrix.branch == 'Paradev-windows-QoL'
+        run: |
+          bun run build:providers --pack
+          for id in devin muse example.studio; do
+            test -s "providers/dist/$id/worker.mjs"
+            test -s providers/artifacts/"$id"-*.pack.json
+          done
+          test -s providers/artifacts/provider-author-kit/build.ts
+          node_path=$(node -p 'process.execPath')
+          PROBE_NODE="$node_path" bun run check:providers
+          bun run --cwd packages/host-service test src/chat-v3/providers/windowsCli.test.ts src/chat-v3/providers/providerLifecycle.test.ts
+      - name: Test provider adapters and host integration
+        if: matrix.branch == 'Paradev-windows-QoL'
+        run: |
+          bun test providers/sdk providers/example providers/muse providers/devin
+          bun test packages/shared/src/chat-providers.test.ts packages/agent-setup/src/provider-store packages/chat-runtime/src/providerWorker
+          bun run --cwd packages/host-service test src/chat-v3/providers/registry.test.ts src/trpc/router/providers/ src/trpc/router/usage/provider-quota.test.ts src/trpc/router/usage/history/provider-history.test.ts
+          bun run --cwd packages/cli test src/commands/providers/
       - name: Check chat features
-        if: matrix.branch != 'feat/windows'
+        if: runner.os == 'Linux'
         run: |
           bun test packages/chat/src/core/harness packages/shared/src/agent-models*.test.ts
           bun test packages/chat-runtime/src/harness/acp
