@@ -24,6 +24,9 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Enable long paths before checking out the desktop source
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ matrix.branch == github.ref_name && github.sha || matrix.branch }}
@@ -59,5 +62,5 @@ jobs:
             bun test packages/chat-runtime/src/harness/muse packages/host-service/src/trpc/router/usage/quota-muse.test.ts
           fi
           if [[ -f packages/host-service/src/model-catalog/devin.ts ]]; then
-            bun test packages/host-service/src/trpc/router/usage/quota-devin.test.ts apps/desktop/src/renderer/routes/_authenticated/components/AgentComposer/components/ModelPicker/utils/fusionPairs
+            bun test packages/host-service/src/trpc/router/usage/quota-devin.test.ts packages/host-service/src/chat-v3/acpHarnesses.devin.test.ts packages/host-service/src/trpc/router/agents/agents.devin.test.ts apps/desktop/src/renderer/routes/_authenticated/components/AgentComposer/components/ModelPicker/utils/fusionPairs
           fi
