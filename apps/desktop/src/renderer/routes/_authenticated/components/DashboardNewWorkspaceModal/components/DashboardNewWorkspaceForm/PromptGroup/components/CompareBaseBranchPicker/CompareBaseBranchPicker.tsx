@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { GoGitBranch, GoGlobe } from "react-icons/go";
 import { HiCheck } from "react-icons/hi2";
 import { LuFolderOpen } from "react-icons/lu";
-import { PLATFORM } from "renderer/hotkeys";
+import { formatPrimaryModifierChord, PLATFORM } from "renderer/hotkeys";
 import { formatRelativeTime } from "renderer/lib/formatRelativeTime";
 import {
 	FORM_PICKER_MENU_CLASS,
@@ -27,7 +27,10 @@ import {
 	toOpenWorkspaceTarget,
 } from "./openWorkspaceTarget";
 
-const MOD_KEY = PLATFORM === "mac" ? "⌘" : "Ctrl";
+const OPEN_WORKSPACE_SHORTCUT = formatPrimaryModifierChord(
+	"enter",
+	PLATFORM,
+).text;
 
 interface CompareBaseBranchPickerProps {
 	effectiveCompareBaseBranch: string | null;
@@ -282,7 +285,7 @@ export function CompareBaseBranchPicker({
 										>
 											<Trans>Open workspace</Trans>
 											<span className="ml-1.5 text-[10px] opacity-70">
-												{MOD_KEY}↵
+												{OPEN_WORKSPACE_SHORTCUT}
 											</span>
 										</button>
 										{effectiveCompareBaseBranch === branch.name && (

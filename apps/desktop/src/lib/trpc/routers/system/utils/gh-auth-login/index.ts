@@ -9,6 +9,7 @@ export {
 export {
 	createGhCliDeps,
 	finishPendingGhGitSetup,
+	ghToolEnv,
 	resolveInstalledGh,
 	setUpGhGitCredentials,
 } from "./gh-cli-deps";

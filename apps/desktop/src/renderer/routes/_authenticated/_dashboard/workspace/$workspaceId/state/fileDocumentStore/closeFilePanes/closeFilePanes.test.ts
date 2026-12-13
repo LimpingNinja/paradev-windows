@@ -29,4 +29,14 @@ describe("closeFilePanes", () => {
 		closeFilePanes(store, "/repo/dir", true);
 		expect(openPaths()).toEqual(["/repo/dir2/c.ts"]);
 	});
+
+	test("matches Windows paths across separators and case", () => {
+		const store = createWorkspaceStore<PaneViewerData>();
+		store.getState().addTab({ panes: [filePane("C:/Repo/Dir/b.ts")] });
+
+		closeFilePanes(store, "c:\\repo\\dir", true);
+		expect(
+			store.getState().tabs.flatMap((tab) => Object.keys(tab.panes)),
+		).toEqual([]);
+	});
 });

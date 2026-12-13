@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { config } from "dotenv";
+import { distDirName } from "./dist-dir";
 
 type SupportedPlatform = "darwin" | "linux" | "win32";
 type SupportedArch = "arm64" | "x64";
@@ -73,7 +74,8 @@ config({ path: resolve(repoRoot, ".env"), override: false, quiet: true });
 const cliDir = resolve(repoRoot, "packages/cli");
 const outfile = resolve(
 	desktopDir,
-	"dist/resources/bin",
+	distDirName,
+	"resources/bin",
 	TARGET_PLATFORM === "win32" ? "superset.exe" : "superset",
 );
 

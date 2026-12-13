@@ -1009,6 +1009,9 @@ msgstr "{count} hostów działa na starszej usłudze hosta niż ta aplikacja"
 msgid "{count} selected"
 msgstr "Wybrano: {count}"
 
+msgid "{count} unread"
+msgstr "Nieprzeczytane: {count}"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "Nie można zapisać zmiennych: {count}. Zobacz wyróżnione wiersze"
 
@@ -11104,6 +11107,9 @@ msgstr "Zainstaluj Command Line Tools"
 msgid "Install failed"
 msgstr "Instalacja nie powiodła się"
 
+msgid "Install Git"
+msgstr "Zainstaluj Git"
+
 msgid "Install Git first. See the message above."
 msgstr "Najpierw zainstaluj Git. Zobacz komunikat powyżej."
 
@@ -11148,6 +11154,9 @@ msgstr "Zainstaluj aktualizację. Sesje działają dalej"
 
 msgid "Install them in any coding agent:"
 msgstr "Zainstaluj je w dowolnym agencie kodującym:"
+
+msgid "Install with winget"
+msgstr "Zainstaluj przez winget"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Instaluj, autoryzuj i ograniczaj zakres serwerów MCP we wszystkich obszarach roboczych z jednego miejsca, ze scentralizowanym OAuth."
@@ -12644,8 +12653,8 @@ msgstr "Oznaczanie jako gotowy…"
 msgid "Match existing patterns"
 msgstr "Zachowaj istniejące wzorce"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "Dopasuj skróty do oznaczeń na klawiaturze (np. ⌘Z zawsze zadziała na klawiszu opisanym „Z” — fizycznie KeyY na QWERTZ). Gdy wyłączone, skróty są przypisane do pozycji fizycznych klawiszy i ignorują bieżące źródło wprowadzania."
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "Dopasuj skróty do oznaczeń na klawiaturze (np. {undoShortcut} zawsze zadziała na klawiszu opisanym „Z” — fizycznie KeyY na QWERTZ). Gdy wyłączone, skróty są przypisane do pozycji fizycznych klawiszy i ignorują bieżące źródło wprowadzania."
 
 msgid "Max"
 msgstr "Maks."
@@ -18704,8 +18713,8 @@ msgstr "Zapisz punkt kontrolny"
 msgid "Save edits"
 msgstr "Zapisz zmiany"
 
-msgid "Save edits (⌘S)"
-msgstr "Zapisz zmiany (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "Zapisz zmiany ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "Zapisz środowisko"
@@ -23336,6 +23345,9 @@ msgstr "Bez miejsca"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "Bez rangi, dopóki nie uzbiera się dni z aktywnością: {0}."
+
+msgid "Unread activity"
+msgstr "Nieprzeczytana aktywność"
 
 msgid "Unresolve"
 msgstr "Cofnij rozwiązanie"

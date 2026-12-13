@@ -53,6 +53,8 @@ const nodePtyLeftovers = [
 	"build/Release/obj.target/**/*",
 	"build/Release/.deps/**/*",
 	`prebuilds/!(\${platform}-\${arch})/**/*`,
+	// Debug symbols, not loaded at runtime.
+	"prebuilds/*/*.pdb",
 ];
 const parcelWatcherLeftovers = ["src/**/*", "build/Release/obj.target/**/*"];
 

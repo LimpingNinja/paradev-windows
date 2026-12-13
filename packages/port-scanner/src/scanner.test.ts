@@ -1,8 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
+	buildProcessTrees,
 	getListeningPortsForPids,
 	getProcessTreesForPids,
+	parseNetstatListening,
 	parseProcessTable,
+	parseWindowsProcessTable,
 } from "./scanner.ts";
 
 /**
@@ -130,6 +133,9 @@ describe("getListeningPortsForPids (real sockets)", () => {
 			const ports = await getListeningPortsForPids([process.pid]);
 			expect(ports.map((info) => info.port)).toContain(listeningPort);
 			expect(ports.every((info) => info.pid === process.pid)).toBe(true);
+			expect(
+				ports.find((info) => info.port === listeningPort)?.processName,
+			).not.toBe("unknown");
 		} finally {
 			server.stop(true);
 		}
@@ -387,5 +393,54 @@ describe("parseProcessTable", () => {
 			{ pid: 430, ppid: 1 },
 			{ pid: 7166, ppid: 430 },
 		]);
+	});
+});
+
+describe("parseNetstatListening", () => {
+	const output = [
+		"",
+		"Active Connections",
+		"",
+		"  Proto  Local Address          Foreign Address        State           PID",
+		"  TCP    0.0.0.0:3000           0.0.0.0:0              ABHÖREN         4200",
+		"  TCP    127.0.0.1:5173         0.0.0.0:0              LISTENING       4300",
+		"  TCP    [::]:8080              [::]:0                 LISTENING       4200",
+		"  TCP    127.0.0.1:9090         0.0.0.0:0              EN ECOUTE       4300",
+		"  TCP    127.0.0.1:9091         127.0.0.1:51001        TIME WAIT       4300",
+		"  TCP    127.0.0.1:3000         127.0.0.1:51000        ESTABLISHED     4200",
+		"  TCP    0.0.0.0:9999           0.0.0.0:0              LISTENING       9999",
+		"  UDP    0.0.0.0:5353           *:*                                    4200",
+	].join("\r\n");
+
+	it("finds listening sockets regardless of the localized state word", () => {
+		expect(parseNetstatListening(output, new Set([4200, 4300]))).toEqual([
+			{ port: 3000, pid: 4200, address: "0.0.0.0" },
+			{ port: 5173, pid: 4300, address: "127.0.0.1" },
+			{ port: 8080, pid: 4200, address: "::" },
+			{ port: 9090, pid: 4300, address: "127.0.0.1" },
+		]);
+	});
+});
+
+describe("parseWindowsProcessTable", () => {
+	it("parses pid, ppid and creation time, skipping pid 0", () => {
+		expect(
+			parseWindowsProcessTable(["0 0 1", "4 0 ", "4200 4100 300"].join("\r\n")),
+		).toEqual([
+			{ pid: 4, ppid: 0 },
+			{ pid: 4200, ppid: 4100, startedAt: 300 },
+		]);
+	});
+
+	it("does not treat a reused parent pid as the parent", () => {
+		const trees = buildProcessTrees(
+			[
+				{ pid: 100, ppid: 1, startedAt: 500 },
+				{ pid: 200, ppid: 100, startedAt: 600 },
+				{ pid: 300, ppid: 100, startedAt: 400 },
+			],
+			[100],
+		);
+		expect(trees.get(100)?.sort()).toEqual([100, 200]);
 	});
 });

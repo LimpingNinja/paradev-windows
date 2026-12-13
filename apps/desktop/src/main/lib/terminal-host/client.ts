@@ -1,3 +1,4 @@
+import { isTerminalHostCommandLine } from "./daemon-pid-identity";
 import { terminalHostSocketPath } from "./socket-path";
 /**
  * Terminal Host Daemon Client
@@ -75,6 +76,7 @@ enum ConnectionState {
 // =============================================================================
 
 const DEBUG_CLIENT = process.env.SUPERSET_TERMINAL_DEBUG === "1";
+const IS_WINDOWS = process.platform === "win32";
 
 const SOCKET_PATH = terminalHostSocketPath(SUPERSET_HOME_DIR);
 const TOKEN_PATH = join(SUPERSET_HOME_DIR, "terminal-host.token");
@@ -302,11 +304,13 @@ export class TerminalHostClient extends EventEmitter {
 		this.connectionState = ConnectionState.CONNECTING;
 
 		try {
-			const socketPathExisted = existsSync(SOCKET_PATH);
+			const socketPathExisted = IS_WINDOWS || existsSync(SOCKET_PATH);
 			const connected = await this.tryConnectControl();
 			if (!connected) {
 				this.resetConnectionState({ emitDisconnected: false });
-				if (!socketPathExisted && !existsSync(SOCKET_PATH)) {
+				// A named pipe has no filesystem entry: a failed connect means
+				// there is no daemon to probe.
+				if (IS_WINDOWS || (!socketPathExisted && !existsSync(SOCKET_PATH))) {
 					return false;
 				}
 				throw new Error(
@@ -362,7 +366,7 @@ export class TerminalHostClient extends EventEmitter {
 			return true;
 		}
 
-		if (!existsSync(SOCKET_PATH)) {
+		if (!IS_WINDOWS && !existsSync(SOCKET_PATH)) {
 			return false;
 		}
 
@@ -536,6 +540,7 @@ export class TerminalHostClient extends EventEmitter {
 
 	private isTerminalHostDaemonPid(pid: number): boolean {
 		if (!isPositiveInteger(pid)) return false;
+		if (IS_WINDOWS) return this.isWindowsDaemonPid(pid);
 		const result = spawnSync("ps", ["-p", String(pid), "-o", "command="], {
 			encoding: "utf8",
 		});
@@ -544,6 +549,30 @@ export class TerminalHostClient extends EventEmitter {
 		if (!command) return false;
 		const daemonScript = this.getDaemonScriptPath();
 		return command.includes(daemonScript) || command.includes("terminal-host");
+	}
+
+	/**
+	 * Windows has no `ps`. The packaged app, its renderers, the host-service
+	 * and the terminal-host daemon share one EXE, so the image name proves
+	 * nothing: read the command line and require the daemon script in it,
+	 * exactly like the Unix check. Any uncertainty refuses the kill.
+	 */
+	private isWindowsDaemonPid(pid: number): boolean {
+		const result = spawnSync(
+			"powershell.exe",
+			[
+				"-NoProfile",
+				"-NonInteractive",
+				"-Command",
+				`$p = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}"; if ($p -and $p.CommandLine) { [Console]::Out.Write($p.CommandLine) }`,
+			],
+			{ encoding: "utf8", windowsHide: true, timeout: 5000 },
+		);
+		if (result.error || result.status !== 0) return false;
+		return isTerminalHostCommandLine(
+			result.stdout,
+			this.getDaemonScriptPath(),
+		);
 	}
 
 	private signalDaemonProcessTreeAndGroups(
@@ -578,7 +607,7 @@ export class TerminalHostClient extends EventEmitter {
 
 	private async tryConnectControl(): Promise<boolean> {
 		return new Promise((resolve) => {
-			if (!existsSync(SOCKET_PATH)) {
+			if (!IS_WINDOWS && !existsSync(SOCKET_PATH)) {
 				resolve(false);
 				return;
 			}
@@ -626,7 +655,7 @@ export class TerminalHostClient extends EventEmitter {
 
 	private async tryConnectStream(): Promise<boolean> {
 		return new Promise((resolve) => {
-			if (!existsSync(SOCKET_PATH)) {
+			if (!IS_WINDOWS && !existsSync(SOCKET_PATH)) {
 				resolve(false);
 				return;
 			}
@@ -992,7 +1021,7 @@ export class TerminalHostClient extends EventEmitter {
 	}: {
 		killSessions?: boolean;
 	} = {}): Promise<void> {
-		if (!existsSync(SOCKET_PATH)) return;
+		if (!IS_WINDOWS && !existsSync(SOCKET_PATH)) return;
 
 		const token = this.readAuthToken();
 
@@ -1087,7 +1116,7 @@ export class TerminalHostClient extends EventEmitter {
 		const timeoutMs = 2000;
 
 		while (Date.now() - startTime < timeoutMs) {
-			if (!existsSync(SOCKET_PATH)) return;
+			if (!IS_WINDOWS && !existsSync(SOCKET_PATH)) return;
 			const live = await this.isSocketLive();
 			if (!live) return;
 			await this.sleep(100);
@@ -1104,7 +1133,7 @@ export class TerminalHostClient extends EventEmitter {
 	 */
 	private isSocketLive(): Promise<boolean> {
 		return new Promise((resolve) => {
-			if (!existsSync(SOCKET_PATH)) {
+			if (!IS_WINDOWS && !existsSync(SOCKET_PATH)) {
 				resolve(false);
 				return;
 			}
@@ -1186,7 +1215,7 @@ export class TerminalHostClient extends EventEmitter {
 	private async spawnDaemon(): Promise<void> {
 		// Check if socket is live first - this is the authoritative check
 		// PID file can be stale if daemon crashed and PID was reused by another process
-		if (existsSync(SOCKET_PATH)) {
+		if (IS_WINDOWS || existsSync(SOCKET_PATH)) {
 			const isLive = await this.isSocketLive();
 			if (isLive) {
 				if (DEBUG_CLIENT) {
@@ -1195,14 +1224,17 @@ export class TerminalHostClient extends EventEmitter {
 				return;
 			}
 
-			// Socket exists but not responsive - safe to remove
-			if (DEBUG_CLIENT) {
-				console.log("[TerminalHostClient] Removing stale socket file");
-			}
-			try {
-				unlinkSync(SOCKET_PATH);
-			} catch {
-				// Ignore - might not have permission
+			// Socket exists but not responsive - safe to remove. A named pipe
+			// has no file to remove.
+			if (!IS_WINDOWS) {
+				if (DEBUG_CLIENT) {
+					console.log("[TerminalHostClient] Removing stale socket file");
+				}
+				try {
+					unlinkSync(SOCKET_PATH);
+				} catch {
+					// Ignore - might not have permission
+				}
 			}
 		}
 
@@ -1290,6 +1322,8 @@ export class TerminalHostClient extends EventEmitter {
 			try {
 				child = spawn(process.execPath, [daemonScript], {
 					detached: !isDev,
+					// A console-subsystem child would flash a console window.
+					windowsHide: true,
 					stdio: logFd >= 0 ? ["ignore", logFd, logFd] : "ignore",
 					env: {
 						...process.env,

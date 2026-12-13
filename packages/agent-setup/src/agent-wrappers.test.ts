@@ -20,6 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { setTestUserHome } from "./test-home";
 
 const TEST_ROOT = path.join(
 	tmpdir(),
@@ -31,17 +32,17 @@ const TEST_HOOKS_DIR = path.join(TEST_SUPERSET_HOME_DIR, "hooks");
 const TEST_HOME_DIR = path.join(TEST_ROOT, "home");
 
 const originalSupersetHomeDir = process.env.SUPERSET_HOME_DIR;
-const originalHome = process.env.HOME;
 
 let managedClaudeHookCommand: string;
 let managedArtifactGuardCommand: string;
 let managedDroidHookCommand: string;
 let managedCodexHookCommand: string;
 let managedMastraHookCommand: string;
+let restoreUserHome: () => void;
 
 beforeAll(() => {
 	process.env.SUPERSET_HOME_DIR = TEST_SUPERSET_HOME_DIR;
-	process.env.HOME = TEST_HOME_DIR;
+	restoreUserHome = setTestUserHome(TEST_HOME_DIR);
 	managedClaudeHookCommand = getClaudeManagedHookCommand();
 	managedArtifactGuardCommand = getManagedArtifactGuardHookCommand();
 	managedDroidHookCommand = getManagedNotifyHookCommand("droid");
@@ -55,11 +56,7 @@ afterAll(() => {
 	} else {
 		process.env.SUPERSET_HOME_DIR = originalSupersetHomeDir;
 	}
-	if (originalHome === undefined) {
-		delete process.env.HOME;
-	} else {
-		process.env.HOME = originalHome;
-	}
+	restoreUserHome();
 });
 
 const {

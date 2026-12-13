@@ -21,6 +21,10 @@ const REPLACED_UPSTREAM_LINES: Record<string, string[]> = {
 	],
 };
 
+// Git checks these templates out with CRLF on Windows; compare lines only.
+const readLines = (path: string) =>
+	readFileSync(path, "utf8").replaceAll("\r\n", "\n").split("\n");
+
 function upstreamLinesMissingFrom(ours: string[], upstream: string[]) {
 	const missing: string[] = [];
 	let next = 0;
@@ -35,12 +39,9 @@ function upstreamLinesMissingFrom(ours: string[], upstream: string[]) {
 describe("deb maintainer scripts", () => {
 	for (const [name, replaced] of Object.entries(REPLACED_UPSTREAM_LINES)) {
 		it(`${name} differs from electron-builder's only where we changed it`, () => {
-			const upstream = readFileSync(join(upstreamDir, name), "utf8");
-			const ours = readFileSync(join(import.meta.dir, name), "utf8");
-			const missing = upstreamLinesMissingFrom(
-				ours.split("\n"),
-				upstream.split("\n"),
-			);
+			const upstream = readLines(join(upstreamDir, name));
+			const ours = readLines(join(import.meta.dir, name));
+			const missing = upstreamLinesMissingFrom(ours, upstream);
 			if (missing.join("\n") !== replaced.join("\n")) {
 				throw new Error(
 					`apps/desktop/linux/${name} no longer matches electron-builder's copy outside REPLACED_UPSTREAM_LINES. Merge ${join(upstreamDir, name)} into it, then update REPLACED_UPSTREAM_LINES.\nUpstream lines missing from ours:\n${missing.join("\n")}`,

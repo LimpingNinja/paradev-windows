@@ -78,8 +78,10 @@ export function isProcessAlive(pid: number): boolean {
 	try {
 		process.kill(pid, 0);
 		return true;
-	} catch {
-		return false;
+	} catch (error) {
+		// Windows reports EPERM when the process exists but cannot be opened
+		// (another user or a protected process) — that is alive, not gone.
+		return (error as NodeJS.ErrnoException).code === "EPERM";
 	}
 }
 

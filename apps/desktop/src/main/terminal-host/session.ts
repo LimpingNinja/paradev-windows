@@ -23,7 +23,7 @@ import {
 } from "@superset/shared/shell-ready-scanner";
 import { DEFAULT_TERMINAL_SCROLLBACK } from "shared/constants";
 import { raceWithAbort, throwIfAborted } from "../lib/terminal/abort";
-import { buildSafeEnv } from "../lib/terminal/env";
+import { buildSafeEnv, getHomeDirectory } from "../lib/terminal/env";
 import { isTerminalAttachCanceledError } from "../lib/terminal/errors";
 import { HeadlessEmulator } from "../lib/terminal-host/headless-emulator";
 import type {
@@ -1262,7 +1262,7 @@ export function createSession(request: CreateOrAttachRequest): Session {
 		tabId: request.tabId,
 		cols: request.cols,
 		rows: request.rows,
-		cwd: request.cwd || process.env.HOME || "/",
+		cwd: request.cwd || getHomeDirectory(),
 		env: request.env,
 		shell: request.shell,
 		workspaceName: request.workspaceName,

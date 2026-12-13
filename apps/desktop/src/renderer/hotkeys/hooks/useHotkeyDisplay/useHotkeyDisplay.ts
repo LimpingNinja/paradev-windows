@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { formatHotkeyDisplay } from "../../display";
-import { PLATFORM } from "../../registry";
+import { HOTKEYS, type HotkeyId, PLATFORM } from "../../registry";
+import { useHotkeyOverridesStore } from "../../stores/hotkeyOverridesStore";
 import { useEffectiveLayoutMap } from "../../stores/keyboardPreferencesStore";
 import type { HotkeyDisplay, ShortcutBinding } from "../../types";
 import { bindingToDispatchChord } from "../../utils/binding";
@@ -30,5 +31,26 @@ export function useFormatBinding(
 	return useMemo(
 		() => formatHotkeyDisplay(chord, PLATFORM, layoutMap),
 		[chord, layoutMap],
+	);
+}
+
+/** Displays for several hotkeys at once. Pass a module-level array so the memo holds. */
+export function useHotkeyDisplays(ids: readonly HotkeyId[]): HotkeyDisplay[] {
+	const overrides = useHotkeyOverridesStore((state) => state.overrides);
+	const layoutMap = useEffectiveLayoutMap();
+	return useMemo(
+		() =>
+			ids.map((id) => {
+				const binding =
+					id in overrides
+						? (overrides[id] ?? null)
+						: (HOTKEYS[id]?.key ?? null);
+				return formatHotkeyDisplay(
+					bindingToDispatchChord(binding, layoutMap),
+					PLATFORM,
+					layoutMap,
+				);
+			}),
+		[ids, overrides, layoutMap],
 	);
 }

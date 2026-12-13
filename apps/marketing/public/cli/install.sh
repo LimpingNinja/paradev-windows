@@ -42,6 +42,12 @@ detect_target() {
                 *) error "Unsupported Linux architecture: $arch (only x64 and arm64 are supported)" ;;
             esac
             ;;
+        MINGW*|MSYS*|CYGWIN*)
+            error "This installer is for macOS and Linux. On Windows, run in PowerShell: irm https://paradev.com/cli/install.ps1 | iex"
+            ;;
+        MINGW*|MSYS*|CYGWIN*)
+            error "This installer is for macOS and Linux. On Windows, run in PowerShell: irm https://paradev.com/cli/install.ps1 | iex"
+            ;;
         *)
             error "Unsupported OS: $os (only macOS and Linux are supported)"
             ;;

@@ -7,30 +7,34 @@ export type GhInstallRoute = "dialog" | "website" | "pending";
 
 export function ghInstallRoute({
 	isMac,
-	brew,
+	packageManager,
 }: {
 	isMac: boolean;
-	brew: { pending: boolean; installed: boolean | undefined };
+	packageManager: { pending: boolean; installed: boolean | undefined };
 }): GhInstallRoute {
-	if (isMac || brew.installed === true) return "dialog";
-	return brew.pending ? "pending" : "website";
+	if (isMac || packageManager.installed === true) return "dialog";
+	return packageManager.pending ? "pending" : "website";
 }
 
 /**
- * Opens the install dialog where the app can install gh: on macOS, or with
- * Homebrew elsewhere. Otherwise opens GitHub CLI's website. `pending` is true
- * while Homebrew detection runs; callers disable the action until then.
+ * Opens the install dialog where the app can install gh: on macOS, with
+ * Homebrew on Linux, or with winget on Windows. Otherwise opens GitHub
+ * CLI's website. `pending` is true while package manager detection runs;
+ * callers disable the action until then.
  */
 export function useGhCliInstall(
 	openInstallDialog: () => void,
 	{ enabled = true }: { enabled?: boolean } = {},
 ): { install: () => void; pending: boolean } {
-	const brew = electronTrpc.system.detectBrew.useQuery(undefined, {
+	const packageManager = electronTrpc.system.detectBrew.useQuery(undefined, {
 		enabled: enabled && !isMac,
 	});
 	const route = ghInstallRoute({
 		isMac,
-		brew: { pending: brew.isPending, installed: brew.data?.installed },
+		packageManager: {
+			pending: packageManager.isPending,
+			installed: packageManager.data?.installed,
+		},
 	});
 	return {
 		pending: enabled && route === "pending",

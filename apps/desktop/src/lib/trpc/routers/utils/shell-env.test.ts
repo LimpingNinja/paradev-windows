@@ -15,6 +15,19 @@ import {
 } from "./shell-env";
 
 describe("shell env merging", () => {
+	test.skipIf(process.platform !== "win32")(
+		"gives the desktop's Path precedence over the shell's PATH",
+		async () => {
+			const env = await getProcessEnvWithShellEnv(
+				{ Path: 'C:\\Windows;"C:\\Program Files\\Codex"' },
+				{ PATH: "C:\\ShellTools" },
+			);
+			expect(env).toEqual({
+				PATH: 'C:\\Windows;"C:\\Program Files\\Codex"',
+			});
+		},
+	);
+
 	test("getProcessEnvWithShellEnv fills in missing shell variables", async () => {
 		const env = await getProcessEnvWithShellEnv(
 			{

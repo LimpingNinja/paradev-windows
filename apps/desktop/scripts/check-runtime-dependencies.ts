@@ -5,10 +5,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ACP_HARNESSES } from "@superset/host-service/acp-catalogue";
 import { dependencies } from "../package.json";
+import { distDirName } from "./dist-dir";
 
 const desktopDir = join(import.meta.dirname, "..");
-const scannedDirs = ["dist/main", "dist/preload"].map((dir) =>
-	join(desktopDir, dir),
+const scannedDirs = ["main", "preload"].map((dir) =>
+	join(desktopDir, distDirName, dir),
 );
 const installedRoots = [
 	join(desktopDir, "node_modules"),

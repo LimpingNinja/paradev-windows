@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { delimiter } from "node:path";
 import {
 	initTerminalBaseEnv,
 	resetTerminalBaseEnvForTests,
@@ -12,24 +13,29 @@ afterEach(() => {
 describe("applyLoginShellEnvToProcess", () => {
 	it("appends missing login-shell PATH entries after launcher entries", async () => {
 		initTerminalBaseEnv({
-			PATH: "/opt/homebrew/bin:/usr/bin:/home/u/.local/bin",
+			PATH: ["/opt/homebrew/bin", "/usr/bin", "/home/u/.local/bin"].join(
+				delimiter,
+			),
 		});
-		const target = { PATH: "/usr/bin:/bin" };
+		const target = { PATH: ["/usr/bin", "/bin"].join(delimiter) };
 
 		await applyLoginShellEnvToProcess(target);
 
 		expect(target.PATH).toBe(
-			"/usr/bin:/bin:/opt/homebrew/bin:/home/u/.local/bin",
+			["/usr/bin", "/bin", "/opt/homebrew/bin", "/home/u/.local/bin"].join(
+				delimiter,
+			),
 		);
 	});
 
 	it("keeps PATH untouched when the shell adds nothing new", async () => {
 		initTerminalBaseEnv({ PATH: "/usr/bin" });
-		const target = { PATH: "/custom/git:/usr/bin" };
+		const originalPath = ["/custom/git", "/usr/bin"].join(delimiter);
+		const target = { PATH: originalPath };
 
 		await applyLoginShellEnvToProcess(target);
 
-		expect(target.PATH).toBe("/custom/git:/usr/bin");
+		expect(target.PATH).toBe(originalPath);
 	});
 
 	it("merges missing shell vars without overwriting launcher vars", async () => {

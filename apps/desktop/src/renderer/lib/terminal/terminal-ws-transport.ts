@@ -43,7 +43,11 @@ export interface TerminalLogEntry {
 // partial sequences internally). Control messages (title/error/exit) stay
 // JSON.
 type TerminalServerMessage =
-	| { type: "attached"; terminalId: string }
+	| {
+			type: "attached";
+			terminalId: string;
+			shellKind?: TerminalTransport["shellKind"];
+	  }
 	// `code: "session-gone"` = the server says the session is permanently
 	// destroyed (not found / disposed / exited), not a transient attach failure.
 	| { type: "error"; message: string; code?: string }
@@ -70,6 +74,7 @@ type TerminalServerMessage =
 	| { type: "ping" };
 
 export interface TerminalTransport {
+	shellKind?: "cmd" | "powershell" | "posix";
 	connectionState: ConnectionState;
 	/** The token-bearing URL the socket is currently pointed at. */
 	currentUrl: string | null;
@@ -914,6 +919,7 @@ function attachSocketListeners(
 		}
 
 		if (message.type === "attached") {
+			transport.shellKind = message.shellKind;
 			transport.lastDiagnosis = null;
 			transport._diagnosisLogged = false;
 			// Only a real attach ends the failure streak — WS opens don't count

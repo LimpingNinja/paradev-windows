@@ -76,7 +76,9 @@ describe("build-bundled-pdev", () => {
 			"pdev-0.1.0-darwin-arm64.tar.gz",
 		);
 
-		expect(statSync(path.join(destDir, "pdev")).mode & 0o111).not.toBe(0);
+		if (process.platform !== "win32") {
+			expect(statSync(path.join(destDir, "pdev")).mode & 0o111).not.toBe(0);
+		}
 		expect(existsSync(path.join(destDir, "assets", "theme.json"))).toBe(true);
 		expect(isBundled(destDir, "pdev-0.1.0-darwin-arm64.tar.gz")).toBe(true);
 		expect(isBundled(destDir, "pdev-0.1.0-darwin-x64.tar.gz")).toBe(false);

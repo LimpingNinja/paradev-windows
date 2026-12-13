@@ -32,6 +32,8 @@ async function settlesWithin(
 /**
  * SIGTERM the process, then SIGKILL it if it is still running after `timeoutMs`.
  * Pass `exited` when the process is our child; otherwise its pid is polled.
+ * On Windows both signals map to TerminateProcess, so the first call ends it
+ * and the wait only confirms the pid is gone.
  */
 export async function terminateProcess(
 	pid: number,

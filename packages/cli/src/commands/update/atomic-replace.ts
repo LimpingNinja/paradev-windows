@@ -6,6 +6,19 @@ export function backupRootFor(installRoot: string): string {
 }
 
 /**
+ * Delete a backup tree. Windows keeps the running superset.exe locked, so a
+ * backup that holds it survives until the process exits; the next update
+ * removes it then.
+ */
+function removeBackup(backupRoot: string): void {
+	try {
+		rmSync(backupRoot, { recursive: true, force: true });
+	} catch (error) {
+		if (process.platform !== "win32") throw error;
+	}
+}
+
+/**
  * Swap `newRoot` into `installRoot` with a rename pair, restoring the old
  * tree if the second rename fails. With `keepBackup` the previous install
  * stays at {@link backupRootFor} so a caller that restarts a process out of
@@ -18,7 +31,12 @@ export function atomicReplace(
 ): void {
 	const backupRoot = backupRootFor(installRoot);
 	if (existsSync(backupRoot)) {
-		rmSync(backupRoot, { recursive: true, force: true });
+		removeBackup(backupRoot);
+		if (existsSync(backupRoot)) {
+			throw new Error(
+				`Cannot remove the previous install backup at ${backupRoot}. Close running paradev processes and retry.`,
+			);
+		}
 	}
 	if (existsSync(installRoot)) {
 		renameSync(installRoot, backupRoot);
@@ -32,6 +50,6 @@ export function atomicReplace(
 		throw error;
 	}
 	if (!options.keepBackup) {
-		rmSync(backupRoot, { recursive: true, force: true });
+		removeBackup(backupRoot);
 	}
 }

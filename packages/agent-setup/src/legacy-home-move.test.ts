@@ -24,18 +24,19 @@ import {
 	rewriteLegacyHomePaths,
 } from "./legacy-home-move";
 import { isDefaultAppHomeDir } from "./paths";
+import { setTestUserHome } from "./test-home";
 
 let home: string;
-const originalHome = process.env.HOME;
+let restoreHome: () => void;
 
 beforeEach(() => {
 	home = realpathSync(mkdtempSync(path.join(tmpdir(), "legacy-home-")));
-	process.env.HOME = home;
+	restoreHome = setTestUserHome(home);
 });
 
 afterEach(() => {
+	restoreHome();
 	rmSync(home, { recursive: true, force: true });
-	process.env.HOME = originalHome;
 });
 
 const paradev = () => path.join(home, ".paradev");

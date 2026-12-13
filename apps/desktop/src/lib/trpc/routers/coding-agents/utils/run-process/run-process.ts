@@ -25,6 +25,7 @@ export function runProcess(
 			env: options.env,
 			stdio: ["ignore", "pipe", "pipe"],
 			detached: ownGroup,
+			windowsHide: true,
 		});
 		let stdout = "";
 		child.stdout?.on("data", (data: Buffer) => {

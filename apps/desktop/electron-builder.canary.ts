@@ -19,6 +19,7 @@ import pkg from "./package.json";
 import { builderProductName } from "./scripts/builder-product-name";
 import { localizeMacDisplayName } from "./scripts/localize-display-name";
 import { normalizeLinuxFileModes } from "./scripts/normalize-linux-file-modes";
+import { CANARY_APP_ID } from "./src/shared/app-ids";
 
 const productName = `${pkg.productName} Canary`;
 const legacyProductName = `${legacyAppName} Canary`;
@@ -29,7 +30,7 @@ const canaryWinIconPath = join(pkg.resources, "build/icons/icon-canary.ico");
 
 const config: Configuration = {
 	...baseConfig,
-	appId: "com.superset.desktop.canary",
+	appId: CANARY_APP_ID,
 	productName: builderProductName({ productName, legacyProductName }),
 	afterPack: async (context) => {
 		await localizeMacDisplayName(displayName, legacyProductName)(context);

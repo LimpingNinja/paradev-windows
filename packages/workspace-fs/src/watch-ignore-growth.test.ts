@@ -67,9 +67,11 @@ async function setup(watchesEachEntry: boolean, initialIgnored: string[]) {
 	const received: string[] = [];
 	await manager.subscribe({ absolutePath: rootPath }, (batch) => {
 		for (const event of batch.events) {
-			received.push(
-				`${event.kind}:${path.relative(rootPath, event.absolutePath) || "."}`,
-			);
+			const relativePath = path
+				.relative(rootPath, event.absolutePath)
+				.split(path.sep)
+				.join("/");
+			received.push(`${event.kind}:${relativePath || "."}`);
 		}
 	});
 	received.length = 0;

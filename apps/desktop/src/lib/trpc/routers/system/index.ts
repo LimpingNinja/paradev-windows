@@ -1,10 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
-import {
-	getToolsBinDir,
-	withAppToolsOnPath,
-} from "@superset/agent-setup/paths";
+import { getToolsBinDir } from "@superset/agent-setup/paths";
 import {
 	COMMAND_LINE_TOOLS_INSTALLER_PATH,
 	detectGit,
@@ -14,25 +11,29 @@ import { observable } from "@trpc/server/observable";
 import { net } from "electron";
 import { publicProcedure, router } from "../..";
 import { macArch } from "../utils/mac-arch";
-import {
-	execWithShellEnv,
-	getProcessEnvWithShellEnv,
-} from "../utils/shell-env";
+import { execWithShellEnv } from "../utils/shell-env";
 import {
 	createSingleInstall,
 	INSTALL_STALL_MS,
 	installSubscription,
 } from "../utils/single-install";
+import { detectPackageManager } from "./utils/detect-package-manager";
 import {
 	createGhCliDeps,
 	finishPendingGhGitSetup,
 	type GhAuthLoginEvent,
+	ghToolEnv,
 	resolveInstalledGh,
 	runGhAuthLogin,
 	setUpGhGitCredentials,
 } from "./utils/gh-auth-login";
 import { installCommandLineTools } from "./utils/install-command-line-tools";
 import { type GhInstallEvent, installGhCli } from "./utils/install-gh-cli";
+import {
+	runWingetInstall,
+	WINGET_GH_PACKAGE_ID,
+	WINGET_GIT_PACKAGE_ID,
+} from "./utils/winget-install";
 
 const execFileAsync = promisify(execFile);
 
@@ -55,7 +56,7 @@ async function detectGhCli(): Promise<GhDetectResult> {
 	}
 	const version =
 		gh.versionOutput.split("\n")[0]?.match(/gh version (\S+)/)?.[1] ?? null;
-	const env = withAppToolsOnPath(await getProcessEnvWithShellEnv());
+	const env = await ghToolEnv();
 	const authStatus = (args: string[]) =>
 		execFileAsync(gh.command, ["auth", "status", ...args], {
 			env,
@@ -79,21 +80,12 @@ async function detectGhCli(): Promise<GhDetectResult> {
 	return { installed: true, authenticated, version, path: gh.command };
 }
 
-interface BrewDetectResult {
-	installed: boolean;
-	version: string | null;
-}
-
-async function detectBrew(): Promise<BrewDetectResult> {
-	try {
-		const { stdout } = await execWithShellEnv("brew", ["--version"], {
-			timeout: 5000,
-		});
-		const version = stdout.match(/Homebrew (\S+)/)?.[1] ?? null;
-		return { installed: true, version };
-	} catch {
-		return { installed: false, version: null };
-	}
+function detectBrew() {
+	return detectPackageManager({
+		platform: process.platform,
+		run: async (command, args) =>
+			(await execWithShellEnv(command, args, { timeout: 5000 })).stdout,
+	});
 }
 
 const COMMAND_LINE_TOOLS_INSTALLER_BUNDLE_ID =
@@ -161,17 +153,63 @@ async function installCommandLineToolsOnMac() {
 	return result;
 }
 
-async function installGhWithBrew(signal: AbortSignal): Promise<GhInstallEvent> {
+async function installWithWinget(
+	packageId: string,
+	verifyCommand: string,
+	signal: AbortSignal,
+): Promise<boolean> {
+	return runWingetInstall({
+		packageId,
+		run: (command, args) =>
+			execWithShellEnv(command, args, { timeout: 600_000, signal }),
+		// execWithShellEnv retries with the registry Path, so a tool winget
+		// just put on the user's Path is found without restarting the app.
+		verify: async () => {
+			await execWithShellEnv(verifyCommand, ["--version"], {
+				timeout: 5000,
+			});
+			return true;
+		},
+	});
+}
+
+async function installGhWithPackageManager(
+	signal: AbortSignal,
+): Promise<GhInstallEvent> {
 	try {
-		await execWithShellEnv("brew", ["install", "gh"], {
-			timeout: 600_000,
-			signal,
-		});
+		if (process.platform === "win32") {
+			if (!(await installWithWinget(WINGET_GH_PACKAGE_ID, "gh", signal))) {
+				return { stage: "failed", reason: "install", downloadUrl: null };
+			}
+		} else {
+			await execWithShellEnv("brew", ["install", "gh"], {
+				timeout: 600_000,
+				signal,
+			});
+		}
 		const { version } = await detectGhCli();
 		return { stage: "done", version: version ?? "" };
 	} catch {
 		return { stage: "failed", reason: "install", downloadUrl: null };
 	}
+}
+
+async function installGitWithWinget(
+	emit: (event: GhInstallEvent) => void,
+	signal: AbortSignal,
+): Promise<GhInstallEvent> {
+	emit({ stage: "installing", untimed: true });
+	if (process.platform !== "win32") {
+		return { stage: "failed", reason: "install", downloadUrl: null };
+	}
+	const installed = await installWithWinget(
+		WINGET_GIT_PACKAGE_ID,
+		"git",
+		signal,
+	).catch(() => false);
+	return installed
+		? { stage: "done", version: "" }
+		: { stage: "failed", reason: "install", downloadUrl: null };
 }
 
 async function installGh(
@@ -180,7 +218,7 @@ async function installGh(
 ): Promise<GhInstallEvent> {
 	if (process.platform !== "darwin") {
 		emit({ stage: "installing", untimed: true });
-		return installGhWithBrew(signal);
+		return installGhWithPackageManager(signal);
 	}
 	return installGhCli({
 		binDir: getToolsBinDir(),
@@ -194,6 +232,16 @@ async function installGh(
 type GhInstallUpdate = GhInstallEvent | { stage: "cancelled" };
 
 const ghInstalls = createSingleInstall<GhInstallUpdate>({
+	cancelled: { stage: "cancelled" },
+	failed: { stage: "failed", reason: "install", downloadUrl: null },
+	stall: {
+		event: { stage: "failed", reason: "stalled", downloadUrl: null },
+		afterMs: INSTALL_STALL_MS,
+		isQuiet: (event) => event.stage === "installing" && event.untimed === true,
+	},
+});
+
+const gitInstalls = createSingleInstall<GhInstallUpdate>({
 	cancelled: { stage: "cancelled" },
 	failed: { stage: "failed", reason: "install", downloadUrl: null },
 	stall: {
@@ -235,6 +283,14 @@ export const createSystemRouter = () => {
 		),
 		cancelGhCliInstall: publicProcedure.mutation(() => {
 			ghInstalls.cancel("gh");
+		}),
+		installGit: publicProcedure.subscription(() =>
+			installSubscription<GhInstallUpdate>((listener) =>
+				gitInstalls.join("git", installGitWithWinget, listener),
+			),
+		),
+		cancelGitInstall: publicProcedure.mutation(() => {
+			gitInstalls.cancel("git");
 		}),
 		setUpGhGitCredentials: publicProcedure.mutation(setUpGhGitCredentials),
 		ghAuthLogin: publicProcedure.subscription(() => {

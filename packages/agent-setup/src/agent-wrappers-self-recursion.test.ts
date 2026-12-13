@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTestUserHome } from "./test-home";
 
 // Nothing here runs a wrapper that can resolve to itself: a looping wrapper
 // forks without bound and a timeout on the parent does not stop descendants.
@@ -38,22 +39,18 @@ const WRAPPER_CREATORS = Object.entries(wrappers)
 function generateWrappers(homeDir: string): string {
 	const binDir = path.join(homeDir, "bin");
 	mkdirSync(binDir, { recursive: true });
-	const saved = {
-		SUPERSET_HOME_DIR: process.env.SUPERSET_HOME_DIR,
-		HOME: process.env.HOME,
-	};
+	const savedSupersetHome = process.env.SUPERSET_HOME_DIR;
 	const log = console.log;
 	process.env.SUPERSET_HOME_DIR = homeDir;
-	process.env.HOME = FAKE_HOME;
+	const restoreHome = setTestUserHome(FAKE_HOME);
 	console.log = () => {};
 	try {
 		for (const create of WRAPPER_CREATORS) create();
 	} finally {
 		console.log = log;
-		for (const [key, value] of Object.entries(saved)) {
-			if (value === undefined) delete process.env[key];
-			else process.env[key] = value;
-		}
+		restoreHome();
+		if (savedSupersetHome === undefined) delete process.env.SUPERSET_HOME_DIR;
+		else process.env.SUPERSET_HOME_DIR = savedSupersetHome;
 	}
 	return binDir;
 }

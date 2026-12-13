@@ -10,6 +10,7 @@ import {
 import { CodingAgentSetupRow } from "./components/CodingAgentSetupRow";
 import { GitHubSetupRow } from "./components/GitHubSetupRow";
 import { GitSetupRow } from "./components/GitSetupRow";
+import { WingetGitInstallDialog } from "./components/WingetGitInstallDialog";
 import { useCommandLineToolsInstall } from "./hooks/useCommandLineToolsInstall";
 import { useSetupStepRows } from "./providers/SetupStepRowsProvider";
 import { gitDetectionPolling } from "./utils/gitDetectionPolling";
@@ -46,6 +47,18 @@ function SetupStepPage() {
 	const gitInstall = useCommandLineToolsInstall(
 		gitStatus?.installerRunning ?? false,
 	);
+	const [wingetGitDialogOpen, setWingetGitDialogOpen] = useState(false);
+	const { data: packageManager } = electronTrpc.system.detectBrew.useQuery(
+		undefined,
+		{
+			enabled:
+				rows.git &&
+				gitStatus?.installed === false &&
+				!gitStatus.needsCommandLineTools,
+		},
+	);
+	const wingetAvailable =
+		packageManager?.manager === "winget" && packageManager.installed;
 
 	// gh signed in before git worked has no git credential helper yet.
 	const setUpGhGitCredentials =
@@ -66,7 +79,15 @@ function SetupStepPage() {
 
 	return (
 		<div className="flex flex-col gap-3">
-			{rows.git && <GitSetupRow git={gitStatus} install={gitInstall} />}
+			{rows.git && (
+				<GitSetupRow
+					git={gitStatus}
+					install={gitInstall}
+					onInstallWithWinget={
+						wingetAvailable ? () => setWingetGitDialogOpen(true) : undefined
+					}
+				/>
+			)}
 			{rows.gitHub && (
 				<GitHubSetupRow
 					ref={gitHubRowRef}
@@ -79,6 +100,10 @@ function SetupStepPage() {
 			)}
 			{rows.claude && <CodingAgentSetupRow agent="claude" />}
 			{rows.codex && <CodingAgentSetupRow agent="codex" />}
+			<WingetGitInstallDialog
+				open={wingetGitDialogOpen}
+				onOpenChange={setWingetGitDialogOpen}
+			/>
 			<GitHubCliDialog
 				open={ghDialogStart !== null}
 				startWith={ghDialogStart ?? "auth"}

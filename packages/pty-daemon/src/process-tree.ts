@@ -30,6 +30,8 @@ export interface SignalProcessTreeAndGroupsOptions {
 	signalGroups?: boolean;
 	signalPids?: boolean;
 	excludeCurrentProcessGroup?: boolean;
+	/** Defaults to process.platform; tests pass "win32" to pin the semantics. */
+	platform?: NodeJS.Platform;
 	/**
 	 * Also target live processes whose controlling terminal matches — catches
 	 * descendants that reparented to pid 1 in a new process group but kept
@@ -67,8 +69,11 @@ export function collectProcessSignalTargets(
 ): ProcessSignalTarget[] {
 	if (!isPositiveInteger(rootPid)) return [];
 
+	const platform = options.platform ?? process.platform;
 	const includeRoot = options.includeRoot ?? true;
-	const signalGroups = options.signalGroups ?? true;
+	// Windows has no POSIX process groups; a "pgid" there is just the pid we
+	// already target, and process.kill(-id) is not supported.
+	const signalGroups = options.signalGroups ?? platform !== "win32";
 	const signalPids = options.signalPids ?? true;
 	const excludeCurrentProcessGroup = options.excludeCurrentProcessGroup ?? true;
 	const table = options.table ?? readProcessTable();
@@ -139,9 +144,10 @@ export function signalProcessTargets(
 	targets: ProcessSignalTarget[],
 	signal: NodeJS.Signals,
 	onSignalError?: (error: ProcessSignalError) => void,
+	platform: NodeJS.Platform = process.platform,
 ): void {
 	for (const { target, id } of targets) {
-		signalTarget(target, id, signal, onSignalError);
+		signalTarget(target, id, signal, onSignalError, platform);
 	}
 }
 
@@ -150,13 +156,34 @@ const PS_TABLE_ARGS = ["-axo", "pid=,ppid=,pgid=,tty=,stat="];
 // the read, not wedge the kill chain or the daemon shutdown drain.
 const PS_TIMEOUT_MS = 5_000;
 
-export function readProcessTable(): ProcessInfo[] {
-	const result = spawnSync("ps", PS_TABLE_ARGS, {
-		encoding: "utf8",
-		timeout: PS_TIMEOUT_MS,
-	});
+// Windows has no ps and no process groups. Win32_Process gives the parent
+// chain, and the parent pid stays recorded after the parent exits, so a tree
+// walk from a dead root still finds its descendants.
+const WINDOWS_SHELL = "powershell.exe";
+const WINDOWS_PROCESS_LIST_ARGS = [
+	"-NoProfile",
+	"-NonInteractive",
+	"-Command",
+	'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }',
+];
+
+export function readProcessTable(
+	platform: NodeJS.Platform = process.platform,
+): ProcessInfo[] {
+	const windows = platform === "win32";
+	const result = spawnSync(
+		windows ? WINDOWS_SHELL : "ps",
+		windows ? WINDOWS_PROCESS_LIST_ARGS : PS_TABLE_ARGS,
+		{
+			encoding: "utf8",
+			timeout: PS_TIMEOUT_MS,
+			windowsHide: true,
+		},
+	);
 	if (result.error || result.status !== 0) return [];
-	return parseProcessTable(result.stdout);
+	return windows
+		? parseWindowsProcessTable(result.stdout)
+		: parseProcessTable(result.stdout);
 }
 
 /**
@@ -164,17 +191,46 @@ export function readProcessTable(): ProcessInfo[] {
  * (e.g. "no survivors, stop escalating") must treat null as unknown, never
  * as an empty table.
  */
-export function readProcessTableAsync(): Promise<ProcessInfo[] | null> {
+export function readProcessTableAsync(
+	platform: NodeJS.Platform = process.platform,
+): Promise<ProcessInfo[] | null> {
+	const command = platform === "win32" ? WINDOWS_SHELL : "ps";
+	const args = platform === "win32" ? WINDOWS_PROCESS_LIST_ARGS : PS_TABLE_ARGS;
 	return new Promise((resolve) => {
 		execFile(
-			"ps",
-			PS_TABLE_ARGS,
-			{ encoding: "utf8", timeout: PS_TIMEOUT_MS },
+			command,
+			args,
+			{ encoding: "utf8", timeout: PS_TIMEOUT_MS, windowsHide: true },
 			(error, stdout) => {
-				resolve(error ? null : parseProcessTable(stdout));
+				if (error) return resolve(null);
+				resolve(
+					platform === "win32"
+						? parseWindowsProcessTable(stdout)
+						: parseProcessTable(stdout),
+				);
 			},
 		);
 	});
+}
+
+/**
+ * Parses `"<pid> <ppid>"` lines from the Win32_Process listing. There are no
+ * process groups on Windows, so each row's pgid is its pid; tty is always
+ * absent.
+ */
+export function parseWindowsProcessTable(stdout: string): ProcessInfo[] {
+	return stdout
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.flatMap((line) => {
+			const [pidText, ppidText] = line.split(/\s+/);
+			const pid = Number(pidText);
+			const ppid = Number(ppidText);
+			if (!isPositiveInteger(pid)) return [];
+			if (!Number.isInteger(ppid) || ppid < 0) return [];
+			return [{ pid, ppid, pgid: pid, tty: null }];
+		});
 }
 
 export function parseProcessTable(stdout: string): ProcessInfo[] {
@@ -216,8 +272,9 @@ export function parseProcessTable(stdout: string): ProcessInfo[] {
  */
 export function getProcessGroupAndTty(
 	pid: number,
+	platform: NodeJS.Platform = process.platform,
 ): Promise<{ pgid: number | null; tty: string | null }> {
-	if (!isPositiveInteger(pid))
+	if (!isPositiveInteger(pid) || platform === "win32")
 		return Promise.resolve({ pgid: null, tty: null });
 	return new Promise((resolve) => {
 		execFile(
@@ -269,8 +326,13 @@ export function parseForegroundProcessState(stdout: string): boolean {
  */
 export function hasRunningForegroundProcess(
 	shellPid: number,
+	platform: NodeJS.Platform = process.platform,
 ): Promise<boolean> {
 	if (!isPositiveInteger(shellPid)) return Promise.resolve(false);
+	// ConPTY has no foreground process group to compare against; reporting
+	// "idle" keeps callers from waiting forever on a marker Windows shells
+	// never emit.
+	if (platform === "win32") return Promise.resolve(false);
 
 	return new Promise((resolve) => {
 		execFile(
@@ -325,7 +387,10 @@ function signalTarget(
 	id: number,
 	signal: NodeJS.Signals,
 	onSignalError: SignalProcessTreeAndGroupsOptions["onSignalError"],
+	platform: NodeJS.Platform,
 ): void {
+	// Windows has no process groups and rejects negative pids.
+	if (target === "pgid" && platform === "win32") return;
 	try {
 		process.kill(target === "pgid" ? -id : id, signal);
 	} catch (error) {

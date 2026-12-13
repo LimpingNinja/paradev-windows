@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { isDefaultAppHomeDir } from "@superset/agent-setup/paths";
 import {
 	isPositiveInteger,
+	readProcessTableAsync,
 	signalProcessTreeAndGroups,
 } from "@superset/pty-daemon/process-tree";
 import {
@@ -158,12 +159,24 @@ export function shouldKillStaleDaemonForDev(
 }
 
 /**
+ * True for a Windows named-pipe path. Node's `net` uses the same `path`
+ * option for both, but a pipe is a kernel object: `fs.existsSync` is always
+ * false and there is no file to unlink.
+ */
+export function isNamedPipeSocketPath(value: string): boolean {
+	return /^\\\\[.?]\\pipe\\/i.test(value) || /^\/\/[.?]\/pipe\//i.test(value);
+}
+
+/**
  * Per-instance socket path. **Must stay short** — Darwin's `sun_path`
  * is 104 bytes, and `$SUPERSET_HOME_DIR/host/{orgId}/pty-daemon.sock` blows
  * past that in dev (worktree-relative SUPERSET_HOME_DIR + 36-char UUID), so
  * the socket lives in `os.tmpdir()` under a fixed-length hash. Owner-only
  * file mode (0600, set by the daemon's Server.listen) is the auth boundary;
  * the directory permissions don't matter.
+ *
+ * Windows has no filesystem socket: Node listens on a named pipe, so the
+ * same short hash names `\\.\pipe\superset-ptyd-<hash>`.
  *
  * Any non-default `SUPERSET_HOME_DIR` (dev worktrees, test temp homes)
  * namespaces the socket by home as well as org — two instances of the same
@@ -177,10 +190,6 @@ export function ptyDaemonSocketPath(
 	env: NodeJS.ProcessEnv = process.env,
 ): string {
 	assertIsolatedDaemonNamespaceInTests(env);
-	// A cloud workspace sandbox keeps every per-boot file under one directory
-	// the boot runner clears, so a socket from the previous session never
-	// looks live on a restored disk.
-	if (env.SUPERSET_RUN_DIR) return path.join(env.SUPERSET_RUN_DIR, "ptyd.sock");
 	const home = env.SUPERSET_HOME_DIR;
 	// Hash the RESOLVED home so equivalent spellings of one custom home
 	// (trailing slash, relative segments) land on the same socket.
@@ -189,6 +198,13 @@ export function ptyDaemonSocketPath(
 			? organizationId
 			: `${organizationId}:${path.resolve(home)}`;
 	const shortId = createHash("sha256").update(key).digest("hex").slice(0, 12);
+	if (process.platform === "win32") {
+		return `\\\\.\\pipe\\superset-ptyd-${shortId}`;
+	}
+	// A cloud workspace sandbox keeps every per-boot file under one directory
+	// the boot runner clears, so a socket from the previous session never
+	// looks live on a restored disk.
+	if (env.SUPERSET_RUN_DIR) return path.join(env.SUPERSET_RUN_DIR, "ptyd.sock");
 	return path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`);
 }
 
@@ -294,7 +310,10 @@ export class DaemonSupervisor {
 		await terminateProcessTreeAndGroups(instance.pid, "SIGTERM");
 		removePtyDaemonManifest(organizationId);
 		try {
-			if (fs.existsSync(instance.socketPath)) {
+			if (
+				!isNamedPipeSocketPath(instance.socketPath) &&
+				fs.existsSync(instance.socketPath)
+			) {
 				fs.unlinkSync(instance.socketPath);
 			}
 		} catch {
@@ -1462,7 +1481,11 @@ async function waitForSocket(
 ): Promise<boolean> {
 	const deadline = Date.now() + timeoutMs;
 	while (Date.now() < deadline) {
-		if (fs.existsSync(socketPath)) {
+		// A named pipe has no filesystem entry to stat; connect is the probe.
+		if (
+			isNamedPipeSocketPath(socketPath) ||
+			fs.existsSync(socketPath)
+		) {
 			if (await isSocketConnectable(socketPath, 200)) return true;
 		}
 		await new Promise((r) => setTimeout(r, 50));
@@ -1619,9 +1642,14 @@ async function terminateProcessTreeAndGroups(
 	signal: NodeJS.Signals,
 ): Promise<void> {
 	if (!isPositiveInteger(pid)) return;
-	signalProcessTreeAndGroups(pid, signal);
+	// Windows has no ps: the process table is a PowerShell CIM query. Read it
+	// asynchronously so a terminate never stalls the host-service event loop,
+	// then signal from the snapshot.
+	const table =
+		process.platform === "win32" ? await readProcessTableAsync() : undefined;
+	signalProcessTreeAndGroups(pid, signal, table ? { table } : {});
 	if (await waitForPidExit(pid, DAEMON_TERMINATE_TIMEOUT_MS)) return;
-	signalProcessTreeAndGroups(pid, "SIGKILL");
+	signalProcessTreeAndGroups(pid, "SIGKILL", table ? { table } : {});
 	await waitForPidExit(pid, DAEMON_TERMINATE_TIMEOUT_MS);
 }
 

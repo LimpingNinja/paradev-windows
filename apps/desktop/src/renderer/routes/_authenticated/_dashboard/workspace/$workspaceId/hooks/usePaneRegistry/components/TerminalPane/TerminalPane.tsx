@@ -438,6 +438,14 @@ export function TerminalPane({
 		workspaceHostId !== machineId;
 
 	const sendAttachments = useSendAttachments(workspaceId);
+	const escapeTerminalPaths = useCallback(
+		(paths: string[]) =>
+			shellEscapePaths(
+				paths,
+				terminalRuntimeRegistry.getShellKind(terminalId, terminalInstanceId),
+			),
+		[terminalId, terminalInstanceId],
+	);
 
 	// Fire-and-forget: ship files to the workspace, then paste the paths.
 	const uploadAndPasteFiles = useCallback(
@@ -447,7 +455,7 @@ export function TerminalPane({
 					const paths = await sendAttachments(files);
 					terminalRuntimeRegistry.paste(
 						terminalId,
-						shellEscapePaths(paths),
+						escapeTerminalPaths(paths),
 						terminalInstanceId,
 					);
 				} catch (error) {
@@ -466,7 +474,7 @@ export function TerminalPane({
 				}
 			})();
 		},
-		[terminalId, terminalInstanceId, sendAttachments, t],
+		[terminalId, terminalInstanceId, sendAttachments, escapeTerminalPaths, t],
 	);
 
 	useEffect(() => {
@@ -553,10 +561,10 @@ export function TerminalPane({
 			const paths = files
 				.map((file) => window.webUtils.getPathForFile(file))
 				.filter(Boolean);
-			return paths.length > 0 ? shellEscapePaths(paths) : null;
+			return paths.length > 0 ? escapeTerminalPaths(paths) : null;
 		}
 		const plainText = dataTransfer.getData("text/plain");
-		return plainText ? shellEscapePaths([plainText]) : null;
+		return plainText ? escapeTerminalPaths([plainText]) : null;
 	};
 
 	const handleDragEnter = (event: React.DragEvent) => {
