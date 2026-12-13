@@ -1,0 +1,313 @@
+name: Build Windows desktop and bridge
+
+# Unsigned x64 build. Release-based runs publish after both artifacts upload.
+on:
+  workflow_call:
+    inputs:
+      upstream_tag:
+        description: Published upstream desktop tag, such as desktop-v2.0.16
+        required: true
+        type: string
+      windows_commit:
+        description: Stable Windows integration commit
+        required: true
+        type: string
+      qol_commit:
+        description: QoL branch commit to apply over the Windows patches
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    outputs:
+      upstream_commit: ${{ steps.upstream.outputs.commit }}
+      revision: ${{ steps.upstream.outputs.revision }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      # Disposable profile. Native Windows resolves the home directory from
+      # USERPROFILE, while Bun and Git prefer HOME, so both are set together
+      # with the AppData and Paradev state directories. Tests and the packaged
+      # runtime must never read or write the runner's real profile.
+      - name: Prepare isolated profile
+        run: |
+          $profile = Join-Path $env:RUNNER_TEMP "paradev-profile"
+          $appData = Join-Path $profile "AppData/Roaming"
+          $localAppData = Join-Path $profile "AppData/Local"
+          $supersetHome = Join-Path $profile "superset"
+          foreach ($dir in $profile, $appData, $localAppData, $supersetHome) {
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          }
+          "HOME=$profile" >> $env:GITHUB_ENV
+          "USERPROFILE=$profile" >> $env:GITHUB_ENV
+          "APPDATA=$appData" >> $env:GITHUB_ENV
+          "LOCALAPPDATA=$localAppData" >> $env:GITHUB_ENV
+          "SUPERSET_HOME_DIR=$supersetHome" >> $env:GITHUB_ENV
+
+      - name: Enable long Git paths
+        run: git config --global core.longpaths true
+
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.windows_commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Apply Windows patches to the upstream release
+        if: inputs.upstream_tag != ''
+        id: upstream
+        shell: bash
+        env:
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
+          QOL_COMMIT: ${{ inputs.qol_commit }}
+          # The fork's upstream base before the Windows port commits.
+          WINDOWS_PORT_BASE: f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
+        run: |
+          if [[ ! "$UPSTREAM_TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected an upstream stable desktop release tag"
+            exit 1
+          fi
+          if [[ ! "$WINDOWS_COMMIT" =~ ^[0-9a-f]{40}$ || ( -n "$QOL_COMMIT" && ! "$QOL_COMMIT" =~ ^[0-9a-f]{40}$ ) ]]; then
+            echo "::error::Expected full Windows and QoL commit SHAs"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$WINDOWS_PORT_BASE" "$WINDOWS_COMMIT"
+          patches=$(mktemp -d)
+          trap 'rm -f -- "$patches/windows.patch" "$patches/qol.patch"; rmdir -- "$patches"' EXIT
+
+          create_patch() {
+            git diff --binary --full-index --no-renames "$1" "$2" -- . \
+              ':(exclude).github/workflows/windows-pipeline.yml' \
+              ':(exclude).github/workflows/validate-composition.yml' \
+              ':(exclude)scripts/release/validate-composition.sh' \
+              ':(exclude)scripts/release/plan-windows-builds.test.mjs' \
+              ':(exclude)QoL-Features' \
+              ':(exclude)QoL-History.md' \
+              ':(exclude).github/workflows/build-windows.yml' \
+              ':(exclude).github/workflows/build-upstream-windows.yml' \
+              ':(exclude)scripts/release/plan-windows-builds.mjs' \
+              ':(exclude)scripts/release/publish-windows-build.mjs'
+          }
+          create_patch "$WINDOWS_PORT_BASE" "$WINDOWS_COMMIT" > "$patches/windows.patch"
+          version=${UPSTREAM_TAG#desktop-v}
+          artifact_version=$version
+          if [[ -n "$QOL_COMMIT" ]]; then
+            qol_base=$(git merge-base "$WINDOWS_COMMIT" "$QOL_COMMIT")
+            git merge-base --is-ancestor "$WINDOWS_PORT_BASE" "$qol_base"
+            create_patch "$qol_base" "$QOL_COMMIT" > "$patches/qol.patch"
+            artifact_version="qol-$version"
+          fi
+
+          git fetch --no-tags https://github.com/ParadevAI/Paradev.git "refs/tags/$UPSTREAM_TAG"
+          upstream_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+          git switch --detach "$upstream_commit"
+          # The 2.0.16 tag predates the account label field and the sidebar that displays it.
+          if [[ -n "$QOL_COMMIT" && "$UPSTREAM_TAG" == "desktop-v2.0.16" ]]; then
+            git restore --source="$WINDOWS_PORT_BASE" --staged --worktree -- \
+              packages/host-service/src/trpc/router/usage/types.ts \
+              apps/desktop/src/renderer/routes/_authenticated/_dashboard/components/NavigationRail/components/RailUsage/components/RailUsageRing/RailUsageRing.tsx
+          fi
+          for patch in "$patches/windows.patch" "$patches/qol.patch"; do
+            if [[ -s "$patch" ]] && ! git apply --index --3way "$patch"; then
+              git status --short
+              echo "::error::$(basename "$patch") conflicts with the source for $UPSTREAM_TAG ($upstream_commit)"
+              exit 1
+            fi
+          done
+          echo "commit=$upstream_commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "revision=$artifact_version-r$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "Upstream: $UPSTREAM_TAG ($upstream_commit). Windows integration: $WINDOWS_COMMIT. QoL: ${QOL_COMMIT:-none}." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+
+      - name: Verify the upstream release version
+        if: inputs.upstream_tag != ''
+        env:
+          EXPECTED_VERSION: ${{ steps.upstream.outputs.version }}
+        run: |
+          foreach ($package in @("apps/desktop", "packages/cli", "packages/host-service")) {
+            $version = (Get-Content "$package/package.json" -Raw | ConvertFrom-Json).version
+            if ($version -cne $env:EXPECTED_VERSION) {
+              throw "$package version $version differs from upstream release $env:EXPECTED_VERSION"
+            }
+          }
+
+      - name: Install dependencies
+        run: bun install --frozen --ignore-scripts
+
+      - name: Test renderer build defaults
+        run: bun test apps/desktop/vite/helpers.test.ts
+
+      # Windows: the native @parcel/watcher attach/detach stress test is
+      # skipped because it segfaults on Windows under both Bun and
+      # Electron-as-Node. Windows defaults to chokidar, so the excluded test
+      # covers an adapter that is no longer the production default.
+      - name: Test workspace file operations
+        working-directory: packages/workspace-fs
+        run: bun test src
+
+      # Build the bridge before install:deps. install-app-deps rebuilds
+      # node-pty for Electron's ABI, and build-dist copies the native modules
+      # it finds in the workspace; the standalone bridge needs the Node ABI.
+      - name: Build standalone bridge distribution
+        working-directory: packages/cli
+        env:
+          RELAY_URL: ${{ secrets.RELAY_URL }}
+          SUPERSET_API_URL: ${{ secrets.SUPERSET_API_URL }}
+          SUPERSET_WEB_URL: ${{ secrets.SUPERSET_WEB_URL }}
+          NEXT_PUBLIC_ROOT_DOMAIN: ${{ secrets.NEXT_PUBLIC_ROOT_DOMAIN }}
+        run: bun run build:dist --target=win32-x64
+
+      # smoke-test.ps1 takes an extracted distribution, not the tarball, and
+      # checks the aliases, the bundled Node + native addons, a real ConPTY
+      # spawn and a headless host-service boot. Extract outside the source tree.
+      - name: Smoke test bridge distribution
+        working-directory: packages/cli
+        run: |
+          $dist = Join-Path $env:RUNNER_TEMP "bridge-smoke"
+          if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          tar -xzf dist/superset-win32-x64.tar.gz -C $dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/smoke-test.ps1 -Dist $dist
+
+      # electron-builder install-app-deps compiles node-pty and better-sqlite3
+      # for Electron. Fail fast with a clear message if the image loses the
+      # Visual Studio C++ workload or Python that node-gyp needs.
+      - name: Check native build tools
+        run: |
+          python --version
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install desktop native dependencies
+        working-directory: apps/desktop
+        run: |
+          bun run install:electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run install:deps
+
+      # DESKTOP_DIST_DIR is intentionally unset: compile:app and package both
+      # read the default apps/desktop/dist (derived from `main` in
+      # package.json), and electron-builder always writes
+      # apps/desktop/release, which the upload steps consume.
+      - name: Build unsigned desktop installer
+        working-directory: apps/desktop
+        env:
+          NEXT_PUBLIC_API_URL: ${{ secrets.DESKTOP_API_URL || secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_WEB_URL: ${{ secrets.DESKTOP_WEB_URL || secrets.NEXT_PUBLIC_WEB_URL }}
+          SAZABI_OTLP_URL_HOST_SERVICE: ${{ secrets.SAZABI_OTLP_URL_HOST_SERVICE || 'https://otlp.intake.sazabi.invalid' }}
+          RELAY_URL: ${{ secrets.RELAY_URL }}
+          REALTIME_URL: ${{ secrets.REALTIME_URL }}
+          TARGET_ARCH: x64
+        run: |
+          bun run generate:icons
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run compile:app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run package -- --win nsis --x64 --publish never
+
+      - name: Upload desktop installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.upstream_tag != '' && format('desktop-windows-x64-{0}', steps.upstream.outputs.revision) || 'desktop-windows-x64' }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/latest.yml
+          if-no-files-found: error
+
+      - name: Upload bridge distribution
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.upstream_tag != '' && format('bridge-windows-x64-{0}', steps.upstream.outputs.revision) || 'bridge-windows-x64' }}
+          path: packages/cli/dist/superset-win32-x64.tar.gz
+          if-no-files-found: error
+
+  record:
+    if: inputs.upstream_tag != '' && github.repository == 'LimpingNinja/paradev-windows'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release tooling
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.windows_commit }}
+          persist-credentials: false
+
+      - name: Download desktop build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-windows-x64-${{ needs.build.outputs.revision }}
+          path: release-assets/desktop
+
+      - name: Download bridge build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bridge-windows-x64-${{ needs.build.outputs.revision }}
+          path: release-assets/bridge
+
+      - name: Publish Windows revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
+          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
+          QOL_COMMIT: ${{ inputs.qol_commit }}
+          WINDOWS_REVISION: ${{ needs.build.outputs.revision }}
+        run: |
+          release_url=$(node scripts/release/publish-windows-build.mjs release-assets)
+          echo "[Windows release]($release_url)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record successful upstream build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
+          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
+          QOL_COMMIT: ${{ inputs.qol_commit }}
+        run: |
+          marker="windows-built/stable/$UPSTREAM_TAG/$WINDOWS_COMMIT"
+          if [[ -n "$QOL_COMMIT" ]]; then
+            marker="windows-built/qol/$UPSTREAM_TAG/$WINDOWS_COMMIT/$QOL_COMMIT"
+          fi
+          ref="refs/tags/$marker"
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          existing=$(git ls-remote --refs "$repo_url" "$ref")
+          if [[ -n "$existing" ]]; then
+            echo "$marker already records a successful build"
+            exit 0
+          fi
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$marker" \
+            -f object="${QOL_COMMIT:-$WINDOWS_COMMIT}" \
+            -f type=commit \
+            -f message="Upstream $UPSTREAM_TAG ($UPSTREAM_COMMIT). Windows integration: $WINDOWS_COMMIT. QoL: ${QOL_COMMIT:-none}. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --jq '.sha')
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$tag_sha"; then
+            existing=$(git ls-remote --refs "$repo_url" "$ref")
+            [[ -n "$existing" ]]
+          fi

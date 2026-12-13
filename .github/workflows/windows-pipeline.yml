@@ -1,0 +1,66 @@
+name: Plan and publish Windows releases
+on:
+  workflow_call:
+    inputs:
+      upstream_tag:
+        type: string
+        default: ""
+
+concurrency:
+  group: ${{ github.event_name == 'push' && format('upstream-windows-{0}-{1}', github.ref, github.sha) || 'upstream-windows-releases' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    if: >-
+      github.repository == 'LimpingNinja/paradev-windows' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/windows' || github.ref == 'refs/heads/Paradev-windows-QoL') &&
+      (github.event_name != 'push' || !github.event.deleted)
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.releases.outputs.builds }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: release/windows
+          persist-credentials: false
+
+      - name: Test release selection
+        run: node --test scripts/release/plan-windows-builds.test.mjs
+
+      - name: Plan Windows builds for published desktop releases
+        id: releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.upstream_tag }}
+          FIRST_VERSION: "2.0.16"
+        run: |
+          release_list=$(mktemp)
+          refs=$(mktemp)
+          trap 'rm -f -- "$release_list" "$refs"' EXIT
+          gh api --paginate --slurp 'repos/ParadevAI/Paradev/releases?per_page=100' > "$release_list"
+          git ls-remote --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
+            refs/heads/release/windows refs/heads/Paradev-windows-QoL 'refs/tags/windows-built/*' > "$refs"
+          builds=$(node scripts/release/plan-windows-builds.mjs "$release_list" "$refs")
+          echo "$builds" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: ${{ matrix.channel }} / ${{ matrix.tag }}
+    needs: discover
+    if: needs.discover.outputs.builds != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.builds) }}
+    uses: LimpingNinja/paradev-windows/.github/workflows/build-windows.yml@release/windows
+    with:
+      upstream_tag: ${{ matrix.tag }}
+      windows_commit: ${{ matrix.windows_commit }}
+      qol_commit: ${{ matrix.qol_commit }}
+    permissions:
+      contents: write
