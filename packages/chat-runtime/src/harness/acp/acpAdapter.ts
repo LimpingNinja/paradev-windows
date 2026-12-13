@@ -29,6 +29,7 @@ import { EventQueue } from "../eventQueue";
 import { classifyTurnFailure } from "../turnFailure";
 import type {
 	AdapterEvent,
+	ChatMcpServer,
 	HarnessAdapter,
 	HarnessStartOptions,
 	ResolveAttachment,
@@ -54,7 +55,11 @@ import {
 	isSubagentControlCall,
 	isTerminalAirState,
 } from "./air";
-import { type AcpImageSource, imageSourceOf } from "./imageBlocks";
+import {
+	type AcpImageSource,
+	fileUriOfPath,
+	imageSourceOf,
+} from "./imageBlocks";
 import { imageDimensions } from "./imageDimensions";
 import type {
 	AcpNotification,
@@ -282,6 +287,8 @@ export type AcpAdapterOptions = SpawnAcpOptions & {
 	requestTimeoutMs?: number;
 	startOptionsGraceMs?: number;
 	resolveAttachment?: ResolveAttachment;
+	/** Host-managed plugin MCP servers for a real session; read at start and resume, never for model discovery. */
+	pluginMcpServers?: () => ChatMcpServer[];
 	/** Without it, images the agent sends are dropped. */
 	storeImage?: (
 		image: AcpImageSource,
@@ -604,16 +611,33 @@ export class AcpAdapter implements HarnessAdapter {
 		await this.ensureConnected(cwd);
 		if (!this.client) throw new Error("Agent did not connect");
 		// ACP exposes models on session/new; no prompt or mode change is sent.
-		const response = await this.client.request(
+		const client = this.client;
+		const response = await client.request(
 			"session/new",
 			{ cwd, mcpServers: [] },
 			this.options.startupTimeoutMs ?? STARTUP_TIMEOUT_MS,
 		);
 		const session = acpNewSessionResponseSchema.parse(response);
 		this.sessionId = session.sessionId;
-		this.handleConfigOptions(response);
-		if (this.configOptions.length === 0) await this.awaitStartOptions({});
-		return this.configOptions;
+		try {
+			this.handleConfigOptions(response);
+			if (this.configOptions.length === 0) await this.awaitStartOptions({});
+			return this.configOptions;
+		} finally {
+			// Some agents persist a session at create time, so a discovery
+			// session would outlive this lookup in the agent's own list. Only
+			// the id minted here is deleted, and only where delete is offered.
+			if (this.sessionId === session.sessionId) this.sessionId = null;
+			if (this.supportsSessionCapability("delete")) {
+				await client
+					.request(
+						"session/delete",
+						{ sessionId: session.sessionId },
+						this.requestTimeoutMs(),
+					)
+					.catch(() => null);
+			}
+		}
 	}
 
 	start(startOptions: HarnessStartOptions): AsyncIterable<AdapterEvent> {
@@ -1071,6 +1095,39 @@ export class AcpAdapter implements HarnessAdapter {
 		return parsed.success ? parsed.data.sessionId : null;
 	}
 
+	/** The host's managed MCP servers in ACP wire shape, limited to the transports the agent advertised. */
+	private pluginMcpServers(): unknown[] {
+		const servers = this.options.pluginMcpServers?.() ?? [];
+		const caps = (
+			this.agentCapabilities as {
+				mcpCapabilities?: { http?: boolean; sse?: boolean };
+			}
+		).mcpCapabilities;
+		const named = (entries: Record<string, string>) =>
+			Object.entries(entries).map(([name, value]) => ({ name, value }));
+		return servers.flatMap((server): unknown[] => {
+			if ("command" in server) {
+				return [
+					{
+						name: server.name,
+						command: server.command,
+						args: server.args,
+						env: named(server.env),
+					},
+				];
+			}
+			if (caps?.[server.type] !== true) return [];
+			return [
+				{
+					type: server.type,
+					name: server.name,
+					url: server.url,
+					headers: named(server.headers),
+				},
+			];
+		});
+	}
+
 	/** What `initialize` said this agent can do to a session. */
 	private supportsSessionCapability(name: string): boolean {
 		const caps = this.agentCapabilities.sessionCapabilities;
@@ -1222,6 +1279,7 @@ export class AcpAdapter implements HarnessAdapter {
 			const client = this.client;
 			const startupTimeoutMs =
 				this.options.startupTimeoutMs ?? STARTUP_TIMEOUT_MS;
+			const mcpServers = this.pluginMcpServers();
 
 			let response: unknown;
 			let resumed = false;
@@ -1237,7 +1295,7 @@ export class AcpAdapter implements HarnessAdapter {
 						{
 							sessionId: startOptions.resume.harnessSessionId,
 							cwd: startOptions.cwd,
-							mcpServers: [],
+							mcpServers,
 							...(this.negotiatedVersion >= 2
 								? { replayFrom: { type: "start" } }
 								: {}),
@@ -1261,7 +1319,7 @@ export class AcpAdapter implements HarnessAdapter {
 					console.warn(`[acp] ${resumeMethod} failed`, loadError);
 					response = await client.request(
 						"session/new",
-						{ cwd: startOptions.cwd, mcpServers: [] },
+						{ cwd: startOptions.cwd, mcpServers },
 						startupTimeoutMs,
 					);
 				} finally {
@@ -1276,7 +1334,7 @@ export class AcpAdapter implements HarnessAdapter {
 			} else {
 				response = await client.request(
 					"session/new",
-					{ cwd: startOptions.cwd, mcpServers: [] },
+					{ cwd: startOptions.cwd, mcpServers },
 					startupTimeoutMs,
 				);
 			}
@@ -2914,7 +2972,7 @@ export class AcpAdapter implements HarnessAdapter {
 			}
 			blocks.push({
 				type: "resource_link",
-				uri: `file://${attachment.path}`,
+				uri: fileUriOfPath(attachment.path),
 				name: entry.name,
 				mimeType: attachment.mimeType,
 			});

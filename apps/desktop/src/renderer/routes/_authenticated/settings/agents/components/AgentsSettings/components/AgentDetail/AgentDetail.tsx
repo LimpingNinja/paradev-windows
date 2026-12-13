@@ -38,6 +38,7 @@ import { getHostServiceUnavailableMessage } from "renderer/lib/host-service-unav
 import { AgentAccounts } from "renderer/routes/_authenticated/components/AgentAccounts";
 import { isCodingAgentId } from "renderer/routes/_authenticated/components/CodingAgentSetup";
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
+import { isCliQuotaAgent } from "renderer/utils/usage/cliQuotaProviders";
 import {
 	AgentDetailHeader,
 	AgentLaunchFields,
@@ -45,6 +46,7 @@ import {
 } from "../AgentFormControls";
 import { AgentIconPicker } from "../AgentIconPicker";
 import { AgentInstallRow } from "./components/AgentInstallRow";
+import { CliAgentDetails } from "./components/CliAgentDetails";
 
 interface AgentDetailProps {
 	config: HostAgentConfig;
@@ -295,6 +297,14 @@ export function AgentDetail({
 			/>
 
 			<div className="space-y-6">
+				{isCliQuotaAgent(config.presetId) && config.presetId && (
+					<CliAgentDetails
+						key={config.id}
+						hostUrl={activeHostUrl}
+						agentId={config.id}
+						presetId={config.presetId}
+					/>
+				)}
 				{isCodingAgentId(config.presetId) && (
 					<Section title={t({ message: "Installation" })}>
 						<AgentInstallRow agent={config.presetId} />

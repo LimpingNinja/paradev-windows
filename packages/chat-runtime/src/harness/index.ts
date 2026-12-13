@@ -25,6 +25,7 @@ export { FakeHarness } from "./fake";
 export type {
 	AdapterEvent,
 	AttachmentPart,
+	ChatMcpServer,
 	DiscoverNativeSessionsInput,
 	HarnessAdapter,
 	HarnessStartOptions,

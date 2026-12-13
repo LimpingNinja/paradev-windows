@@ -1,5 +1,5 @@
 import { isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AcpContentBlock } from "../wire";
 
 export type AcpImageSource =
@@ -36,8 +36,28 @@ function localPathOf(uri: unknown): string | null {
 		decodeURIComponent(url.pathname);
 		return fileURLToPath(url);
 	} catch {
-		return null;
+		// Windows fileURLToPath rejects a POSIX file URL with no drive letter,
+		// which agents on other platforms (and WSL) still legitimately send.
+		try {
+			const url = new URL(uri);
+			if (url.protocol !== "file:") return null;
+			if (url.hostname !== "" && url.hostname !== "localhost") return null;
+			const path = decodeURIComponent(url.pathname);
+			if (/^\/[A-Za-z]:\//.test(path)) return path.slice(1);
+			return path.startsWith("/") ? path : null;
+		} catch {
+			return null;
+		}
 	}
+}
+
+export function fileUriOfPath(path: string): string {
+	// A rooted POSIX path is not a Windows path: pathToFileURL would anchor
+	// it on the current drive and point the agent at the wrong file.
+	if (path.startsWith("/") && !/^\/[A-Za-z]:/.test(path)) {
+		return `file://${path.split("/").map(encodeURIComponent).join("/")}`;
+	}
+	return pathToFileURL(path).href;
 }
 
 function nameOf(block: AcpContentBlock): string | undefined {

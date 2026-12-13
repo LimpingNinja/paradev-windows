@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import type { ChatSelections } from "@superset/chat/core";
 import type { Decision, Item } from "@superset/chat/protocol";
 import { AGENT_DEFAULT_MODE, wrapHiddenText } from "@superset/chat/protocol";
-import type { AdapterEvent, ResolveAttachment } from "../types";
+import type { AdapterEvent, ChatMcpServer, ResolveAttachment } from "../types";
 import {
 	AcpAdapter,
 	type AcpAdapterOptions,
@@ -39,6 +39,8 @@ class FakeAcpAgent {
 	chunkMeta: Record<string, unknown> | null = null;
 	/** Session capabilities advertised at initialize; both shipped agents fork. */
 	sessionCapabilities: Record<string, unknown> | null = { fork: {} };
+	/** MCP transports advertised at initialize. */
+	mcpCapabilities: Record<string, unknown> | null = null;
 	/** Replay history with v2's whole-message variants instead of chunks. */
 	wholeMessageReplay = false;
 	replayUpdates: Record<string, unknown>[] | null = null;
@@ -345,6 +347,9 @@ class FakeAcpAgent {
 						...(this.sessionCapabilities
 							? { sessionCapabilities: this.sessionCapabilities }
 							: {}),
+						...(this.mcpCapabilities
+							? { mcpCapabilities: this.mcpCapabilities }
+							: {}),
 					},
 				});
 			} else if (frame.method === "session/new" && this.newSessionError) {
@@ -399,6 +404,8 @@ class FakeAcpAgent {
 				}
 			} else if (frame.method === "session/fork") {
 				this.respond(frame.id as number, { sessionId: "sess-forked" });
+			} else if (frame.method === "session/delete") {
+				this.respond(frame.id as number, {});
 			} else if (resumes && this.loadError) {
 				this.deliver({ jsonrpc: "2.0", id: frame.id, error: this.loadError });
 			} else if (resumes && this.loadFails) {
@@ -590,6 +597,7 @@ function startAdapter(
 		| "startOptionsGraceMs"
 		| "launch"
 		| "protocolVersion"
+		| "pluginMcpServers"
 	> = {},
 ): { adapter: AcpAdapter; events: AdapterEvent[] } {
 	let counter = 0;
@@ -7967,6 +7975,114 @@ it("model discovery reads ACP options without prompting or changing modes", asyn
 	} finally {
 		await adapter.dispose();
 	}
+});
+
+it("deletes its own discovery session when the agent offers delete", async () => {
+	const agent = new FakeAcpAgent();
+	agent.sessionCapabilities = { delete: {} };
+	agent.newSessionConfigOptions = [
+		{
+			id: "model",
+			name: "Model",
+			category: "model",
+			currentValue: "m1",
+			options: [{ value: "m1", name: "M1" }],
+		},
+	];
+	let asked = 0;
+	const adapter = new AcpAdapter({
+		command: "fake",
+		cwd: "/repo",
+		createTransport: (_launch, handlers) => agent.transport(handlers),
+		pluginMcpServers: () => {
+			asked++;
+			return [];
+		},
+	});
+	try {
+		await adapter.discoverModels("/repo");
+		expect(
+			agent.sent.filter((frame) => frame.method).map((frame) => frame.method),
+		).toEqual(["initialize", "session/new", "session/delete"]);
+		const deleted = agent.sent.find(
+			(frame) => frame.method === "session/delete",
+		);
+		expect(deleted?.params).toEqual({ sessionId: "sess-1" });
+		expect(asked).toBe(0);
+	} finally {
+		await adapter.dispose();
+	}
+});
+
+it("sends managed plugin MCP servers on session/new and session/load only", async () => {
+	const servers: ChatMcpServer[] = [
+		{
+			name: "stdio-plugin",
+			command: "plugin-bin",
+			args: ["--serve"],
+			env: { TOKEN: "secret" },
+		},
+		{
+			name: "http-plugin",
+			type: "http" as const,
+			url: "https://plugins.example.test/mcp",
+			headers: { Authorization: "Bearer secret" },
+		},
+		{
+			name: "sse-plugin",
+			type: "sse" as const,
+			url: "https://plugins.example.test/sse",
+			headers: {},
+		},
+	];
+	const wire = [
+		{
+			name: "stdio-plugin",
+			command: "plugin-bin",
+			args: ["--serve"],
+			env: [{ name: "TOKEN", value: "secret" }],
+		},
+		{
+			type: "http",
+			name: "http-plugin",
+			url: "https://plugins.example.test/mcp",
+			headers: [{ name: "Authorization", value: "Bearer secret" }],
+		},
+	];
+	let asked = 0;
+	const pluginMcpServers = () => {
+		asked++;
+		return servers;
+	};
+
+	const fresh = new FakeAcpAgent();
+	fresh.mcpCapabilities = { http: true, sse: false };
+	const started = startAdapter(fresh, undefined, {}, { pluginMcpServers });
+	await flush();
+	const created = fresh.sent.find((frame) => frame.method === "session/new");
+	expect(
+		(created?.params as { mcpServers?: unknown } | undefined)?.mcpServers,
+	).toEqual(wire);
+	await started.adapter.dispose();
+
+	const resumedAgent = new FakeAcpAgent();
+	resumedAgent.mcpCapabilities = { http: true, sse: false };
+	resumedAgent.protocolVersion = 1;
+	const resumed = startAdapter(
+		resumedAgent,
+		"sess-1",
+		{},
+		{ pluginMcpServers },
+	);
+	await flush();
+	const loaded = resumedAgent.sent.find(
+		(frame) => frame.method === "session/load",
+	);
+	expect(
+		(loaded?.params as { mcpServers?: unknown } | undefined)?.mcpServers,
+	).toEqual(wire);
+	await resumed.adapter.dispose();
+	expect(asked).toBe(2);
 });
 
 it("does not prompt a default model when the requested model is unavailable", async () => {

@@ -22,6 +22,7 @@ import {
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
 import { QUOTA_AGENT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
 import { LeaderboardCard } from "../LeaderboardCard";
+import { LocalQuotaSection } from "../LocalQuotaSection";
 import { UsageHistorySection } from "../UsageHistorySection";
 
 export function UsageView({
@@ -147,6 +148,11 @@ export function UsageView({
 			})}
 
 			<UsageHistorySection hostUrl={hostUrl} />
+			<LocalQuotaSection
+				hostUrl={hostUrl}
+				focusedAgent={focusedAgent}
+				hideEmails={hideEmails}
+			/>
 		</div>
 	);
 }

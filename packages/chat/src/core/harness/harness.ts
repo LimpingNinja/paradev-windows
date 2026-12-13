@@ -1,3 +1,19 @@
+import { acpProviders } from "./acpProviders";
+import { nativeProviders } from "./nativeProviders";
+
+export interface CliChatProvider {
+	agent: string;
+	harness: string;
+	label: string;
+	signInCommand: string;
+	legacyFlag?: string;
+	startModes: { modes: readonly ChatStartMode[]; defaultModeId: string };
+}
+export const cliChatProviders: readonly CliChatProvider[] = [
+	...acpProviders,
+	...nativeProviders,
+];
+
 /**
  * Preset id — not a config id — to the harness that runs it as a chat. The two
  * are different spaces: a config id is a per-user UUID, and every lookup here
@@ -7,21 +23,24 @@
  * cannot run is worse than an omission: its terminal is replaced by a chat
  * whose session never starts.
  */
-const ACP_HARNESS_BY_PRESET: Record<string, string> = {
+const CHAT_HARNESS_BY_PRESET: Record<string, string> = {
 	claude: "claude-acp",
 	codex: "codex-acp",
 	agy: "agy-acp",
 	opencode: "opencode-acp",
 	pi: "pi-acp",
 	pdev: "pdev-acp",
+	...Object.fromEntries(cliChatProviders.map((p) => [p.agent, p.harness])),
 };
 
-export type AcpStartMode = { id: string; label: string; fullAccess?: true };
+export type ChatStartMode = { id: string; label: string; fullAccess?: true };
+export type AcpStartMode = ChatStartMode;
 
-const ACP_START_MODES: Record<
+const CHAT_START_MODES: Record<
 	string,
-	{ modes: readonly AcpStartMode[]; defaultModeId: string }
+	{ modes: readonly ChatStartMode[]; defaultModeId: string }
 > = {
+	...Object.fromEntries(cliChatProviders.map((p) => [p.harness, p.startModes])),
 	"claude-acp": {
 		modes: [
 			{ id: "default", label: "Ask for approval" },
@@ -60,11 +79,18 @@ const ACP_START_MODES: Record<
 	},
 };
 
+export function chatStartModes(
+	presetId: string | null | undefined,
+): { modes: readonly ChatStartMode[]; defaultModeId: string } | undefined {
+	const harness = chatHarnessForPreset(presetId);
+	return harness ? CHAT_START_MODES[harness] : undefined;
+}
+
+/** Kept for callers written when every chat ran over ACP. */
 export function acpStartModes(
 	presetId: string | null | undefined,
 ): { modes: readonly AcpStartMode[]; defaultModeId: string } | undefined {
-	const harness = acpHarnessForPreset(presetId);
-	return harness ? ACP_START_MODES[harness] : undefined;
+	return chatStartModes(presetId);
 }
 
 /** Harness ids from before ACP, still on old sessions. Display only. */
@@ -73,16 +99,32 @@ const LEGACY_PRESET_BY_HARNESS: Record<string, string> = {
 	codex: "codex",
 };
 
+export function chatHarnessForPreset(
+	presetId: string | null | undefined,
+): string | undefined {
+	return presetId ? CHAT_HARNESS_BY_PRESET[presetId] : undefined;
+}
+
+/** Kept for callers written when every chat ran over ACP. */
 export function acpHarnessForPreset(
 	presetId: string | null | undefined,
 ): string | undefined {
-	return presetId ? ACP_HARNESS_BY_PRESET[presetId] : undefined;
+	return chatHarnessForPreset(presetId);
 }
 
-export function presetForAcpHarness(harness: string): string | undefined {
-	return Object.entries(ACP_HARNESS_BY_PRESET).find(
+export function presetForChatHarness(harness: string): string | undefined {
+	return Object.entries(CHAT_HARNESS_BY_PRESET).find(
 		([, candidate]) => candidate === harness,
 	)?.[0];
+}
+
+/** Kept for callers written when every chat ran over ACP. */
+export function presetForAcpHarness(harness: string): string | undefined {
+	return presetForChatHarness(harness);
+}
+
+export function isChatHarness(harness: string): boolean {
+	return presetForChatHarness(harness) !== undefined;
 }
 
 /**
@@ -90,5 +132,5 @@ export function presetForAcpHarness(harness: string): string | undefined {
  * deciding what to open as a chat: an old harness cannot be driven like one.
  */
 export function presetForAnyHarness(harness: string): string | undefined {
-	return presetForAcpHarness(harness) ?? LEGACY_PRESET_BY_HARNESS[harness];
+	return presetForChatHarness(harness) ?? LEGACY_PRESET_BY_HARNESS[harness];
 }

@@ -1,6 +1,13 @@
+import { cliChatProviders } from "@superset/chat/core";
 import { envOverlayPrefix } from "@superset/shared/agent-prompt-launch";
 
 const LOGINS: Record<string, { command: string; profileEnv?: string }> = {
+	...Object.fromEntries(
+		cliChatProviders.map((provider) => [
+			provider.agent,
+			{ command: provider.signInCommand },
+		]),
+	),
 	claude: { command: "claude auth login", profileEnv: "CLAUDE_CONFIG_DIR" },
 	codex: { command: "codex login", profileEnv: "CODEX_HOME" },
 	opencode: { command: "opencode auth login" },

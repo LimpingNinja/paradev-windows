@@ -2,7 +2,28 @@ import { describe, expect, it } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { imageSourceOf, withoutImageData } from "./imageBlocks";
+import { fileUriOfPath, imageSourceOf, withoutImageData } from "./imageBlocks";
+
+describe("file paths in either spelling", () => {
+	it("keeps a POSIX file URL a POSIX path, as Windows fileURLToPath refuses it", () => {
+		expect(
+			imageSourceOf({
+				type: "resource_link",
+				uri: "file://localhost/tmp/shots/home.png",
+			}),
+		).toEqual({
+			kind: "file",
+			mimeType: "image/png",
+			path: "/tmp/shots/home.png",
+		});
+	});
+
+	it("does not anchor a POSIX path on the current drive", () => {
+		expect(fileUriOfPath("/tmp/notes file.md")).toBe(
+			"file:///tmp/notes%20file.md",
+		);
+	});
+});
 
 describe("imageSourceOf", () => {
 	it("decodes an image block into bytes", () => {

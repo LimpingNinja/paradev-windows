@@ -19,10 +19,11 @@ import {
 	uniqueModels,
 } from "@superset/shared/agent-models";
 import { eq } from "drizzle-orm";
-import { acpHarnessForPreset } from "../chat-v3/acpCatalogue";
+import { ACP_HARNESSES, chatHarnessForPreset } from "../chat-v3/acpCatalogue";
 import { acpHarnessFactory } from "../chat-v3/acpHarnesses";
 import { type AcpLaunch, resolveAcpLaunch } from "../chat-v3/acpLaunch";
 import { agentCliCommand } from "../chat-v3/agentCli";
+import { nativeHarnesses } from "../chat-v3/nativeHarnesses";
 import type { HostDb } from "../db";
 import { workspaces } from "../db/schema";
 import { getProjectIncludingDeleted } from "../projects/local-project-store";
@@ -82,7 +83,7 @@ async function context(
 		}),
 		...agentLaunchEnv(db, config),
 	};
-	const harness = acpHarnessForPreset(presetId);
+	const harness = chatHarnessForPreset(presetId);
 	const options = {
 		harness: harness ?? "",
 		cwd,
@@ -91,7 +92,7 @@ async function context(
 		agentConfigId: config.id,
 	};
 	const launch: AcpLaunch | undefined =
-		surface === "chat" && harness
+		surface === "chat" && harness && harness in ACP_HARNESSES
 			? await resolveAcpLaunch(db, options, projectId, signal)
 			: undefined;
 	const command = launch?.command ?? agentCliCommand(config.command, env);
@@ -153,11 +154,11 @@ function fromConfigOptions(options: SessionConfigOption[]): Discovered {
 	};
 }
 
-async function fromAcp(
-	adapter: Pick<
-		ReturnType<typeof createAcpAdapter>,
-		"discoverModels" | "dispose"
-	>,
+async function fromAdapter(
+	adapter: {
+		discoverModels?(cwd: string): Promise<SessionConfigOption[]>;
+		dispose(): Promise<void>;
+	},
 	cwd: string,
 	signal: AbortSignal,
 ): Promise<Discovered> {
@@ -180,7 +181,11 @@ async function discover(
 	signal: AbortSignal,
 ): Promise<Discovered> {
 	const command = agentCliCommand(ctx.config.command, ctx.env);
-	const harness = acpHarnessForPreset(ctx.presetId);
+	const harness = chatHarnessForPreset(ctx.presetId);
+	if (surface === "chat" && harness) {
+		const native = nativeHarnesses(db, async () => null).get(harness);
+		if (native) return fromAdapter(native(ctx.options), ctx.cwd, signal);
+	}
 	if (surface === "chat" && harness && ctx.launch) {
 		const adapter = acpHarnessFactory(
 			harness,
@@ -193,11 +198,11 @@ async function discover(
 			},
 		)?.(ctx.options);
 		if (!adapter) throw new NoModelListing();
-		return fromAcp(adapter, ctx.cwd, signal);
+		return fromAdapter(adapter, ctx.cwd, signal);
 	}
 	const listing = getAgentModelListing(ctx.presetId);
 	if (surface === "terminal" && listing?.via === "acp")
-		return fromAcp(
+		return fromAdapter(
 			createAcpAdapter({
 				command,
 				args: [...listing.args],
@@ -316,7 +321,7 @@ export async function primeLaunchCatalog(
 	if (!config || hasTerminalCatalog(db, config.id)) return;
 	if (
 		launch.surface === "chat" &&
-		acpHarnessForPreset(chatLaunchPresetId(config))
+		chatHarnessForPreset(chatLaunchPresetId(config))
 	)
 		return;
 	const presetId = resolveAgentLaunchPresetId(config.presetId, config.command);

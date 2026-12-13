@@ -1,3 +1,4 @@
+import { cliChatProviders } from "@superset/chat/core";
 import { resolveAgentLaunchPresetId } from "@superset/shared/agent-models";
 import { asc, eq } from "drizzle-orm";
 import type { HostDb } from "../db";
@@ -118,7 +119,9 @@ export function chatLaunchPresetId(
 	const executable = (commandToken.split(/[\\/]/).pop() ?? "")
 		.toLowerCase()
 		.replace(/\.exe$/, "");
-	return executable === "claude" || executable === "codex"
+	return executable === "claude" ||
+		executable === "codex" ||
+		cliChatProviders.some((p) => p.agent === executable)
 		? executable
 		: launchPresetId;
 }
