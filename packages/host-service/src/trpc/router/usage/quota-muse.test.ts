@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { mapMuseUsage } from "./quota-muse";
+import { cliChatProviders } from "@superset/chat/core";
+import { quotaInput, requestedCliReaders } from "./cli-quota";
+import { fetchMuseAccounts, mapMuseUsage } from "./quota-muse";
 
 describe("mapMuseUsage", () => {
 	it("maps the live CLI allowance to current and weekly windows", () => {
@@ -54,4 +56,17 @@ describe("mapMuseUsage", () => {
 		expect(mapMuseUsage(null)).toBeNull();
 		expect(mapMuseUsage("usage")).toBeNull();
 	});
+});
+
+it("reads Muse quota through its own legacy flag and the shared flag", () => {
+	const provider = cliChatProviders.find((entry) => entry.agent === "muse");
+	expect(provider?.label).toBe("Muse Code");
+	expect(provider?.legacyFlag).toBe("includeMuse");
+	expect(requestedCliReaders(quotaInput.parse({ includeMuse: true }))).toEqual([
+		fetchMuseAccounts,
+	]);
+	expect(
+		requestedCliReaders(quotaInput.parse({ includeCliAgents: true })),
+	).toContain(fetchMuseAccounts);
+	expect(requestedCliReaders(undefined)).not.toContain(fetchMuseAccounts);
 });
