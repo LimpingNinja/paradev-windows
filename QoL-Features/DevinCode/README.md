@@ -6,10 +6,11 @@ Ask Devin to walk you through a project, then open a file it mentions alongside 
 
 ## Start a chat
 
-1. Install the Devin CLI on the machine that runs your workspace. Run `devin --version` and `devin auth login` there. This build was tested with CLI 3000.15.14 on Windows x64.
-2. In Paradev Settings, turn on **Open agents in chat**. In **Agents → Devin**, check the account, search the models available to you, and see their reasoning levels.
-3. Open **New Workspace** or a new chat and choose **Devin** in the model picker. Start with **Ask** if you want to review actions as you go. You can also choose **Code**, **Smart**, **Plan**, or **Bypass Permissions**. The last option lets Devin run tools without waiting for approval.
-4. Try asking “Where does this project load its settings? Show me the files before making changes.”
+1. Install the Devin CLI on the machine that runs your workspace. Run `devin --version` and `devin auth login` there.
+2. Download the `devin-<version>.pack.json` asset from the QoL release and open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, and approve only a pack you trust: its worker runs with your operating system account’s permissions. Then stage and install it.
+3. In Paradev Settings, turn on **Open agents in chat**. In **Agents → Devin**, check the account, search the models available to you, and see their reasoning levels.
+4. Open **New Workspace** or a new chat and choose **Devin** in the model picker. Start with **Ask** if you want to review actions as you go. You can also choose **Code**, **Smart**, **Plan**, or **Bypass Permissions**. The last option lets Devin run tools without waiting for approval.
+5. Try asking “Where does this project load its settings? Show me the files before making changes.”
 
 ![Devin settings showing daily and weekly limits, a searchable model list, reasoning levels, and permission modes](screenshots/agents-settings.png)
 
@@ -40,7 +41,9 @@ New and resumed Devin and Muse chats pick up enabled [Paradev plugin tools](../.
 
 Muse asks before enabling plugins because workspace trust also loads the project’s rules and skills. Choose **Continue without plugins** to keep chatting without granting trust. Reopen a stopped session after changing your enabled plugins.
 
-## Add Devin to your own build
+## Build Devin in instead (compiled route)
+
+The branch below compiles Devin into Paradev. For the downloadable pack, use the import step above. To make your own provider, start from `provider-author-kit.zip`.
 
 [feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/908122aed4d36637f170c391561b65e8c464c0b2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...908122aed4d36637f170c391561b65e8c464c0b2)
 
@@ -53,6 +56,6 @@ git merge --no-ff FETCH_HEAD
 
 Build the desktop and host service together. To include Windows, repeat the merge with `feat/windows` and use the [Windows build instructions](../../apps/desktop/BUILDING.md#windows-x64-local-build).
 
-See the [ACP adapter](../../packages/chat-runtime/src/harness/acp/acpAdapter.ts), [Devin model catalog](../../packages/host-service/src/model-catalog/devin.ts) and [plugin server configuration](../../packages/host-service/src/chat-v3/pluginMcpServers.ts).
+See the [ACP adapter](../../packages/chat-runtime/src/harness/acp/acpAdapter.ts), the packaged [Devin provider](../../providers/devin/README.md) and its [model catalog](../../providers/devin/src/models.ts).
 
 [Back to QoL history](../../QoL-History.md)

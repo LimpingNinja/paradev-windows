@@ -1,0 +1,19 @@
+- [Muse Code native chat](./MuseCode/README.md) as an installed provider package.
+- [Devin Code native chat](./DevinCode/README.md) as an installed provider package.
+- Devin Fusion with separate lead model, reasoning effort and sidekick selection.
+- Import a `.pack.json` provider package in **Settings → Agents → Chat Agent Marketplace → Import provider package**, after reviewing its publisher, digest and requested access.
+- Install, update, roll back, disable or remove chat providers without rebuilding Paradev. Running chats keep the version they started with.
+- Signed packs and catalogs with publisher trust, separate from one-machine approval of an unsigned local pack.
+- `provider-author-kit.zip` with the SDK and an example provider for building packs without a Paradev checkout.
+- Plain ACP provider packages that run a standard ACP command with no Paradev worker.
+- Enabled Paradev plugin tools in Muse and Devin chats. Muse asks for workspace trust first.
+- Chat approvals, permission modes and provider-specific controls, including Codex Fast Mode.
+- Image and file attachments, with a linked file when the model cannot accept an inline image.
+- Recovery for interrupted chats, including restored unsent prompts and a clear notice when a chat is blocked.
+- Native subagent activity in Muse and Devin chats.
+- [Cross-provider delegation](../docs/agent-tooling.md#cross-provider-subagents) with clickable child transcripts, a link back to the parent, and completion notifications.
+- Sidebar quota rings with reset times. Temporary refresh failures keep the last successful reading for the same account.
+- Provider models, sign-in state and usage or token history in Agents and Usage settings, where the provider reports it.
+- **Chat Agents** and **Console-only Agents** sections in Settings, with a shortcut to add a custom console agent.
+- Local CLI commands for provider packages and delegated child chats. See [downloadable chat providers](../docs/agent-tooling.md#downloadable-chat-providers).
+- Shared chat core: provider registration, plugin tool transport, model discovery and quota views.

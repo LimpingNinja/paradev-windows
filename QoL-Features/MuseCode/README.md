@@ -7,9 +7,10 @@ Choose **Muse Code** in the model picker to work with Muse in the same window as
 ## Start a conversation
 
 1. Install Muse Code **1.4.28 or later** on the machine that runs the workspace. Run `muse --version` there and sign in with `muse login`.
-2. In Paradev Settings, turn on **Open agents in chat**. You can still use the terminal for individual sessions.
-3. Open **Settings → Agents → Muse Code**. Check the default model and the reasoning levels available for each model. A saved configuration can use its own label and environment.
-4. Open **New Workspace**, pick a project, and choose **Muse Code** in the model picker. Try asking “Which files handle a new workspace, and how do they fit together?”
+2. Download the `muse-<version>.pack.json` asset from the QoL release and open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, and approve only a pack you trust: its worker runs with your operating system account’s permissions. Then stage and install it.
+3. In Paradev Settings, turn on **Open agents in chat**. You can still use the terminal for individual sessions.
+4. Open **Settings → Agents → Muse Code**. Check the default model and the reasoning levels available for each model. A saved configuration can use its own label and environment.
+5. Open **New Workspace**, pick a project, and choose **Muse Code** in the model picker. Try asking “Which files handle a new workspace, and how do they fit together?”
 
 ![The Agents panel with Muse usage, the default model, and reasoning levels for Wonder, Ember, and Spark](screenshots/agents-and-models.png)
 
@@ -35,7 +36,9 @@ Turn on **Show quota rings on sidebar** in Usage settings. Hover over the Muse r
 
 ![Muse sidebar ring showing the current window, weekly usage, and reset times](screenshots/sidebar-usage.png)
 
-## Add Muse Code to your own build
+## Build Muse Code in instead (compiled route)
+
+The branch below compiles Muse into Paradev. For the downloadable pack, use the import step above. To make your own provider, start from `provider-author-kit.zip`.
 
 [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/102cc29a8bb5549aafefde6e71188eff846b38c2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...102cc29a8bb5549aafefde6e71188eff846b38c2)
 
@@ -48,6 +51,6 @@ git merge --no-ff FETCH_HEAD
 
 Build the desktop and host service together. To include Windows, repeat the merge with `feat/windows` and use the [Windows build instructions](../../apps/desktop/BUILDING.md#windows-x64-local-build).
 
-The [Muse adapter](../../packages/chat-runtime/src/harness/muse) runs `muse serve` over MSP. It shares the [JSON-RPC transport](../../packages/chat-runtime/src/harness/stdioRpc) and [managed plugin support](../../docs/plugins.md#muse-and-devin-chat) with other chat providers.
+The packaged [Muse provider](../../providers/muse/README.md) runs `muse serve` over MSP in its own worker. It shares the [JSON-RPC transport](../../packages/chat-runtime/src/harness/stdioRpc) and [managed plugin support](../../docs/plugins.md#muse-and-devin-chat) with other chat providers.
 
 [Back to QoL history](../../QoL-History.md)
