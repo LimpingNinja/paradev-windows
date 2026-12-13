@@ -49,7 +49,7 @@ export const Muse: Story = {
 	},
 	play: async ({ canvasElement, args }) => {
 		const ring = within(canvasElement).getByRole("button", {
-			name: "Muse quota used: Current window 12%, Weekly 34%. Open usage settings",
+			name: "Muse Code quota used: Current window 12%, Weekly 34%. Open usage settings",
 		});
 		await userEvent.click(ring);
 		await expect(args.onOpen).toHaveBeenCalledOnce();
