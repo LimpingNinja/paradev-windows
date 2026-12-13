@@ -7274,6 +7274,48 @@ describe("AcpAdapter attachments", () => {
 		]);
 	});
 
+	it("links an image the current model cannot take as a block", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			{
+				id: "model",
+				name: "Model",
+				category: "model",
+				currentValue: "text-only",
+				options: [
+					{
+						value: "text-only",
+						name: "Text only",
+						_meta: { "cognition.ai/supportsImages": false },
+					},
+				],
+			},
+		];
+		const { adapter } = startWith(agent, async () => ({
+			path: "/tmp/shot.png",
+			mimeType: "image/png",
+			data: "YmFzZTY0",
+		}));
+		await flush();
+		adapter.prompt([
+			{
+				type: "attachment",
+				attachmentId: "a3",
+				name: "shot.png",
+				mimeType: "image/png",
+			},
+		]);
+		await flush();
+		expect(promptBlocks(agent)).toEqual([
+			{
+				type: "resource_link",
+				uri: "file:///tmp/shot.png",
+				name: "shot.png",
+				mimeType: "image/png",
+			},
+		]);
+	});
+
 	it("names an attachment it could not read", async () => {
 		const agent = new FakeAcpAgent();
 		const { adapter, events } = startWith(agent, async () => null);

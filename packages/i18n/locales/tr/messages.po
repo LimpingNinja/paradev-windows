@@ -11783,6 +11783,10 @@ msgstr "Düzen"
 msgid "Lead"
 msgstr "Lider"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Ana model"
+
 msgid "Leaderboard"
 msgstr "Lider tablosu"
 
@@ -20005,6 +20009,10 @@ msgstr "Kenar çubuğu sırası"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Bir uygulama güncellemesi kurulmaya hazır olduğunda gösterilen kenar çubuğu rozeti"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Yardımcı model"
 
 msgid "Sign in"
 msgstr "Oturum aç"

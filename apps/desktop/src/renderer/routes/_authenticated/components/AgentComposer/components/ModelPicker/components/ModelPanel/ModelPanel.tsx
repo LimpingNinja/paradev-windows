@@ -29,6 +29,11 @@ import {
 	useFavoriteModels,
 } from "../../hooks/useFavoriteModels";
 import type { AgentSwitcher } from "../../types";
+import {
+	type FusionPair,
+	fusionFilterOptions,
+	parseFusionPair,
+} from "../../utils/fusionPairs";
 
 type Row = {
 	presetId: string;
@@ -77,6 +82,8 @@ export function ModelPanel({
 	const [tab, setTab] = useState(currentPresetId);
 	const [provider, setProvider] = useState("");
 	const [showAllModels, setShowAllModels] = useState(false);
+	const [fusionLead, setFusionLead] = useState("");
+	const [fusionSidekick, setFusionSidekick] = useState("");
 	const { favorites, toggle } = useFavoriteModels();
 	const listRef = useRef<HTMLDivElement>(null);
 
@@ -214,9 +221,34 @@ export function ModelPanel({
 					},
 				).length > 0,
 		);
-	const matches = matchingRows(showAllModels);
+	const fusionById = new Map<string, FusionPair>();
+	for (const row of rows) {
+		const pair = parseFusionPair(row.id, row.label);
+		if (pair) fusionById.set(pair.id, pair);
+	}
+	const fusionPairs = [...fusionById.values()];
+	const activeFusionLead = fusionPairs.some((pair) => pair.lead === fusionLead)
+		? fusionLead
+		: "";
+	const activeFusionSidekick = fusionPairs.some(
+		(pair) => pair.sidekick === fusionSidekick,
+	)
+		? fusionSidekick
+		: "";
+	const searched = matchingRows(showAllModels);
+	const matches =
+		activeFusionLead || activeFusionSidekick
+			? searched.filter((row) => {
+					const pair = row.id ? fusionById.get(row.id) : undefined;
+					return (
+						pair != null &&
+						(!activeFusionLead || pair.lead === activeFusionLead) &&
+						(!activeFusionSidekick || pair.sidekick === activeFusionSidekick)
+					);
+				})
+			: searched;
 	const hasHiddenModels =
-		!showAllModels && matchingRows(true).length > matches.length;
+		!showAllModels && matchingRows(true).length > searched.length;
 	const starred = onFavoritesTab ? [] : matches.filter(isFavorite);
 	const rest = onFavoritesTab
 		? matches
@@ -246,6 +278,8 @@ export function ModelPanel({
 		setShowAllModels(false);
 		listRef.current?.scrollTo({ top: 0 });
 		setProvider("");
+		setFusionLead("");
+		setFusionSidekick("");
 		setQuery("");
 	};
 	const cycleTab = (direction: 1 | -1) => {
@@ -290,6 +324,7 @@ export function ModelPanel({
 	};
 
 	const renderRow = (row: Row, index: number) => {
+		const pair = row.id ? fusionById.get(row.id) : undefined;
 		const favorited = isFavorite(row);
 		const selected =
 			row.presetId === currentPresetId &&
@@ -297,17 +332,26 @@ export function ModelPanel({
 		return (
 			<DropdownMenuItem
 				aria-current={selected ? "true" : undefined}
-				className={cn(MENU_ROW_CLASS, "pr-1")}
+				className={cn(MENU_ROW_CLASS, "pr-1", pair && "h-auto py-1.5")}
 				key={rowKey(row)}
 				onSelect={() => pickRow(row)}
-				title={row.description}
+				title={row.description ?? row.label}
 			>
-				<span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-					<span className="truncate">{row.label}</span>
-					{row.hint ? (
-						<span className="truncate text-muted-foreground">{row.hint}</span>
-					) : null}
-				</span>
+				{pair ? (
+					<span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-4 wrap-anywhere">
+						<span>{pair.lead}</span>
+						<span className="text-xs text-muted-foreground">
+							+ {pair.sidekick}
+						</span>
+					</span>
+				) : (
+					<span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+						<span className="truncate">{row.label}</span>
+						{row.hint ? (
+							<span className="truncate text-muted-foreground">{row.hint}</span>
+						) : null}
+					</span>
+				)}
 				{row.agentLabel ? (
 					<span className="max-w-24 shrink-0 truncate text-[11px] text-muted-foreground">
 						{row.agentLabel}
@@ -459,6 +503,83 @@ export function ModelPanel({
 					))}
 				</div>
 			) : null}
+			{fusionPairs.length > 1 && !onFavoritesTab
+				? (
+						[
+							{
+								key: "lead",
+								label: t({ message: "Lead", context: "Fusion model role" }),
+								value: activeFusionLead,
+								options: fusionFilterOptions(fusionPairs, {
+									sidekick: activeFusionSidekick || undefined,
+								}).leads,
+								onChange: (value: string) => {
+									setFusionLead(value);
+									if (
+										activeFusionSidekick &&
+										!fusionPairs.some(
+											(pair) =>
+												pair.lead === value &&
+												pair.sidekick === activeFusionSidekick,
+										)
+									) {
+										setFusionSidekick("");
+									}
+								},
+							},
+							{
+								key: "sidekick",
+								label: t({ message: "Sidekick", context: "Fusion model role" }),
+								value: activeFusionSidekick,
+								options: fusionFilterOptions(fusionPairs, {
+									lead: activeFusionLead || undefined,
+								}).sidekicks,
+								onChange: (value: string) => {
+									setFusionSidekick(value);
+									if (
+										activeFusionLead &&
+										!fusionPairs.some(
+											(pair) =>
+												pair.sidekick === value &&
+												pair.lead === activeFusionLead,
+										)
+									) {
+										setFusionLead("");
+									}
+								},
+							},
+						] as const
+					).map((group) => (
+						<div
+							className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-1.5 py-1"
+							key={group.key}
+						>
+							<span className="shrink-0 px-0.5 text-[11px] text-muted-foreground/70">
+								{group.label}
+							</span>
+							{["", ...group.options].map((value) => (
+								<button
+									aria-pressed={group.value === value}
+									className={cn(
+										"shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap",
+										group.value === value
+											? "bg-accent text-accent-foreground"
+											: "text-muted-foreground hover:text-foreground",
+									)}
+									key={value || "all"}
+									onClick={() => {
+										group.onChange(value);
+										searchRef.current?.focus();
+									}}
+									tabIndex={-1}
+									type="button"
+								>
+									{value || t({ message: "All" })}
+								</button>
+							))}
+						</div>
+					))
+				: null}
 			<div
 				className="max-h-[200px] min-h-20 overflow-y-auto overscroll-contain p-1"
 				ref={listRef}

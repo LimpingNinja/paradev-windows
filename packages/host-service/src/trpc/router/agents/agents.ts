@@ -98,8 +98,19 @@ export function buildAgentCommandString(
 		? buildForkArgv(config.forkArgs, options.forkSessionId)
 		: [];
 	const baseArgv = [...modelArgs, ...resumeArgv, ...forkArgv];
+	const overrides = new Set(
+		config.presetId === "devin"
+			? ["--model", "--permission-mode"].filter((flag) =>
+					modelArgs.includes(flag),
+				)
+			: [],
+	);
+	const args = config.args.filter((arg, index, saved) => {
+		const flag = arg.split("=", 1)[0] ?? arg;
+		return !overrides.has(flag) && !overrides.has(saved[index - 1] ?? "");
+	});
 	const withCommand = (argv: string[]) =>
-		[agentCommandText(config.command, config.args), buildArgvCommand(argv)]
+		[agentCommandText(config.command, args), buildArgvCommand(argv)]
 			.filter(Boolean)
 			.join(" ");
 
@@ -817,8 +828,9 @@ export function chatLaunchTarget(
 }
 
 /**
- * A custom agent that runs the `claude` or `codex` CLI, typically with its own
- * account env, can chat as that agent. Terminal launches keep its preset.
+ * A custom agent that runs the `claude`, `codex`, or `devin` CLI, typically
+ * with its own account env, can chat as that agent. Terminal launches keep
+ * its preset.
  * A chat takes only the config's env: its args and executable path apply to
  * terminal launches, and the chat runs the CLI the ACP harness resolves.
  */

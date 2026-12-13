@@ -11783,6 +11783,10 @@ msgstr "Layout"
 msgid "Lead"
 msgstr "Leitung"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Hauptmodell"
+
 msgid "Leaderboard"
 msgstr "Leaderboard"
 
@@ -20005,6 +20009,10 @@ msgstr "Reihenfolge der Seitenleiste"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Pille in der Seitenleiste, wenn ein App-Update installiert werden kann"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Assistenzmodell"
 
 msgid "Sign in"
 msgstr "Anmelden"

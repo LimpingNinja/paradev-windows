@@ -11783,6 +11783,10 @@ msgstr "Układ"
 msgid "Lead"
 msgstr "Lider"
 
+msgctxt "Fusion model role"
+msgid "Lead"
+msgstr "Model główny"
+
 msgid "Leaderboard"
 msgstr "Ranking"
 
@@ -20005,6 +20009,10 @@ msgstr "Kolejność paska bocznego"
 
 msgid "Sidebar pill shown when an app update is ready to install"
 msgstr "Plakietka na pasku bocznym, gdy aktualizacja aplikacji jest gotowa do instalacji"
+
+msgctxt "Fusion model role"
+msgid "Sidekick"
+msgstr "Model pomocniczy"
 
 msgid "Sign in"
 msgstr "Zaloguj się"

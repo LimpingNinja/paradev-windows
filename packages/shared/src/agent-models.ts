@@ -132,6 +132,19 @@ const CURSOR_OTHER_GROUP = "Other";
 
 export const AGENT_MODEL_SUPPORT: readonly AgentModelSupport[] = [
 	{
+		presetId: "devin",
+		modelFlag: "--model",
+		models: [
+			{ id: "adaptive", label: "Adaptive" },
+			{ id: "swe-2-1-medium", label: "SWE-2.1" },
+			{ id: "swe-2-high", label: "SWE-2" },
+			{ id: "swe-2-flash-medium", label: "SWE-2 Flash" },
+			{ id: "claude-fable-5-2-medium", label: "Claude Fable 5.2" },
+			{ id: "claude-opus-5-5-medium", label: "Claude Opus 5.5" },
+			{ id: "gpt-6-3-astra-medium", label: "GPT-6.3 Astra" },
+		],
+	},
+	{
 		presetId: "claude",
 		modelFlag: "--model",
 		models: [
@@ -627,6 +640,40 @@ const PI_THINKING_LEVELS: AgentModelOption[] = [
  */
 export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
 	{
+		presetId: "devin",
+		effortFlag: null,
+		efforts: [
+			{ id: "none", label: "None" },
+			{ id: "minimal", label: "Minimal" },
+			{ id: "low", label: "Low" },
+			{ id: "medium", label: "Medium" },
+			{ id: "high", label: "High" },
+			{ id: "xhigh", label: "XHigh" },
+			{ id: "max", label: "Max" },
+		],
+		modelVariants: {
+			"swe-2-1-medium": cursorEffortVariants("swe-2-1", CURSOR_CLAUDE_LEVELS),
+			"swe-2-high": cursorEffortVariants("swe-2", ["medium", "high", "max"]),
+			"swe-2-flash-medium": cursorEffortVariants("swe-2-flash", [
+				"medium",
+				"high",
+				"max",
+			]),
+			"claude-fable-5-2-medium": cursorEffortVariants(
+				"claude-fable-5-2",
+				CURSOR_CLAUDE_LEVELS,
+			),
+			"claude-opus-5-5-medium": cursorEffortVariants(
+				"claude-opus-5-5",
+				CURSOR_CLAUDE_LEVELS,
+			),
+			"gpt-6-3-astra-medium": cursorEffortVariants(
+				"gpt-6-3-astra",
+				CURSOR_CLAUDE_LEVELS,
+			),
+		},
+	},
+	{
 		presetId: "claude",
 		effortFlag: "--effort",
 		efforts: [
@@ -751,6 +798,23 @@ export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
  * delegates to the CLI default.
  */
 export const AGENT_MODE_SUPPORT: readonly AgentModeSupport[] = [
+	{
+		presetId: "devin",
+		modes: [
+			{ id: "auto", label: "Auto", args: ["--permission-mode", "auto"] },
+			{
+				id: "accept-edits",
+				label: "Code",
+				args: ["--permission-mode", "accept-edits"],
+			},
+			{ id: "smart", label: "Smart", args: ["--permission-mode", "smart"] },
+			{
+				id: "dangerous",
+				label: "Bypass permissions",
+				args: ["--permission-mode", "dangerous"],
+			},
+		],
+	},
 	{
 		presetId: "omp",
 		modes: [{ id: "plan", label: "Plan first", args: ["--plan-yolo"] }],
@@ -887,6 +951,7 @@ export type AgentModelListing =
 
 /** Agents that list their own models, and how a host asks each one. */
 export const AGENT_MODEL_LISTINGS = {
+	devin: { via: "acp", args: ["acp", "--process-model", "in-process"] },
 	codex: { via: "codex-app-server" },
 	opencode: { via: "acp", args: ["acp"] },
 	"cursor-agent": { via: "cli", args: ["--list-models"] },

@@ -37,6 +37,7 @@ import {
 import { ModelCatalogCache } from "./cache";
 import { CLI_MODEL_PARSERS } from "./cli-listings";
 import { discoverCodexModels } from "./codex";
+import { discoverDevinCatalog } from "./devin";
 import { abortable, DISCOVERY_DEADLINE_MS, NoModelListing } from "./discovery";
 import { enrichModels, refreshModelMetadata } from "./metadata";
 import { hasTerminalCatalog, recordTerminalCatalog } from "./reported";
@@ -276,11 +277,28 @@ export async function discoverAgentModels(
 		refreshModelMetadata();
 		const catalog = await cache.get(ctx.key, async () => {
 			try {
-				const found = await discover(db, ctx, input.surface, signal);
+				const load = () => discover(db, ctx, input.surface, signal);
+				const found =
+					ctx.presetId === "devin"
+						? await discoverDevinCatalog(
+								{
+									command:
+										ctx.launch?.command ??
+										agentCliCommand(ctx.config.command, ctx.env),
+									env: ctx.launch?.env ?? ctx.env,
+									cwd: ctx.cwd,
+								},
+								input.surface,
+								signal,
+								load,
+							)
+						: await load();
+				const models = withoutDefaultAlias(uniqueModels(found.models));
+				if (!models.length) return bundledCatalog(ctx.presetId);
 				return {
-					...found,
-					models: withoutDefaultAlias(uniqueModels(found.models)),
 					availability: "reported",
+					...found,
+					models,
 				};
 			} catch (error) {
 				if (!(error instanceof NoModelListing))
@@ -325,7 +343,8 @@ export async function primeLaunchCatalog(
 	)
 		return;
 	const presetId = resolveAgentLaunchPresetId(config.presetId, config.command);
-	if (getAgentModelListing(presetId)?.via !== "cli") return;
+	if (getAgentModelListing(presetId)?.via !== "cli" && presetId !== "devin")
+		return;
 	await discoverAgentModels(db, {
 		agent: launch.agent,
 		surface: "terminal",
