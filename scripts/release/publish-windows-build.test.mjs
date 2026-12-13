@@ -32,7 +32,7 @@ function fixture(t, qol, providers = []) {
 		QOL_COMMIT: qol ? "c".repeat(40) : "",
 		WINDOWS_REVISION: `${qol ? "qol-" : ""}1.2.3-r1.2`,
 	};
-	const tag = qol ? "windows-qol-v1.2.3-r1.2" : "windows-v1.2.3-r1.2";
+	const tag = `windows-v1.2.3-rev000001.002${qol ? "-qol" : ""}`;
 	const notes =
 		"## Changes\n--draft\nhttps://github.com/LimpingNinja/paradev-windows/actions/runs/123";
 	const writes = [];

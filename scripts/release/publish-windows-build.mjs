@@ -3,6 +3,10 @@ import { createHash } from "node:crypto";
 import { createReadStream, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import {
+	windowsReleaseNotes,
+	windowsReleaseTag,
+} from "./windows-release-notes.mjs";
 
 function providerAssets(directory, required) {
 	const folder = join(directory, "providers");
@@ -63,7 +67,7 @@ export async function publishWindowsBuild(
 		);
 	}
 
-	const tag = `windows-${qolPrefix ?? ""}v${version}-${buildNumber}`;
+	const tag = windowsReleaseTag(version, buildNumber, Boolean(qolCommit));
 	const commit = qolCommit || windowsCommit;
 	const installer = `Paradev-${version}-x64.exe`;
 	const paths = [
@@ -212,7 +216,6 @@ if (
 	process.argv[1] &&
 	import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-	const { windowsReleaseNotes } = await import("./windows-release-notes.mjs");
 	console.log(
 		await publishWindowsBuild(process.argv[2], { windowsReleaseNotes }),
 	);
