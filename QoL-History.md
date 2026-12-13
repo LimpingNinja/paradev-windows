@@ -18,7 +18,7 @@ Start Devin through ACP, select a Fusion lead and sidekick, and track daily and 
 Use Muse beside your editor, approve commands, follow native subagents, and check current and weekly usage.
 
 - [Muse Code guide and screenshots](QoL-Features/MuseCode/README.md)
-- [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/851ed273a87476c8f175959d26a40ac1710658ca) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...851ed273a87476c8f175959d26a40ac1710658ca)
+- [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/102cc29a8bb5549aafefde6e71188eff846b38c2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...102cc29a8bb5549aafefde6e71188eff846b38c2)
 
 ## Earlier Windows-based builds
 
