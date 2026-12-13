@@ -39,6 +39,10 @@ export async function resetTerminalStateDev(): Promise<void> {
 			relativePath === "terminal-host.sock"
 				? terminalHostSocketPath(SUPERSET_HOME_DIR)
 				: join(SUPERSET_HOME_DIR, relativePath);
+		// On Windows the socket is a named pipe, not a file to delete.
+		if (relativePath === "terminal-host.sock" && fullPath.startsWith("\\\\.\\pipe\\")) {
+			continue;
+		}
 		await rm(fullPath, { recursive: true, force: true }).catch((error) => {
 			console.warn(
 				"[dev/reset-terminal-state] Failed to remove state path:",

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
 	chmodSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	rmSync,
@@ -460,6 +461,99 @@ echo wrapper
 		expect(getShellArgs("/bin/csh")).toEqual([]);
 		expect(getShellArgs("powershell")).toEqual([]);
 	});
+
+	it("recognizes native Windows shell paths and their command flags", () => {
+		const pwsh = "C:\\Program Files\\PowerShell\\7\\pwsh.exe";
+		const powershell = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+		const cmd = "C:\\Windows\\System32\\cmd.exe";
+		const gitBash = "C:\\Program Files\\Git\\bin\\bash.exe";
+
+		expect(getShellArgs(gitBash, TEST_PATHS)).toEqual([
+			"--rcfile",
+			path.join(TEST_BASH_DIR, "rcfile"),
+		]);
+		expect(getCommandShellArgs(pwsh, "echo ok", TEST_PATHS)).toEqual([
+			"-Command",
+			"echo ok",
+		]);
+		expect(getCommandShellArgs(powershell, "echo ok", TEST_PATHS)).toEqual([
+			"-Command",
+			"echo ok",
+		]);
+		expect(getCommandShellArgs(cmd, "echo ok", TEST_PATHS)).toEqual([
+			"/d",
+			"/s",
+			"/c",
+			"echo ok",
+		]);
+	});
+
+	it.skipIf(process.platform !== "win32")(
+		"runs a quoted argument through cmd.exe and Windows PowerShell",
+		() => {
+			const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
+			const cmdExe = process.env.ComSpec ?? path.join(systemRoot, "System32", "cmd.exe");
+			const powershellExe = path.join(
+				systemRoot,
+				"System32",
+				"WindowsPowerShell",
+				"v1.0",
+				"powershell.exe",
+			);
+
+			const cmdOutput = execFileSync(
+				cmdExe,
+				getCommandShellArgs(cmdExe, 'echo "hello world"', TEST_PATHS),
+				{ encoding: "utf-8" },
+			).trim();
+			expect(cmdOutput).toBe('"hello world"');
+
+			if (existsSync(powershellExe)) {
+				const powershellOutput = execFileSync(
+					powershellExe,
+					getCommandShellArgs(
+						powershellExe,
+						'Write-Output "hello world"',
+						TEST_PATHS,
+					),
+					{ encoding: "utf-8" },
+				).trim();
+				expect(powershellOutput).toBe("hello world");
+			}
+		},
+	);
+
+	it.skipIf(process.platform !== "win32")(
+		"runs a quoted argument through cmd.exe and PowerShell",
+		() => {
+			const cmdExe = process.env.ComSpec ?? "cmd.exe";
+			const powershellExe = path.join(
+				process.env.SystemRoot ?? "C:\\Windows",
+				"System32",
+				"WindowsPowerShell",
+				"v1.0",
+				"powershell.exe",
+			);
+
+			const cmdOut = execFileSync(
+				cmdExe,
+				getCommandShellArgs(cmdExe, 'echo "hello world"', TEST_PATHS),
+				{ encoding: "utf-8" },
+			).trim();
+			expect(cmdOut).toBe('"hello world"');
+
+			const psOut = execFileSync(
+				powershellExe,
+				getCommandShellArgs(
+					powershellExe,
+					'Write-Output "hello world"',
+					TEST_PATHS,
+				),
+				{ encoding: "utf-8" },
+			).trim();
+			expect(psOut).toBe("hello world");
+		},
+	);
 
 	it("zsh BIN_DIR survives a late precmd PATH reset from user .zlogin", () => {
 		if (!isZshAvailable()) return;

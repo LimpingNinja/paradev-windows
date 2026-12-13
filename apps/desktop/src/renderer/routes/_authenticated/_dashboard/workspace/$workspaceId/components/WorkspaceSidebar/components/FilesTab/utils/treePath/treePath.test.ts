@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { moveDestinationPath, resolveDeleteTreePath } from "./treePath";
+import { moveDestinationPath, resolveDeleteTreePath, toRel } from "./treePath";
+
+describe("toRel", () => {
+	it("relativizes Windows paths regardless of separators and case", () => {
+		expect(toRel("C:\\Repo\\", "c:\\repo\\src\\a.ts")).toBe("src/a.ts");
+		expect(toRel("C:\\Repo", "c:/REPO")).toBe("");
+		expect(toRel("/repo", "/repo-2/a")).toBe("/repo-2/a");
+	});
+});
 
 describe("moveDestinationPath", () => {
 	it("keeps an entry's type while moving it into a folder or the root", () => {

@@ -1,5 +1,6 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
+> **`feat/windows` adds the Windows x64 desktop and standalone bridge.** Choose Windows QoL for the optional Muse Code and Devin chats.
 >
 > **`feat/chat-core` supplies shared chat infrastructure.** On its own, the core adds no provider or Windows support.
 > For a Windows build, also merge [feat/windows][port] or download Windows QoL.
@@ -12,6 +13,32 @@
 | [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with native Muse Code and Devin chat. GitHub lists this edition as a prerelease. |
 
 Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
+
+## Windows x64 desktop and bridge
+
+The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding.
+
+### Build from source
+
+Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. In PowerShell, build the bridge before the desktop, because the desktop build recompiles native modules for Electron.
+
+```powershell
+git clone --branch feat/windows https://github.com/LimpingNinja/paradev-windows.git
+Set-Location paradev-windows
+bun install --frozen --ignore-scripts
+bun run --cwd packages/cli build:dist --target=win32-x64
+```
+
+Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
+
+### Merge `feat/windows` into an upstream checkout
+
+On a clean topic branch based on the [upstream snapshot][snapshot], merge the feature tip.
+
+```sh
+git fetch https://github.com/LimpingNinja/paradev-windows.git feat/windows
+git merge --no-ff FETCH_HEAD
+```
 
 [upstream]: https://github.com/ParadevAI/Paradev
 

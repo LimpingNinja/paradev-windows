@@ -17,6 +17,7 @@ let runner: AgentJobRunner;
 function newRunner(now?: () => number) {
 	return new AgentJobRunner({
 		rootDir: join(root, "agent-jobs"),
+		killGraceMs: 100,
 		now,
 	});
 }
@@ -43,8 +44,8 @@ beforeEach(() => {
 	runner = newRunner();
 });
 
-afterEach(() => {
-	runner.stopAll();
+afterEach(async () => {
+	await runner.stopAll();
 	rmSync(root, { recursive: true, force: true });
 	rmSync(cwd, { recursive: true, force: true });
 });

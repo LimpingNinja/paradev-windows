@@ -19,9 +19,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { HiMagnifyingGlass } from "react-icons/hi2";
 import {
+	formatPrimaryModifierChord,
 	HOTKEYS,
 	type HotkeyCategory,
 	type HotkeyId,
+	PLATFORM,
 	type ShortcutBinding,
 	useFormatBinding,
 	useHotkeyDisplay,
@@ -31,6 +33,8 @@ import {
 } from "renderer/hotkeys";
 import { HighlightText } from "renderer/routes/_authenticated/settings/components/HighlightText";
 import { useSettingsSearchQuery } from "renderer/stores/settings-state";
+
+const undoShortcut = formatPrimaryModifierChord("z", PLATFORM).text;
 
 const CATEGORY_ORDER: HotkeyCategory[] = [
 	"Navigation",
@@ -286,10 +290,10 @@ function KeyboardShortcutsPage() {
 					</Label>
 					<p className="text-xs text-muted-foreground">
 						<Trans>
-							Match shortcuts to the labels on your keyboard (e.g. ⌘Z always
-							fires on the key labeled "Z" — physical KeyY on QWERTZ). When off,
-							shortcuts are anchored to physical key positions and ignore the
-							current input source.
+							Match shortcuts to the labels on your keyboard (e.g.{" "}
+							{undoShortcut} always fires on the key labeled "Z" — physical KeyY
+							on QWERTZ). When off, shortcuts are anchored to physical key
+							positions and ignore the current input source.
 						</Trans>
 					</p>
 				</div>

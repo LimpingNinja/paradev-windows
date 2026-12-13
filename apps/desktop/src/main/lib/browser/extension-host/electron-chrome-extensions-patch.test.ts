@@ -4,10 +4,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const cjsPath = require.resolve("electron-chrome-extensions");
+// Git checks these files out with CRLF on Windows; the assertions match the
+// source text as written, so compare with normalized line endings.
+const readSource = (path: string) =>
+	readFileSync(path, "utf8").replaceAll("\r\n", "\n");
 const bundles = [
 	["cjs", cjsPath],
 	["esm", join(dirname(cjsPath), "../esm/index.mjs")],
-].map(([name, path]) => ({ name, source: readFileSync(path, "utf8") }));
+].map(([name, path]) => ({ name, source: readSource(path) }));
 
 type TabDetails = Record<string, unknown> & { id: number };
 type WindowDetails = { id: number; tabs: TabDetails[] };
@@ -866,9 +870,8 @@ describe.each(bundles)("$name bundle", ({ source }) => {
 		]) {
 			expect(source).not.toContain(`handle("${name}"`);
 		}
-		const preload = readFileSync(
+		const preload = readSource(
 			join(dirname(cjsPath), "../chrome-extension-api.preload.js"),
-			"utf8",
 		);
 		expect(preload).not.toContain("connectNative: (application)");
 		expect(preload).not.toContain("sendNativeMessage:");
@@ -1265,9 +1268,8 @@ describe.each(bundles)("$name bundle", ({ source }) => {
 });
 
 test("the preload leaves chrome.storage to the app's shim and sends contextMenus.update", () => {
-	const preload = readFileSync(
+	const preload = readSource(
 		require.resolve("electron-chrome-extensions/preload"),
-		"utf8",
 	);
 	expect(preload).not.toContain("sync: local");
 	expect(preload).toContain('update: invokeExtension2("contextMenus.update"),');

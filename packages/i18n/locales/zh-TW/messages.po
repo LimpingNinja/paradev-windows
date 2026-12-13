@@ -1009,6 +1009,9 @@ msgstr "{count} 台主機執行的主機服務比此應用程式舊"
 msgid "{count} selected"
 msgstr "已選取 {count} 個"
 
+msgid "{count} unread"
+msgstr "{count}則未讀"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "有 {count} 個變數無法儲存。請查看醒目標示的列"
 
@@ -11104,6 +11107,9 @@ msgstr "安裝 Command Line Tools"
 msgid "Install failed"
 msgstr "安裝失敗"
 
+msgid "Install Git"
+msgstr "安裝 Git"
+
 msgid "Install Git first. See the message above."
 msgstr "請先安裝 Git。請參閱上方的訊息。"
 
@@ -11148,6 +11154,9 @@ msgstr "安裝更新。會話會繼續執行"
 
 msgid "Install them in any coding agent:"
 msgstr "在任何程式設計代理程式中安裝："
+
+msgid "Install with winget"
+msgstr "使用 winget 安裝"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "在一處為所有工作區安裝、授權並劃定MCP伺服器的權限範圍，OAuth集中管理。"
@@ -12644,8 +12653,8 @@ msgstr "正在標記為就緒…"
 msgid "Match existing patterns"
 msgstr "沿用現有模式"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "讓快速鍵匹配鍵盤上的標籤（例如⌘Z始終觸發標有「Z」的按鍵——在QWERTZ上是物理KeyY）。關閉後，快速鍵錨定在物理按鍵位置，忽略目前輸入源。"
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "讓快速鍵匹配鍵盤上的標籤（例如{undoShortcut}始終觸發標有「Z」的按鍵——在QWERTZ上是物理KeyY）。關閉後，快速鍵錨定在物理按鍵位置，忽略目前輸入源。"
 
 msgid "Max"
 msgstr "最大"
@@ -18704,8 +18713,8 @@ msgstr "儲存檢查點"
 msgid "Save edits"
 msgstr "儲存編輯"
 
-msgid "Save edits (⌘S)"
-msgstr "儲存編輯 (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "儲存編輯 ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "儲存環境"
@@ -23336,6 +23345,9 @@ msgstr "未上榜"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "在累計 {0} 天使用紀錄之前不參與排名。"
+
+msgid "Unread activity"
+msgstr "未讀活動"
 
 msgid "Unresolve"
 msgstr "取消解決"

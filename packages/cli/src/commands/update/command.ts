@@ -30,9 +30,34 @@ function detectTarget(): string {
 	const arch = process.arch === "arm64" ? "arm64" : "x64";
 	if (process.platform === "darwin") return `darwin-${arch}`;
 	if (process.platform === "linux") return `linux-${arch}`;
+	if (process.platform === "win32") {
+		if (arch !== "x64") {
+			throw new CLIError(
+				`Unsupported platform: win32/${process.arch}`,
+				"The Windows CLI ships for x64 only.",
+			);
+		}
+		return "win32-x64";
+	}
 	throw new CLIError(
 		`Unsupported platform: ${process.platform}/${process.arch}`,
 	);
+}
+
+/** Executable names inside a standalone install's bin/ directory. */
+function cliExecutableName(): string {
+	return process.platform === "win32" ? "superset.exe" : "superset";
+}
+
+function hostExecutableName(): string {
+	return process.platform === "win32" ? "superset-host.cmd" : "superset-host";
+}
+
+/** The install one-liner for this platform. */
+function installCommand(): string {
+	return process.platform === "win32"
+		? `irm ${CANONICAL_URLS.MARKETING}/cli/install.ps1 | iex`
+		: `curl -fsSL ${CANONICAL_URLS.MARKETING}/cli/install.sh | sh`;
 }
 
 function getCurrentVersion(): string {
@@ -127,7 +152,7 @@ export default command({
 		if (isDesktopBundled()) {
 			throw new CLIError(
 				"This CLI is bundled with the Paradev desktop app and updates together with the app.",
-				`For a standalone CLI that updates in place: curl -fsSL ${CANONICAL_URLS.MARKETING}/cli/install.sh | sh`,
+				`For a standalone CLI that updates in place: ${installCommand()}`,
 			);
 		}
 
@@ -190,14 +215,14 @@ export default command({
 			tempDir = mkdtempSync(`${installRoot}.update-`);
 			await downloadAndExtract(tarballUrl(target, pinnedVersion), tempDir);
 			const newRoot = findExtractedRoot(tempDir);
-			const newBin = join(newRoot, "bin", "superset");
+			const newBin = join(newRoot, "bin", cliExecutableName());
 			if (!existsSync(newBin)) {
 				throw new CLIError(
-					`Extracted archive missing bin/superset (expected at ${newBin})`,
+					`Extracted archive missing bin/${cliExecutableName()} (expected at ${newBin})`,
 				);
 			}
 			chmodSync(newBin, 0o755);
-			const newHostBin = join(newRoot, "bin", "superset-host");
+			const newHostBin = join(newRoot, "bin", hostExecutableName());
 			if (existsSync(newHostBin)) chmodSync(newHostBin, 0o755);
 
 			atomicReplace(installRoot, newRoot, {

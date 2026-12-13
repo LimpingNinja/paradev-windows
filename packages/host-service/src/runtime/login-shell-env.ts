@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readPathEnv } from "@superset/agent-setup/paths";
 import { getTerminalBaseEnv, waitForTerminalBaseEnv } from "../terminal/env";
 
 /**
@@ -44,9 +45,9 @@ export async function applyLoginShellEnvToProcess(
 			targetEnv[key] = value;
 		}
 
-		const shellPath = shellEnv.PATH;
+		const shellPath = readPathEnv(shellEnv);
 		if (!shellPath) return;
-		const current = (targetEnv.PATH ?? "")
+		const current = (readPathEnv(targetEnv) ?? "")
 			.split(path.delimiter)
 			.filter(Boolean);
 		const currentSet = new Set(current);

@@ -61,6 +61,12 @@ async function main(): Promise<void> {
 	// survives every bundler we run (handoff.test.ts, dev electron-vite,
 	// prod desktop bundle). See plans note about bundler DCE.
 	if (process.argv.includes("--handoff")) {
+		if (process.platform === "win32") {
+			process.stderr.write(
+				"[pty-daemon] fd handoff is not supported on Windows\n",
+			);
+			process.exit(1);
+		}
 		await runHandoffReceiver();
 		return;
 	}
@@ -235,6 +241,10 @@ function wireShutdown(server: Server): void {
 	};
 	process.on("SIGINT", () => void shutdown("SIGINT"));
 	process.on("SIGTERM", () => void shutdown("SIGTERM"));
+	if (process.platform === "win32") {
+		// Ctrl+Break is the one Windows console signal Node delivers as an event.
+		process.on("SIGBREAK", () => void shutdown("SIGBREAK"));
+	}
 }
 
 main().catch((err) => {

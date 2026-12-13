@@ -33,7 +33,22 @@ export default command({
 			throw new CLIError("No active organization", "Run: paradev auth login");
 
 		const manifest = readManifest(organization.id);
-		if (manifest) {
+
+		let terminalDaemonPids: number[] = [];
+		const stopTerminals = async () => {
+			if (!options.terminals) return;
+			try {
+				terminalDaemonPids = await stopTerminalDaemon(organization.id);
+			} catch (error) {
+				throw new CLIError(
+					`Failed to stop the terminal daemon: ${
+						error instanceof Error ? error.message : "unknown error"
+					}`,
+				);
+			}
+		};
+		const stopHost = async () => {
+			if (!manifest) return;
 			try {
 				await terminateProcess(manifest.pid);
 			} catch (error) {
@@ -44,19 +59,21 @@ export default command({
 				);
 			}
 			removeManifestIfOwnedBy(organization.id, manifest.pid);
-		}
+		};
 
-		let terminalDaemonPids: number[] = [];
-		if (options.terminals) {
-			try {
-				terminalDaemonPids = await stopTerminalDaemon(organization.id);
-			} catch (error) {
-				throw new CLIError(
-					`Failed to stop the terminal daemon: ${
-						error instanceof Error ? error.message : "unknown error"
-					}`,
-				);
-			}
+		if (process.platform === "win32") {
+			// Host first on Windows: process.kill is a hard terminate there, so
+			// a daemon stopped first gets no drain and the still-running host
+			// can respawn it. With the host gone the daemon cannot respawn,
+			// and stopTerminalDaemon retries through its draining socket.
+			await stopHost();
+			await stopTerminals();
+		} else {
+			// Terminals first elsewhere: the daemon answers on its socket only
+			// while the host that supervises it is up, and stopping the host
+			// can take it down mid-probe.
+			await stopTerminals();
+			await stopHost();
 		}
 
 		if (!manifest && terminalDaemonPids.length === 0) {

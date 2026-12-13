@@ -11,14 +11,16 @@ export function createUserSimpleGit(
 	baseDir?: string,
 	options?: Pick<SimpleGitOptions, "timeout" | "abort" | "binary"> & {
 		env?: Record<string, string | undefined>;
+		platform?: NodeJS.Platform;
 	},
 ): SimpleGit {
-	const { env, ...rest } = options ?? {};
+	const { env, platform = process.platform, ...rest } = options ?? {};
 	const gitOptions = {
 		...(userGitSimpleGitOptions(
 			env ?? process.env,
 		) satisfies Partial<SimpleGitOptions>),
 		binary: resolveCommand("git", { env: env ?? process.env }),
+		config: platform === "win32" ? ["core.longpaths=true"] : [],
 		...rest,
 	};
 	const git = baseDir ? simpleGit(baseDir, gitOptions) : simpleGit(gitOptions);

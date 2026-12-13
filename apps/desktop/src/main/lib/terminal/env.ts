@@ -20,6 +20,8 @@ let cachedMacosSystemCertAvailable: boolean | null = null;
 
 function startLocaleProbe(): void {
 	if (cachedUtf8Locale || localeProbeInFlight) return;
+	// The probe is a POSIX shell pipeline; Windows has no `locale`/`grep`.
+	if (os.platform() === "win32") return;
 	localeProbeInFlight = true;
 
 	exec(
@@ -38,6 +40,11 @@ function startLocaleProbe(): void {
 
 export const FALLBACK_SHELL = os.platform() === "win32" ? "cmd.exe" : "/bin/sh";
 export const SHELL_CRASH_THRESHOLD_MS = 1000;
+
+/** The user's home directory, with a Windows-correct fallback. */
+export function getHomeDirectory(): string {
+	return os.homedir() || process.env.HOME || process.env.USERPROFILE || "/";
+}
 
 type DefaultShellModuleShape =
 	| string
@@ -267,13 +274,18 @@ const ALLOWED_ENV_VARS = new Set([
 	"USERPROFILE",
 	"APPDATA",
 	"LOCALAPPDATA",
+	"PROGRAMDATA",
 	"PROGRAMFILES",
 	"PROGRAMFILES(X86)",
+	"SYSTEMDRIVE",
 	"SYSTEMROOT",
 	"WINDIR",
 	"TEMP",
 	"TMP",
 	"PATHEXT", // Required for command resolution on Windows
+	"PSMODULEPATH", // PowerShell resolves its own modules
+	"NUMBER_OF_PROCESSORS", // Used by MSBuild for parallel builds
+	"PROCESSOR_ARCHITECTURE", // Used by native toolchains (x86/AMD64/ARM64)
 
 	// SSL/TLS configuration (custom certs, not secrets)
 	"SSL_CERT_FILE",

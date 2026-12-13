@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { delimiter, join } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import {
 	isExecutableFile,
@@ -7,7 +8,11 @@ import {
 	parseAgentVersion,
 	resolveAgentBinary,
 } from "@superset/agent-setup/agent-binary";
-import { getBinDir } from "@superset/agent-setup/paths";
+import {
+	getBinDir,
+	readPathEnv,
+	splitSearchPath,
+} from "@superset/agent-setup/paths";
 import { awaitSandboxCheckout } from "../runtime/sandbox-checkout";
 import { UNGATED_VERSION } from "./acpCatalogue";
 
@@ -33,11 +38,89 @@ export function findOnPath(
 	binary: string,
 	env: NodeJS.ProcessEnv,
 ): string | null {
-	for (const dir of (env.PATH ?? "").split(delimiter)) {
-		if (!dir) continue;
+	for (const dir of splitSearchPath(readPathEnv(env) ?? "")) {
 		for (const name of candidateNames(binary)) {
 			if (isExecutableFile(join(dir, name))) return join(dir, name);
 		}
+	}
+	return null;
+}
+
+export interface WindowsProgram {
+	file: string;
+	args: string[];
+}
+
+function isFile(filePath: string): boolean {
+	try {
+		return statSync(filePath).isFile();
+	} catch {
+		return false;
+	}
+}
+
+const NPM_SHIM_EXE_TARGET = /"%dp0%\\([^"]+\.exe)"/i;
+const NPM_SHIM_NODE_SCRIPT = /"%dp0%\\([^"]+\.[cm]?js)"/i;
+
+/** npm installs a `.cmd` shim on Windows; a native CLI's shim runs an `.exe` inside the package. */
+export function npmShimTarget(
+	shimPath: string,
+	readShim: (path: string) => string = (path) => readFileSync(path, "utf8"),
+): string | null {
+	try {
+		const relative = readShim(shimPath).match(NPM_SHIM_EXE_TARGET)?.[1];
+		if (!relative) return null;
+		const target = join(dirname(shimPath), ...relative.split(/[\\/]/));
+		return isExecutableFile(target) ? target : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * How to start `binary` on Windows with no shell in between: an `.exe` on
+ * PATH, the `.exe` an npm shim runs, or node plus the script a JavaScript
+ * npm shim runs. Used by the PowerShell terminal launch, which hands the
+ * program to .NET directly; chat resolution keeps using `agentCliCommand`.
+ */
+export function resolveWindowsProgram(
+	binary: string,
+	env: NodeJS.ProcessEnv,
+	readShim: (path: string) => string = (path) => readFileSync(path, "utf8"),
+): WindowsProgram | null {
+	if (/[\\/]/.test(binary)) {
+		return /\.(exe|com)$/i.test(binary) && isExecutableFile(binary)
+			? { file: binary, args: [] }
+			: null;
+	}
+	const dirs = splitSearchPath(readPathEnv(env) ?? "");
+	const direct =
+		findOnPath(binary, env) ??
+		(/\.(exe|com)$/i.test(binary)
+			? (dirs
+					.map((dir) => join(dir, binary))
+					.find((candidate) => isExecutableFile(candidate)) ?? null)
+			: null);
+	if (direct) return { file: direct, args: [] };
+	for (const dir of dirs) {
+		const shimPath = join(dir, `${binary}.cmd`);
+		const exeTarget = npmShimTarget(shimPath, readShim);
+		if (exeTarget) return { file: exeTarget, args: [] };
+		let shim: string;
+		try {
+			shim = readShim(shimPath);
+		} catch {
+			continue;
+		}
+		const relative = shim.match(NPM_SHIM_NODE_SCRIPT)?.[1];
+		if (!relative) continue;
+		const script = join(dir, ...relative.split(/[\\/]/));
+		const bundledNode = join(dir, "node.exe");
+		const node = isExecutableFile(bundledNode)
+			? bundledNode
+			: findOnPath("node", env);
+		if (!node || !isFile(script)) return null;
+		return { file: node, args: [script] };
 	}
 	return null;
 }
@@ -55,7 +138,7 @@ export function agentCliCommand(
 ): string {
 	return (
 		supersetWrapper(binary) ??
-		resolveAgentBinary(binary, env.PATH ?? "")?.path ??
+		resolveAgentBinary(binary, readPathEnv(env) ?? "")?.path ??
 		binary
 	);
 }
@@ -75,6 +158,7 @@ async function probeVersion(
 			env,
 			timeout: VERSION_TIMEOUT_MS,
 			signal,
+			windowsHide: true,
 		});
 		version = parseAgentVersion(stdout) ?? parseAgentVersion(stderr);
 	} catch {

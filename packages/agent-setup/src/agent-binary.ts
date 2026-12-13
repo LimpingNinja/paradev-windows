@@ -4,7 +4,7 @@ import {
 	isManagedCodingAgent,
 	managedAgentBinaryPath,
 } from "./managed-agent-binaries";
-import { getBinDir, resolveUserHomeDir } from "./paths";
+import { getBinDir, resolveUserHomeDir, splitSearchPath } from "./paths";
 
 /** Home dirs whose `bin` holds Paradev's wrappers: this build's, and renamed or dev builds'. */
 const WRAPPER_HOME_DIRS = [
@@ -31,13 +31,20 @@ const WRAPPER_HOME_DIR_PATTERNS = WRAPPER_HOME_DIRS.map(
 export function isWrapperBinDir(
 	dir: string,
 	homeDir: string = resolveUserHomeDir(),
+	platform: NodeJS.Platform = process.platform,
 ): boolean {
-	const resolved = path.resolve(dir);
-	if (resolved === path.resolve(getBinDir())) return true;
+	// Windows paths are case-insensitive: PATH may spell the home differently
+	// from os.homedir(), and a missed wrapper dir makes the wrapper its own agent.
+	const normalize = (value: string) => {
+		const resolved = path.resolve(value);
+		return platform === "win32" ? resolved.toLowerCase() : resolved;
+	};
+	const resolved = normalize(dir);
+	if (resolved === normalize(getBinDir())) return true;
 	if (path.basename(resolved) !== "bin") return false;
 	const parent = path.dirname(resolved);
 	return (
-		path.dirname(parent) === path.resolve(homeDir) &&
+		path.dirname(parent) === normalize(homeDir) &&
 		WRAPPER_HOME_DIR_PATTERNS.some((pattern) =>
 			pattern.test(path.basename(parent)),
 		)
@@ -54,21 +61,45 @@ export function isExecutableFile(filePath: string): boolean {
 	}
 }
 
-/** Windows runs `claude.exe` from the native installer; it can't exec a bare name. */
-function binaryNames(binary: string, platform: NodeJS.Platform): string[] {
-	return platform === "win32" ? [`${binary}.exe`, `${binary}.com`] : [binary];
+/**
+ * Windows candidate names in preference order. Native installers ship
+ * `claude.exe`; npm ships `.cmd` (and sometimes `.bat`) shims. A batch shim is
+ * not directly executable: callers must launch it through cmd.exe, never
+ * execFile it.
+ */
+function binaryNames(
+	binary: string,
+	platform: NodeJS.Platform,
+	shellShims: boolean,
+): Array<{ name: string; batchShim: boolean }> {
+	if (platform !== "win32") return [{ name: binary, batchShim: false }];
+	const names = [
+		{ name: `${binary}.exe`, batchShim: false },
+		{ name: `${binary}.com`, batchShim: false },
+	];
+	if (shellShims) {
+		names.push(
+			{ name: `${binary}.cmd`, batchShim: true },
+			{ name: `${binary}.bat`, batchShim: true },
+		);
+	}
+	return names;
 }
 
 export interface ResolveAgentBinaryOptions {
 	platform?: NodeJS.Platform;
 	homeDir?: string;
 	isExecutable?: (filePath: string) => boolean;
+	/** Include Windows .cmd/.bat shims; the result then carries `batchShim`. */
+	shellShims?: boolean;
 }
 
 export interface AgentBinary {
 	path: string;
 	/** `path`: the user's own install. `paradev`: the copy the app installed. */
 	source: "path" | "paradev";
+	/** Launch through cmd.exe: a batch shim cannot be handed to execFile. */
+	batchShim?: boolean;
 }
 
 /**
@@ -83,12 +114,21 @@ export function resolveAgentBinary(
 ): AgentBinary | null {
 	const platform = options.platform ?? process.platform;
 	const isExecutable = options.isExecutable ?? isExecutableFile;
-	const delimiter = platform === "win32" ? ";" : ":";
-	for (const dir of pathValue.split(delimiter)) {
-		if (!dir || isWrapperBinDir(dir, options.homeDir)) continue;
-		for (const name of binaryNames(binary, platform)) {
+	for (const dir of splitSearchPath(pathValue, platform)) {
+		if (isWrapperBinDir(dir, options.homeDir, platform)) continue;
+		for (const { name, batchShim } of binaryNames(
+			binary,
+			platform,
+			options.shellShims ?? false,
+		)) {
 			const candidate = path.join(dir, name);
-			if (isExecutable(candidate)) return { path: candidate, source: "path" };
+			if (isExecutable(candidate)) {
+				return {
+					path: candidate,
+					source: "path",
+					...(batchShim ? { batchShim: true } : {}),
+				};
+			}
 		}
 	}
 	if (!isManagedCodingAgent(binary)) return null;
@@ -98,6 +138,36 @@ export function resolveAgentBinary(
 
 export function parseAgentVersion(output: string): string | null {
 	return output.match(/\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/)?.[0] ?? null;
+}
+
+export interface AgentLaunchCommand {
+	command: string;
+	args: string[];
+	/** cmd.exe quoting is already in `args`; pass this to spawn/execFile. */
+	windowsVerbatimArguments?: boolean;
+}
+
+/**
+ * The command to actually run an AgentBinary. A batch shim goes through
+ * cmd.exe with an outer-quoted command line, because execFile cannot start
+ * .cmd/.bat and cmd strips one pair of quotes on its own.
+ */
+export function agentLaunchCommand(
+	binary: AgentBinary,
+	args: readonly string[] = [],
+): AgentLaunchCommand {
+	if (!binary.batchShim) return { command: binary.path, args: [...args] };
+	const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
+	return {
+		command: process.env.ComSpec?.trim() || "cmd.exe",
+		args: [
+			"/d",
+			"/s",
+			"/c",
+			`"${[binary.path, ...args].map(quote).join(" ")}"`,
+		],
+		windowsVerbatimArguments: true,
+	};
 }
 
 /** Major.minor.patch comparison; a version it can't read passes, as before. */

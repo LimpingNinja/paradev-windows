@@ -39,6 +39,7 @@ export function spawnAcpTransport(
 		env: options.env ?? process.env,
 		stdio: ["pipe", "pipe", "pipe"],
 		detached: OWN_PROCESS_GROUP,
+		windowsHide: true,
 	});
 
 	let exited = false;

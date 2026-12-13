@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { config } from "dotenv";
+import { distDirName } from "./dist-dir";
 
 export const PDEV_VERSION = "0.2.5";
 const PDEV_DOWNLOAD_URL = `https://github.com/paradevai/pdev/releases/download/v${PDEV_VERSION}`;
@@ -120,7 +121,12 @@ async function downloadAsset(
 
 export async function main(
 	env: NodeJS.ProcessEnv = process.env,
-	destDir: string = resolve(import.meta.dirname, "../dist/resources/bin/pdev"),
+	destDir: string = resolve(
+		import.meta.dirname,
+		"..",
+		distDirName,
+		"resources/bin/pdev",
+	),
 	fetcher: typeof fetch = fetch,
 	checksums: Record<string, string> = PDEV_SHA256,
 ) {

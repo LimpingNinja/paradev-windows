@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
+import { normalizeWindowsPathEnv } from "@superset/agent-setup/paths";
 import type { SessionConfigOption } from "@superset/chat/protocol";
 import { createAcpAdapter } from "@superset/chat-runtime";
 import type {
@@ -81,7 +82,7 @@ async function context(
 			workspacePath: cwd,
 			rootPath: project?.repoPath ?? cwd,
 		}),
-		...agentLaunchEnv(db, config),
+		...normalizeWindowsPathEnv(agentLaunchEnv(db, config)),
 	};
 	const harness = chatHarnessForPreset(presetId);
 	const options = {
@@ -234,6 +235,7 @@ async function discover(
 			timeout: 10_000,
 			maxBuffer: 4 * 1024 * 1024,
 			signal,
+			windowsHide: true,
 		});
 		const models =
 			CLI_MODEL_PARSERS[ctx.presetId as CliModelListingPresetId](stdout);

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,6 +70,41 @@ describe("resolveInitialCommand", () => {
 		});
 	});
 
+	it.skipIf(process.platform !== "win32")(
+		"runs the agent only when every setup command succeeds in Windows PowerShell",
+		() => {
+			for (const [command, output] of [
+				["Write-Output setup", ["install", "setup", "agent"]],
+				["cmd.exe /d /c exit 7", ["install"]],
+			] as const) {
+				writeConfig(sandbox.repoPath, {
+					setup: ["Write-Output install", command],
+				});
+				const launch = resolveInitialCommand({
+					repoPath: sandbox.repoPath,
+					appHomeDir: sandbox.appHomeDir,
+					projectId: PROJECT_ID,
+					shell: "powershell.exe",
+					chainCommand: "Write-Output agent",
+				});
+				expect(launch).not.toBeNull();
+				const result = spawnSync(
+					"powershell.exe",
+					[
+						"-NoProfile",
+						"-NonInteractive",
+						"-Command",
+						launch?.initialCommand ?? "",
+					],
+					{ encoding: "utf8", timeout: 2_000, windowsHide: true },
+				);
+				expect(result.error).toBeUndefined();
+				expect(result.stderr).toBe("");
+				expect(result.stdout.trim().split(/\r?\n/)).toEqual([...output]);
+			}
+		},
+	);
+
 	it("returns the single command when setup has only one line", () => {
 		writeConfig(sandbox.repoPath, { setup: ["bun install"] });
 		expect(resolve()).toEqual({ initialCommand: "bun install" });
@@ -132,7 +168,7 @@ describe("resolveInitialCommand", () => {
 			expect(cmd).toContain("'\\''");
 			// Verify the escape sequence wraps the single quote correctly.
 			expect(cmd).toBe(
-				`bash '${trickyRepo.replace("'", "'\\''")}/.superset/setup.sh'`,
+				`bash '${join(trickyRepo, ".superset", "setup.sh").replace("'", "'\\''")}'`,
 			);
 		} finally {
 			sandboxWithQuote.cleanup();

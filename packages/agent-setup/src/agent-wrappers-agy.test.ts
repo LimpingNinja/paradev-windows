@@ -15,18 +15,18 @@ import {
 	getAgyHooksJsonPath,
 	removeAgyManagedHooks,
 } from "./agent-wrappers-agy";
+import { setTestUserHome } from "./test-home";
 
-const originalHome = process.env.HOME;
 let testHome: string;
+let restoreHome: () => void;
 
 beforeEach(() => {
 	testHome = mkdtempSync(path.join(tmpdir(), "agy-hooks-"));
-	process.env.HOME = testHome;
+	restoreHome = setTestUserHome(testHome);
 });
 
 afterEach(() => {
-	if (originalHome === undefined) delete process.env.HOME;
-	else process.env.HOME = originalHome;
+	restoreHome();
 	rmSync(testHome, { recursive: true, force: true });
 });
 

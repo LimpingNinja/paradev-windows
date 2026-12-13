@@ -597,7 +597,8 @@ async function searchContentWithRipgrep({
 		args.push("--glob", `!${normalizePathForGlob(pattern)}`);
 	}
 
-	args.push(query, ".");
+	// `--` keeps a query that starts with "-" a pattern, not a flag.
+	args.push("--", query, ".");
 
 	try {
 		const { stdout } = await runRipgrep(args, {
@@ -636,7 +637,7 @@ async function searchContentWithRipgrep({
 			}
 
 			const pathData = "path" in data ? data.path : null;
-			const relativePath =
+			const rawRelativePath =
 				typeof pathData === "object" &&
 				pathData !== null &&
 				"text" in pathData &&
@@ -644,9 +645,12 @@ async function searchContentWithRipgrep({
 					? pathData.text
 					: null;
 
-			if (!relativePath) {
+			if (!rawRelativePath) {
 				continue;
 			}
+			// ripgrep prints paths in the platform's separator form (".\\a\\b"
+			// on Windows); results are always root-relative POSIX paths.
+			const relativePath = normalizePathForGlob(rawRelativePath);
 
 			const lineNumber =
 				"line_number" in data && typeof data.line_number === "number"

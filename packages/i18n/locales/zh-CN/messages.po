@@ -1009,6 +1009,9 @@ msgstr "{count} 台主机运行的主机服务比此应用旧"
 msgid "{count} selected"
 msgstr "已选择 {count} 个"
 
+msgid "{count} unread"
+msgstr "{count}条未读"
+
 msgid "{count} variables can't be saved. See the highlighted rows"
 msgstr "有 {count} 个变量无法保存。请查看高亮的行"
 
@@ -11104,6 +11107,9 @@ msgstr "安装 Command Line Tools"
 msgid "Install failed"
 msgstr "安装失败"
 
+msgid "Install Git"
+msgstr "安装 Git"
+
 msgid "Install Git first. See the message above."
 msgstr "请先安装 Git。请参阅上方的提示。"
 
@@ -11148,6 +11154,9 @@ msgstr "安装更新。会话会继续运行"
 
 msgid "Install them in any coding agent:"
 msgstr "在任意编程智能体中安装："
+
+msgid "Install with winget"
+msgstr "使用 winget 安装"
 
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "在一处为所有工作区安装、授权并划定MCP服务器的权限范围，OAuth集中管理。"
@@ -12644,8 +12653,8 @@ msgstr "正在标记为就绪…"
 msgid "Match existing patterns"
 msgstr "沿用现有模式"
 
-msgid "Match shortcuts to the labels on your keyboard (e.g. ⌘Z always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
-msgstr "让快捷键匹配键盘上的标签（例如⌘Z始终触发标有“Z”的按键——在QWERTZ上是物理KeyY）。关闭后，快捷键锚定在物理按键位置，忽略当前输入源。"
+msgid "Match shortcuts to the labels on your keyboard (e.g. {undoShortcut} always fires on the key labeled \"Z\" — physical KeyY on QWERTZ). When off, shortcuts are anchored to physical key positions and ignore the current input source."
+msgstr "让快捷键匹配键盘上的标签（例如{undoShortcut}始终触发标有“Z”的按键——在QWERTZ上是物理KeyY）。关闭后，快捷键锚定在物理按键位置，忽略当前输入源。"
 
 msgid "Max"
 msgstr "最大"
@@ -18704,8 +18713,8 @@ msgstr "保存检查点"
 msgid "Save edits"
 msgstr "保存编辑"
 
-msgid "Save edits (⌘S)"
-msgstr "保存编辑 (⌘S)"
+msgid "Save edits ({saveShortcut})"
+msgstr "保存编辑 ({saveShortcut})"
 
 msgid "Save environment"
 msgstr "保存环境"
@@ -23336,6 +23345,9 @@ msgstr "未上榜"
 #. placeholder {0}: String(MIN_ACTIVE_DAYS)
 msgid "Unranked until {0} days carry usage."
 msgstr "在累计 {0} 天使用记录之前不参与排名。"
+
+msgid "Unread activity"
+msgstr "未读活动"
 
 msgid "Unresolve"
 msgstr "取消解决"

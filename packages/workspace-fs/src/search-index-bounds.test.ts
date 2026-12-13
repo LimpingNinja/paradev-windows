@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
+import fg from "fast-glob";
 import {
 	applySearchPatchEvents,
 	collectSearchIndexEntries,
@@ -151,44 +153,37 @@ describe("directory patch events", () => {
 });
 
 describe("build cancellation", () => {
-	async function makeBigRepo(count: number): Promise<string> {
-		const root = await makeRoot();
-		await fs.mkdir(path.join(root, ".git"), { recursive: true });
-		const perDir = 200;
-		for (let d = 0; d * perDir < count; d++) {
-			const dir = path.join(root, `d${d}`);
-			await fs.mkdir(dir, { recursive: true });
-			await Promise.all(
-				Array.from({ length: perDir }, (_, i) =>
-					fs.writeFile(path.join(dir, `f${i}.ts`), "x"),
-				),
-			);
+	it("returns a fresh index after repeated invalidation during a walk", async () => {
+		const root = await makeRepoRoot();
+		await fs.writeFile(path.join(root, "current.ts"), "x");
+		const walks = [
+			Promise.withResolvers<PassThrough>(),
+			Promise.withResolvers<PassThrough>(),
+		];
+		const stream = spyOn(fg, "stream");
+		for (const walk of walks) {
+			stream.mockImplementationOnce(() => {
+				const blocked = new PassThrough({ objectMode: true });
+				blocked.write("stale.ts");
+				walk.resolve(blocked);
+				return blocked;
+			});
 		}
-		return root;
-	}
 
-	it("returns an index to the caller when its build is aborted mid-walk", async () => {
-		const root = await makeBigRepo(6000);
+		try {
+			const inFlight = getSearchIndex({ rootPath: root, includeHidden: false });
+			for (const walk of walks) {
+				const blocked = await walk.promise;
+				invalidateAllSearchIndexes();
+				expect(blocked.destroyed).toBe(true);
+			}
 
-		const inFlight = getSearchIndex({ rootPath: root, includeHidden: false });
-		await new Promise((resolve) => setTimeout(resolve, 1));
-		invalidateAllSearchIndexes();
-
-		const index = await inFlight;
-		expect(index.length).toBe(6000);
-	});
-
-	it("survives repeated invalidation during a build", async () => {
-		const root = await makeBigRepo(6000);
-
-		const inFlight = getSearchIndex({ rootPath: root, includeHidden: false });
-		await new Promise((resolve) => setTimeout(resolve, 1));
-		invalidateAllSearchIndexes();
-		await new Promise((resolve) => setTimeout(resolve, 1));
-		invalidateAllSearchIndexes();
-
-		const index = await inFlight;
-		expect(index.length).toBe(6000);
+			const index = await inFlight;
+			expect(index.map((entry) => entry.name)).toEqual(["current.ts"]);
+			expect(stream).toHaveBeenCalledTimes(3);
+		} finally {
+			stream.mockRestore();
+		}
 	});
 });
 

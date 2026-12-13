@@ -1,9 +1,17 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { app, nativeImage } from "electron";
+import { msg } from "@lingui/core/macro";
+import { i18n } from "@superset/i18n";
+import { app, BrowserWindow, nativeImage } from "electron";
 import { env } from "main/env.main";
 import { prerelease } from "semver";
 import { getWorkspaceName } from "shared/env.shared";
+import { type AppIconVariant, getAppIconFileCandidates } from "./app-icon-file";
+import {
+	getTaskbarBadgeText,
+	renderTaskbarBadge,
+	TASKBAR_BADGE_SIZE,
+} from "./taskbar-badge";
 
 type RGB = [number, number, number];
 
@@ -79,23 +87,26 @@ function getIconsDir(): string {
 	return join(__dirname, "../resources/build/icons");
 }
 
+function getIconVariant(): AppIconVariant {
+	if (env.NODE_ENV === "development") return "dev";
+	return isCanaryBuild() ? "canary" : "stable";
+}
+
 /**
- * Picks the icon PNG for the current build type, falling back to the stable
+ * Picks the app icon for the current build type, falling back to the stable
  * icon if a build-specific variant is missing. macOS shows it in the dock;
- * Linux windows carry it themselves.
+ * Windows and Linux windows and trays carry it themselves.
  */
-export function getIconPath(): string {
+export function getIconPath(
+	platform: NodeJS.Platform = process.platform,
+): string {
 	const dir = getIconsDir();
-
-	if (env.NODE_ENV === "development") {
-		const devIcon = join(dir, "icon-dev.png");
-		if (existsSync(devIcon)) return devIcon;
-	} else if (isCanaryBuild()) {
-		const canaryIcon = join(dir, "icon-canary.png");
-		if (existsSync(canaryIcon)) return canaryIcon;
-	}
-
-	return join(dir, "icon.png");
+	const candidates = getAppIconFileCandidates(platform, getIconVariant()).map(
+		(name) => join(dir, name),
+	);
+	return (
+		candidates.find((path) => existsSync(path)) ?? (candidates.at(-1) as string)
+	);
 }
 
 /**
@@ -258,16 +269,53 @@ export function setWorkspaceDockIcon(): void {
 	}
 }
 
+let taskbarBadge: { image: Electron.NativeImage; description: string } | null =
+	null;
+
+/** Puts the current badge on a Windows taskbar button; new windows call it too. */
+export function applyTaskbarBadge(window: BrowserWindow): void {
+	if (process.platform !== "win32" || window.isDestroyed()) return;
+	window.setOverlayIcon(
+		taskbarBadge?.image ?? null,
+		taskbarBadge?.description ?? "",
+	);
+}
+
+function setTaskbarBadge(count: number, dot: boolean): void {
+	const text = getTaskbarBadgeText(count, dot);
+	taskbarBadge =
+		text === null
+			? null
+			: {
+					image: nativeImage.createFromBitmap(renderTaskbarBadge(text), {
+						width: TASKBAR_BADGE_SIZE,
+						height: TASKBAR_BADGE_SIZE,
+						scaleFactor: 2,
+					}),
+					description: text
+						? i18n._(msg({ message: `${count} unread` }))
+						: i18n._(msg({ message: "Unread activity" })),
+				};
+	for (const window of BrowserWindow.getAllWindows()) {
+		applyTaskbarBadge(window);
+	}
+}
+
 /**
  * Sets the OS unread/attention badge on the app icon.
  * - macOS: shows the count text in the dock badge, else a dot when `dot` ("" clears it).
- * - Linux (Unity launchers) and Windows 11: `app.setBadgeCount` shows a numeric
- *   badge; `0` clears it. No-op where the desktop environment lacks support.
+ * - Windows: draws the count (or a dot) as a taskbar overlay icon.
+ * - Linux (Unity launchers): `app.setBadgeCount` shows a numeric badge; `0`
+ *   clears it. No-op where the desktop environment lacks support.
  */
 export function setBadgeCount(count: number, dot = false): void {
 	try {
 		if (process.platform === "darwin") {
 			app.dock?.setBadge(count > 0 ? String(count) : dot ? "•" : "");
+			return;
+		}
+		if (process.platform === "win32") {
+			setTaskbarBadge(count, dot);
 			return;
 		}
 		app.setBadgeCount(count);

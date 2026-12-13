@@ -22,7 +22,10 @@ import { Server } from "@superset/pty-daemon";
 import { createDb, type HostDb } from "../db/index.ts";
 import { projects, workspaces } from "../db/schema.ts";
 import type { EventBus, TerminalLifecycleEvent } from "../events/index.ts";
-import { disposeDaemonClient } from "./daemon-client-singleton.ts";
+import {
+	disposeDaemonClient,
+	getDaemonClient,
+} from "./daemon-client-singleton.ts";
 import { initTerminalBaseEnv } from "./env.ts";
 import {
 	__resetSessionsForTesting,
@@ -35,7 +38,10 @@ import { __setAccountShellForTesting } from "./user-shell.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEST_HOME = path.join(os.tmpdir(), `host-svc-initcmd-${process.pid}`);
-const SOCK = path.join(os.tmpdir(), `host-svc-initcmd-${process.pid}.sock`);
+const windows = process.platform === "win32";
+const SOCK = windows
+	? `\\\\.\\pipe\\host-svc-initcmd-${process.pid}`
+	: path.join(os.tmpdir(), `host-svc-initcmd-${process.pid}.sock`);
 const MIGRATIONS = path.resolve(__dirname, "../../drizzle");
 
 let server: Server;
@@ -69,6 +75,10 @@ before(async () => {
 		PATH: process.env.PATH ?? "/usr/bin:/bin",
 		HOME: process.env.HOME ?? TEST_HOME,
 		SHELL: "/bin/sh",
+		...(windows && {
+			COMSPEC: process.env.ComSpec ?? "cmd.exe",
+			SYSTEMROOT: process.env.SystemRoot ?? "C:\\Windows",
+		}),
 	});
 
 	db = createDb(path.join(TEST_HOME, "host.db"), MIGRATIONS);
@@ -98,7 +108,36 @@ after(async () => {
 	}
 });
 
-describe("initialCommand delivery", () => {
+test(
+	"Windows delivers a long initial command once and reports a live ConPTY PID",
+	{ skip: !windows },
+	async () => {
+		const terminalId = `e2e-win-launch-${randomUUID().slice(0, 8)}`;
+		const outFile = path.join(TEST_HOME, "windows-launch.txt");
+		const payload = `start-${"x".repeat(2400)}-end`;
+		const result = await createTerminalSessionInternal({
+			terminalId,
+			workspaceId,
+			db,
+			initialCommand: `echo ${payload}>>"${outFile}"`,
+		});
+		assert.ok(!("error" in result), "error" in result ? result.error : "");
+		try {
+			await waitFor(() => fs.existsSync(outFile), 3_000);
+			const daemon = await getDaemonClient();
+			const session = (await daemon.list()).find(
+				(entry) => entry.id === terminalId,
+			);
+			assert.ok(session?.alive);
+			assert.ok(session.pid > 0);
+		} finally {
+			await disposeSessionAndWait(terminalId, db);
+		}
+		assert.equal(fs.readFileSync(outFile, "utf8").trim(), payload);
+	},
+);
+
+describe("POSIX initialCommand delivery", { skip: windows }, () => {
 	test("a >2KB initialCommand executes fully (no MAX_CANON truncation)", async () => {
 		const terminalId = `e2e-longcmd-${randomUUID().slice(0, 8)}`;
 		const outFile = path.join(TEST_HOME, `long-${terminalId}`);

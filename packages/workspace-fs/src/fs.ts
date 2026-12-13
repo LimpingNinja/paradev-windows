@@ -4,7 +4,11 @@ import type { Dirent, Stats } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { isPathWithinRoot, normalizeAbsolutePath } from "./paths";
+import {
+	isPathWithinRoot,
+	isSamePath,
+	normalizeAbsolutePath,
+} from "./paths";
 import type {
 	FsEntry,
 	FsEntryKind,
@@ -766,7 +770,7 @@ export async function removeEmptyDirectory({
 	rootPath: string;
 	absolutePath: string;
 }): Promise<FsRemoveEmptyDirectoryResult> {
-	if (normalizeAbsolutePath(absolutePath) === normalizeAbsolutePath(rootPath)) {
+	if (isSamePath(absolutePath, rootPath)) {
 		throw new WorkspaceFsPathError(
 			"Cannot target workspace root",
 			"INVALID_TARGET",
@@ -821,7 +825,7 @@ export async function removeFileIfUnchanged({
 	absolutePath: string;
 	revision: string;
 }): Promise<FsRemoveFileIfUnchangedResult> {
-	if (normalizeAbsolutePath(absolutePath) === normalizeAbsolutePath(rootPath)) {
+	if (isSamePath(absolutePath, rootPath)) {
 		throw new WorkspaceFsPathError(
 			"Cannot target workspace root",
 			"INVALID_TARGET",
@@ -866,7 +870,7 @@ export async function deletePath({
 	permanent?: boolean;
 	trashItem?: (absolutePath: string) => Promise<void>;
 }): Promise<{ absolutePath: string }> {
-	if (normalizeAbsolutePath(absolutePath) === normalizeAbsolutePath(rootPath)) {
+	if (isSamePath(absolutePath, rootPath)) {
 		throw new WorkspaceFsPathError(
 			"Cannot target workspace root",
 			"INVALID_TARGET",

@@ -72,7 +72,10 @@ function copyModuleIfSymlink(
 		if (existsSync(bunFlatModulePath)) {
 			console.log(`  ${moduleName}: materializing from Bun store index`);
 			mkdirSync(dirname(modulePath), { recursive: true });
-			cpSync(realpathSync(bunFlatModulePath), modulePath, { recursive: true });
+			cpSync(realpathSync(bunFlatModulePath), modulePath, {
+				recursive: true,
+				dereference: true,
+			});
 			console.log(`    Copied to: ${modulePath}`);
 			return true;
 		}
@@ -92,11 +95,18 @@ function copyModuleIfSymlink(
 		console.log(`  ${moduleName}: symlink -> replacing with real files`);
 		console.log(`    Real path: ${realPath}`);
 
-		// Remove the symlink
-		rmSync(modulePath);
+		// Windows junctions and directory symlinks need recursive removal;
+		// rmSync alone fails with EPERM on a directory link.
+		if (process.platform === "win32") {
+			rmSync(modulePath, { recursive: true, force: true });
+		} else {
+			rmSync(modulePath);
+		}
 
-		// Copy the actual files
-		cpSync(realPath, modulePath, { recursive: true });
+		// Copy the actual files. dereference follows nested links inside the
+		// package, which Windows cannot recreate at the destination without
+		// elevation.
+		cpSync(realPath, modulePath, { recursive: true, dereference: true });
 
 		console.log(`    Copied to: ${modulePath}`);
 	} else {
@@ -164,7 +174,7 @@ function copyParcelWatcherPlatformPackages(nodeModulesDir: string): void {
 
 		console.log(`  ${platformPkg.name}: copying from Bun store`);
 		mkdirSync(dirname(destPath), { recursive: true });
-		cpSync(sourcePath, destPath, { recursive: true });
+		cpSync(sourcePath, destPath, { recursive: true, dereference: true });
 		resolvedPlatformPackage = true;
 	}
 

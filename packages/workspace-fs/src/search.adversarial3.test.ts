@@ -170,7 +170,7 @@ describe("build cancellation against a real walk", () => {
 		const { stream, destroy } = productionStream(
 			root,
 			wrapReaddir((directory) =>
-				directory.endsWith(`${path.sep}d1`) ? "hang" : "pass",
+				path.basename(directory) === "d1" ? "hang" : "pass",
 			),
 		);
 		const abort = new AbortController();
@@ -319,7 +319,7 @@ for (const source of [".hidden", "build"]) {
 			includeHidden: false,
 		});
 		expect(after.map((entry) => entry.relativePath)).toEqual([
-			path.join("visible", "found.ts"),
+			"visible/found.ts",
 		]);
 	});
 }
