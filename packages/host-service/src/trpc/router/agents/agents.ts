@@ -828,9 +828,8 @@ export function chatLaunchTarget(
 }
 
 /**
- * A custom agent that runs the `claude`, `codex`, or `devin` CLI, typically
- * with its own account env, can chat as that agent. Terminal launches keep
- * its preset.
+ * A custom agent that runs a supported chat CLI, typically with its own
+ * account env, can chat as that agent. Terminal launches keep its preset.
  * A chat takes only the config's env: its args and executable path apply to
  * terminal launches, and the chat runs the CLI the ACP harness resolves.
  */
