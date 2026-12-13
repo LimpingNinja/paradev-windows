@@ -27,6 +27,7 @@ jobs:
     outputs:
       upstream_commit: ${{ steps.upstream.outputs.commit }}
       revision: ${{ steps.upstream.outputs.revision }}
+      include_provider_packs: ${{ steps.providers.outputs.enabled || 'false' }}
     defaults:
       run:
         shell: pwsh
@@ -96,7 +97,9 @@ jobs:
               ':(exclude).github/workflows/build-windows.yml' \
               ':(exclude).github/workflows/build-upstream-windows.yml' \
               ':(exclude)scripts/release/plan-windows-builds.mjs' \
-              ':(exclude)scripts/release/publish-windows-build.mjs'
+              ':(exclude)scripts/release/windows-qol-*.paths' \
+              ':(exclude)scripts/release/publish-windows-build*.mjs' \
+              ':(exclude)scripts/release/windows-release-notes*.mjs'
           }
           create_patch "$WINDOWS_PORT_BASE" "$WINDOWS_COMMIT" > "$patches/windows.patch"
           version=${UPSTREAM_TAG#desktop-v}
@@ -111,11 +114,18 @@ jobs:
           git fetch --no-tags https://github.com/ParadevAI/Paradev.git "refs/tags/$UPSTREAM_TAG"
           upstream_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
           git switch --detach "$upstream_commit"
-          # The 2.0.16 tag predates the account label field and the sidebar that displays it.
+          # The 2.0.16 tag predates the chat and account APIs used by the platform.
           if [[ -n "$QOL_COMMIT" && "$UPSTREAM_TAG" == "desktop-v2.0.16" ]]; then
-            git restore --source="$WINDOWS_PORT_BASE" --staged --worktree -- \
-              packages/host-service/src/trpc/router/usage/types.ts \
-              apps/desktop/src/renderer/routes/_authenticated/_dashboard/components/NavigationRail/components/RailUsage/components/RailUsageRing/RailUsageRing.tsx
+            if git cat-file -e "$QOL_COMMIT:providers/build.ts" 2>/dev/null; then
+              git show "$WINDOWS_COMMIT:scripts/release/windows-qol-v2.0.16.paths" |
+                git --literal-pathspecs restore --source="$WINDOWS_PORT_BASE" --staged --worktree --pathspec-from-file=-
+              # Use the original router change to retain the sandbox flags in 2.0.16.
+              git restore --source=98431141748f0051615c953da19015cd953abce7 --staged --worktree -- packages/shared/src/constants.ts
+            else
+              git restore --source="$WINDOWS_PORT_BASE" --staged --worktree -- \
+                packages/host-service/src/trpc/router/usage/types.ts \
+                apps/desktop/src/renderer/routes/_authenticated/_dashboard/components/NavigationRail/components/RailUsage/components/RailUsageRing/RailUsageRing.tsx
+            fi
           fi
           for patch in "$patches/windows.patch" "$patches/qol.patch"; do
             if [[ -s "$patch" ]] && ! git apply --index --3way "$patch"; then
@@ -153,6 +163,40 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen --ignore-scripts
+
+      - name: Build QoL provider packs and author kit
+        id: providers
+        if: inputs.qol_commit != ''
+        run: |
+          if (!(Test-Path providers/build.ts -PathType Leaf)) { exit 0 }
+          bun run providers/build.ts --pack
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $artifacts = "providers/artifacts"
+          $kit = "$artifacts/provider-author-kit"
+          $packs = Get-ChildItem $artifacts -File -Filter "*.pack.json"
+          if (!$packs) { throw "Missing provider packs" }
+          foreach ($pack in $packs) {
+            if (!$pack.Length) { throw "Empty provider pack $pack" }
+          }
+          foreach ($file in "package.json", "build.ts", "README.md", "sdk/package.json", "example/provider.json") {
+            if (!(Test-Path "$kit/$file" -PathType Leaf)) { throw "Missing author kit file $file" }
+          }
+          if (Get-ChildItem $kit -Force -Recurse -Directory -Filter node_modules) {
+            throw "Unexpected node_modules in author kit"
+          }
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($kit, "$kit.zip")
+          "enabled=true" >> $env:GITHUB_OUTPUT
+
+      - name: Upload QoL provider packs and author kit
+        if: steps.providers.outputs.enabled == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: providers-${{ steps.upstream.outputs.revision }}
+          path: |
+            providers/artifacts/*.pack.json
+            providers/artifacts/provider-author-kit.zip
+          if-no-files-found: error
 
       - name: Test renderer build defaults
         run: bun test apps/desktop/vite/helpers.test.ts
@@ -254,7 +298,17 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ inputs.windows_commit }}
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Fetch the upstream history for release notes
+        shell: bash
+        env:
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
+        run: |
+          git fetch --no-tags https://github.com/ParadevAI/Paradev.git "refs/tags/$UPSTREAM_TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$UPSTREAM_COMMIT"
 
       - name: Download desktop build
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -268,9 +322,17 @@ jobs:
           name: bridge-windows-x64-${{ needs.build.outputs.revision }}
           path: release-assets/bridge
 
+      - name: Download QoL provider packs and author kit
+        if: needs.build.outputs.include_provider_packs == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: providers-${{ needs.build.outputs.revision }}
+          path: release-assets/providers
+
       - name: Publish Windows revision
         shell: bash
         env:
+          INCLUDE_PROVIDER_PACKS: ${{ needs.build.outputs.include_provider_packs }}
           GH_TOKEN: ${{ github.token }}
           UPSTREAM_TAG: ${{ inputs.upstream_tag }}
           UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
