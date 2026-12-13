@@ -2,6 +2,7 @@ import { CLIError } from "@superset/cli-framework";
 
 export {
 	assertSafeSegment,
+	type EnabledPlugin,
 	findInstalled,
 	type InstalledPluginEntry as InstalledPlugin,
 	type KnownMarketplace,
@@ -10,6 +11,7 @@ export {
 	marketplacesDir,
 	pluginCachePath,
 	pluginsRoot,
+	readEnabledPlugins,
 	readInstalledPlugins,
 	readKnownMarketplaces,
 	resolveAppHomeDir as supersetHome,

@@ -22,12 +22,11 @@ export type UsageAgent =
 /** The subset of agents with quota accounts. Claude and Codex logins are
  * also switchable; OpenCode's are the Anthropic/OpenAI subscriptions it is
  * signed into, read-only. */
+export type BaseQuotaAgent = "claude" | "codex" | "grok" | "agy" | "opencode";
+
 export type QuotaCapableAgent =
-	| "claude"
-	| "codex"
-	| "grok"
-	| "agy"
-	| "opencode";
+	| BaseQuotaAgent
+	| keyof typeof import("./cli-quota").cliQuotaReaders;
 
 /** How the provider bills work launched from this login: a subscription
  * plan with quota windows, or pay-per-token API billing (Anthropic Console,

@@ -1,3 +1,5 @@
+export { acpHarnessForPreset, chatHarnessForPreset } from "@superset/chat/core";
+
 type AcpTranslator =
 	| {
 			adapter: string;
@@ -22,6 +24,8 @@ export type AcpHarness = {
 	/** Plan mode entered from this mode is entered again from Ask (see `AcpAdapterOptions`). */
 	replanFromModeId?: string;
 	clientApprovalModes?: boolean;
+	/** Opt in to receiving the host's plugin MCP servers (see `pluginMcpServers`). */
+	pluginMcpServers?: boolean;
 	/** Forks a session up to a given message (JetBrains AIR fork point), so a rewind keeps the agent's own history. */
 	forkAtMessage?: boolean;
 	protocolVersion?: number;
@@ -115,6 +119,20 @@ export const ACP_HARNESSES: Record<string, AcpHarness> = {
 	},
 };
 
+export type NativeChatHarness = Pick<
+	AcpHarness,
+	"binary" | "minVersion" | "install" | "upgrade" | "startModeId"
+>;
+
+/** Harnesses the host drives directly, not over ACP. Empty in the shared core. */
+export const NATIVE_CHAT_HARNESSES: Record<string, NativeChatHarness> = {
+	"muse-msp": {
+		binary: "muse",
+		minVersion: "1.4.28",
+		startModeId: "onRequest",
+	},
+};
+
 /**
  * The floor for a CLI, by the harness that documents it. The non-ACP harnesses
  * drive the same binaries, so they gate on the same versions.
@@ -124,7 +142,7 @@ export function cliFloor(harness: string): {
 	install?: string;
 	upgrade?: string;
 } {
-	const entry = ACP_HARNESSES[harness];
+	const entry = ACP_HARNESSES[harness] ?? NATIVE_CHAT_HARNESSES[harness];
 	return {
 		minVersion: entry?.minVersion ?? UNGATED_VERSION,
 		install: entry?.install,
@@ -132,22 +150,10 @@ export function cliFloor(harness: string): {
 	};
 }
 
-const ACP_HARNESS_BY_PRESET: Record<string, string> = {
-	claude: "claude-acp",
-	codex: "codex-acp",
-	agy: "agy-acp",
-	opencode: "opencode-acp",
-	pi: "pi-acp",
-	pdev: "pdev-acp",
-};
-
-export function acpHarnessForPreset(presetId: string): string | undefined {
-	return ACP_HARNESS_BY_PRESET[presetId];
-}
-
 export function harnessBinary(harness: string): string {
 	return (
 		ACP_HARNESSES[harness]?.binary ??
+		NATIVE_CHAT_HARNESSES[harness]?.binary ??
 		(harness === "claude-code" ? "claude" : harness)
 	);
 }

@@ -1,3 +1,4 @@
+import { cliChatProviders } from "@superset/chat/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import { useCloudWorkspaces } from "renderer/hooks/useCloudWorkspaces";
@@ -11,7 +12,16 @@ import type { AgentSignIn } from "../../../../providers/TurnFailureActionsProvid
 import { manualSignInFor } from "./manualSignInFor";
 import { waitForApproval } from "./waitForApproval";
 
-const AGENTS: Record<string, { label: string; login: string }> = {
+const AGENTS: Record<
+	string,
+	{ label: string; login: string; localOnly?: boolean }
+> = {
+	...Object.fromEntries(
+		cliChatProviders.map((p) => [
+			p.agent,
+			{ label: p.label, login: p.signInCommand, localOnly: true },
+		]),
+	),
 	claude: { label: "Claude", login: "claude auth login" },
 	codex: { label: "Codex", login: "codex login" },
 };
@@ -54,7 +64,7 @@ export function useAgentSignIn(presetId: string | undefined): {
 	const agentSignIn = useMemo<AgentSignIn | undefined>(() => {
 		const agent = presetId ? AGENTS[presetId] : undefined;
 		if (!presetId || !agent) return undefined;
-		if (!boxId) {
+		if (!boxId || agent.localOnly) {
 			return { label: agent.label, mode: "command", command: agent.login };
 		}
 		if (!ownBox || !activeHostUrl) return undefined;

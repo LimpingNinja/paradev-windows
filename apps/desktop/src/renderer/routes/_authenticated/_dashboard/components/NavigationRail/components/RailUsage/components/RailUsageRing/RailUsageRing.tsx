@@ -10,6 +10,8 @@ import {
 	useIsDarkTheme,
 } from "renderer/assets/app-icons/preset-icons";
 import { QuotaWindowRow } from "renderer/components/QuotaWindowRow";
+import type { CliUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
+import { CLI_QUOTA_LABELS } from "renderer/utils/usage/cliQuotaProviders";
 import { QUOTA_AGENT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
 import {
 	type QuotaMeterTone,
@@ -36,14 +38,22 @@ export function RailUsageRing({
 	entry,
 	onOpen,
 }: {
-	entry: RailUsageEntry;
+	entry:
+		| RailUsageEntry
+		| { account: CliUsageAccount; rings: CliUsageAccount["windows"] };
 	onOpen: () => void;
 }) {
 	const { t } = useLingui();
 	const isDark = useIsDarkTheme();
 	const { account, rings } = entry;
-	const label = QUOTA_AGENT_LABELS[account.agent];
-	const accountName = account.email ?? account.label;
+	const label =
+		QUOTA_AGENT_LABELS[account.agent as keyof typeof QUOTA_AGENT_LABELS] ??
+		CLI_QUOTA_LABELS[account.agent] ??
+		account.agent;
+	const accountName =
+		account.email ??
+		account.label ??
+		("sourceLabel" in account ? account.sourceLabel : null);
 	const icon = getPresetIcon(account.agent, isDark);
 	const geometry = rings.length > 1 ? DOUBLE_RING : SINGLE_RING;
 	const center = geometry.size / 2;

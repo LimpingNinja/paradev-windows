@@ -2,8 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
 	acpHarnessForPreset,
 	acpStartModes,
+	chatHarnessForPreset,
+	chatStartModes,
+	isChatHarness,
 	presetForAcpHarness,
 	presetForAnyHarness,
+	presetForChatHarness,
 } from "./harness";
 
 describe("acpHarnessForPreset", () => {
@@ -23,6 +27,16 @@ describe("acpHarnessForPreset", () => {
 		expect(acpHarnessForPreset("amp")).toBeUndefined();
 		expect(acpHarnessForPreset(null)).toBeUndefined();
 		expect(acpHarnessForPreset(undefined)).toBeUndefined();
+	});
+});
+
+describe("chat harness aliases", () => {
+	test("the chat names and the ACP names agree", () => {
+		expect(chatHarnessForPreset("claude")).toBe(acpHarnessForPreset("claude"));
+		expect(presetForChatHarness("claude-acp")).toBe("claude");
+		expect(isChatHarness("claude-acp")).toBe(true);
+		expect(isChatHarness("claude-code")).toBe(false);
+		expect(chatStartModes("claude")).toEqual(acpStartModes("claude"));
 	});
 });
 

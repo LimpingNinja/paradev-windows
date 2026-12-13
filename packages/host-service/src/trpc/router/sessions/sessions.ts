@@ -1,4 +1,4 @@
-import { presetForAcpHarness } from "@superset/chat/core";
+import { presetForChatHarness } from "@superset/chat/core";
 import { cursorSchema } from "@superset/chat/protocol";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -64,7 +64,7 @@ export const sessionsRouter = router({
 					scopeId: input.workspaceId,
 					limit: input.limit,
 				})
-				.filter((session) => presetForAcpHarness(session.harness));
+				.filter((session) => presetForChatHarness(session.harness));
 		}),
 	get: protectedProcedure.input(sessionInput).query(({ ctx, input }) => {
 		const { chat: _chat, ...result } = requireChatSession(
@@ -145,11 +145,11 @@ export const sessionsRouter = router({
 				input.workspaceId,
 				input.sessionId,
 			);
-			const presetId = presetForAcpHarness(named.harness);
+			const presetId = presetForChatHarness(named.harness);
 			if (!presetId)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
-					message: "This provider does not support ACP chat.",
+					message: "This provider does not support chat.",
 				});
 			const session = conversationChat(chat, named);
 			const running = chat.live.get(session.sessionId);
