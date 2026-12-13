@@ -337,12 +337,14 @@ const acpConfigSelectOptionSchema = z.looseObject({
 	value: z.string().optional(),
 	name: z.string(),
 	description: z.string().nullable().optional(),
+	_meta: z.looseObject({}).optional(),
 	options: z
 		.array(
 			z.looseObject({
 				value: z.string(),
 				name: z.string(),
 				description: z.string().nullable().optional(),
+				_meta: z.looseObject({}).optional(),
 			}),
 		)
 		.optional(),

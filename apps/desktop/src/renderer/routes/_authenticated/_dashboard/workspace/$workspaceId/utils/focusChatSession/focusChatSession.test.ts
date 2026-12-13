@@ -70,6 +70,92 @@ describe("focusChatSession", () => {
 		).toBe("added");
 	});
 
+	it("keeps the delegating chat on a linked child pane and focuses it again", () => {
+		const store = newStore();
+		const linkedParent = {
+			sessionId: "parent-1",
+			title: "Billing parent",
+			itemId: "call-9",
+			presetId: "claude",
+			agentConfigId: "config-parent",
+		};
+		expect(
+			focusChatSession({
+				store,
+				session: {
+					sessionId: "child-9",
+					presetId: "codex",
+					agentConfigId: "config-child",
+					title: "Billing review",
+					linkedParent,
+				},
+			}),
+		).toBe("added");
+		const tab = store.getState().tabs[0];
+		const data = Object.values(tab?.panes ?? {})[0]?.data as ChatPaneData;
+		expect(data.sessionId).toBe("child-9");
+		expect(data.chatTitle).toBe("Billing review");
+		expect(data.agent).toEqual({ id: "codex", configId: "config-child" });
+		expect(data.linkedParent).toEqual(linkedParent);
+		expect(
+			focusChatSession({
+				store,
+				session: {
+					sessionId: "child-9",
+					presetId: "codex",
+					title: "Billing review",
+					linkedParent,
+				},
+			}),
+		).toBe("focused");
+		expect(store.getState().tabs).toHaveLength(1);
+	});
+
+	it("reopens a breadcrumb parent with its preset and config when its pane is gone", () => {
+		const store = newStore();
+		expect(
+			focusChatSession({
+				store,
+				session: {
+					sessionId: "parent-1",
+					presetId: "claude",
+					agentConfigId: "config-parent",
+					title: "Billing parent",
+				},
+			}),
+		).toBe("added");
+		const data = Object.values(store.getState().tabs[0]?.panes ?? {})[0]
+			?.data as ChatPaneData;
+		expect(data.agent).toEqual({
+			id: "claude",
+			configId: "config-parent",
+		});
+	});
+
+	it("does not focus a native session pane under another config", () => {
+		const store = newStore();
+		focusChatSession({
+			store,
+			session: {
+				...session,
+				sessionId: null,
+				agentConfigId: "config-a",
+			},
+		});
+		expect(
+			focusChatSession({
+				store,
+				session: { ...session, sessionId: null, agentConfigId: "config-b" },
+			}),
+		).toBe("added");
+		expect(
+			focusChatSession({
+				store,
+				session: { ...session, sessionId: null, agentConfigId: "config-a" },
+			}),
+		).toBe("focused");
+	});
+
 	it("adds a chat tab even when a pane shows the same agent session", () => {
 		const store = newStore();
 		focusChatSession({ store, session });

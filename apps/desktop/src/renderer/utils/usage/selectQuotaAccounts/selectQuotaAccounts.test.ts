@@ -2,13 +2,15 @@ import { describe, expect, it } from "bun:test";
 import type { RawUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
 import type { CliQuotaProvider } from "renderer/utils/usage/cliQuotaProviders";
 import {
+	mergeAuthoritativeUsageAccounts,
+	mergeUsageAccounts,
 	selectCliAccounts,
 	selectDisplayUsageAccounts,
 } from "./selectQuotaAccounts";
 
-function account(agent: RawUsageAccount["agent"]): RawUsageAccount {
+function account(agent: string): RawUsageAccount {
 	return {
-		agent,
+		agent: agent as RawUsageAccount["agent"],
 		accountKey: agent,
 		credentialKind: "subscription",
 		sourceLabel: agent,
@@ -36,6 +38,47 @@ describe("selectQuotaAccounts", () => {
 		expect(selectCliAccounts(accounts, providers).map((a) => a.agent)).toEqual([
 			"grok",
 		]);
+	});
+
+	it("merges provider accounts without duplicating legacy ones", () => {
+		const legacy = [account("claude"), account("muse")];
+		const provider: RawUsageAccount[] = [
+			{ ...account("muse"), plan: "dup" },
+			account("acme"),
+		];
+		expect(
+			mergeUsageAccounts(legacy, provider).map((a) => a.agent as string),
+		).toEqual(["claude", "muse", "acme"]);
+	});
+
+	it("lets an authoritative provider reading win over a stale usage duplicate", () => {
+		const usage = [account("claude"), account("muse")];
+		const provider = [
+			{ ...account("muse"), status: "signed_out" as const },
+		];
+		const merged = mergeAuthoritativeUsageAccounts(usage, provider, ["muse"]);
+		expect(merged.map((a) => `${a.agent as string}:${a.status}`)).toEqual([
+			"claude:ok",
+			"muse:signed_out",
+		]);
+	});
+
+	it("lets an authoritative empty provider response clear only provider agents", () => {
+		const usage = [account("claude"), account("muse")];
+		expect(
+			mergeAuthoritativeUsageAccounts(usage, [], ["muse"]).map(
+				(a) => a.agent as string,
+			),
+		).toEqual(["claude"]);
+	});
+
+	it("keeps usage accounts when the host has no provider procedure", () => {
+		const usage = [account("claude"), account("muse")];
+		expect(
+			mergeAuthoritativeUsageAccounts(usage, null, ["muse"]).map(
+				(a) => a.agent as string,
+			),
+		).toEqual(["claude", "muse"]);
 	});
 
 	it("keeps every account managed when no provider is registered", () => {

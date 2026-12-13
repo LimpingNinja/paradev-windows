@@ -105,8 +105,13 @@ export interface ChatPaneData {
 	draftId?: string;
 	sessionId: string | null;
 	agent?: {
+		/** The preset this chat runs as; never a host config UUID. */
 		id: string;
 		sessionId?: string;
+		/** The host agent config this chat runs under; its env is the account. */
+		configId?: string;
+		/** The journal harness, kept so history stays named when its provider is gone. */
+		harness?: string;
 	};
 	pendingPrompt?: string;
 	pendingAttachments?: Array<{
@@ -124,6 +129,14 @@ export interface ChatPaneData {
 	chatTitle?: string;
 	/** A Paradev agent's session: the pane reads it from the agent session store, not the host. */
 	agentSession?: { id: string; agentName: string };
+	/** The chat that delegated to this one, for its breadcrumb. Absent on a top-level chat. */
+	linkedParent?: {
+		sessionId: string;
+		title: string;
+		itemId: string;
+		presetId?: string;
+		agentConfigId?: string;
+	};
 }
 
 export interface DesktopPaneData {

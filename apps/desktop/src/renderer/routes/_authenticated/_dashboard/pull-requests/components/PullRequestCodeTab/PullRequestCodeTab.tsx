@@ -398,7 +398,7 @@ export function PullRequestCodeTab({
 	const linkedWorkspaceId = linkedWorkspaceData?.workspaceId ?? null;
 	const { submit: submitWorkspaceCreate } = useWorkspaceCreates();
 	const { agents: agentChoices } = useAgentChoices(hostUrl);
-	const resolveOpenAsChat = useResolveOpenAsChat();
+	const resolveOpenAsChat = useResolveOpenAsChat(hostUrl);
 
 	// Mirrors DiffPane's split between "send to an existing terminal" and
 	// "create a new agent session", but the PR tab has no fixed workspace to

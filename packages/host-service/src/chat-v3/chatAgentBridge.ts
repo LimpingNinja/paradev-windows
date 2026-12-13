@@ -13,12 +13,18 @@ import {
 	AGENT_IDENTITY_IDS,
 	type AgentIdentityId,
 } from "@superset/shared/agent-catalog";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import type { AgentLifecycleEventType } from "../events";
 import { chatPortTerminalIds, portManager } from "../ports/port-manager";
+import {
+	presetIdForChatHarness,
+	providerForHarnessIn,
+} from "../terminal-agents/agent-config";
 import { fanOutAgentLifecycle } from "../trpc/router/notifications/fan-out-agent-lifecycle";
 import type { SessionAccount } from "../trpc/router/usage/session-account/session-account";
 import type { HostServiceContext } from "../types";
 import { harnessBinary } from "./acpCatalogue";
+import { providerForHarness } from "./providers";
 import type { ClosedChat } from "./resumeAfterUpdate";
 
 const LIFECYCLE_BY_STATUS: Partial<
@@ -77,19 +83,44 @@ export type ChatAgentBridge = LiveSessionObserver & {
 	closedMidTurn(chat: ClosedChat): void;
 };
 
+const HARNESS_IDENTITY = /^[a-z][a-z0-9-]{0,47}(?:\.[a-z0-9-]+)*$/;
+
 export function agentIdForHarness(
 	harness: string,
+	providers?: readonly ProviderDescriptor[],
 ): AgentIdentityId | undefined {
 	const binary = harnessBinary(harness);
-	return (AGENT_IDENTITY_IDS as readonly string[]).includes(binary)
-		? (binary as AgentIdentityId)
+	if ((AGENT_IDENTITY_IDS as readonly string[]).includes(binary)) {
+		return binary as AgentIdentityId;
+	}
+	const provider = providerForHarnessIn(providers, harness);
+	if (provider) return provider.id as AgentIdentityId;
+	const preset = presetIdForChatHarness(harness, providers);
+	if (preset) return preset as AgentIdentityId;
+	return HARNESS_IDENTITY.test(harness)
+		? (harness as AgentIdentityId)
 		: undefined;
 }
 
 export function createChatAgentBridge(
 	ctx: HostServiceContext,
-	{ detailBroadcastMs = DETAIL_BROADCAST_MS } = {},
+	{
+		detailBroadcastMs = DETAIL_BROADCAST_MS,
+		resolveProviders,
+	}: {
+		detailBroadcastMs?: number;
+		resolveProviders?: () => readonly ProviderDescriptor[];
+	} = {},
 ): ChatAgentBridge {
+	const resolveAgentId = (harness: string): AgentIdentityId | undefined => {
+		if (resolveProviders) return agentIdForHarness(harness, resolveProviders());
+		try {
+			const provider = providerForHarness(ctx.db, harness);
+			return agentIdForHarness(harness, provider ? [provider] : []);
+		} catch {
+			return agentIdForHarness(harness, []);
+		}
+	};
 	const chats = new Map<string, BoundChat>();
 	const pendingBroadcasts = new Map<string, ReturnType<typeof setTimeout>>();
 	const sessionByTerminal = new Map<string, string>();
@@ -191,7 +222,7 @@ export function createChatAgentBridge(
 
 	return {
 		started(options: HarnessFactoryOptions) {
-			const agentId = agentIdForHarness(options.harness);
+			const agentId = resolveAgentId(options.harness);
 			if (!options.terminalId || !agentId) return;
 			const chat: BoundChat = {
 				sessionId: options.sessionId,
@@ -305,7 +336,7 @@ export function createChatAgentBridge(
 		},
 
 		closedMidTurn(closed) {
-			const agentId = agentIdForHarness(closed.harness);
+			const agentId = resolveAgentId(closed.harness);
 			if (!closed.terminalId || !agentId) return;
 			ctx.terminalAgentStore.recordChatEvent({
 				terminalId: closed.terminalId,

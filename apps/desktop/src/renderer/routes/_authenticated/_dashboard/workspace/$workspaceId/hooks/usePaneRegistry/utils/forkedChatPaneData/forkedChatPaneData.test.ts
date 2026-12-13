@@ -7,7 +7,12 @@ test("a fork keeps the agent and chat settings but not the agent session or prom
 			{
 				terminalId: "t-source",
 				sessionId: "s-source",
-				agent: { id: "claude", sessionId: "harness-1" },
+				agent: {
+					id: "claude",
+					sessionId: "harness-1",
+					configId: "config-1",
+					harness: "claude-acp",
+				},
 				chatModelId: "opus",
 				chatModeId: "plan",
 				chatTitle: "Fix the build",
@@ -18,7 +23,7 @@ test("a fork keeps the agent and chat settings but not the agent session or prom
 	).toEqual({
 		terminalId: "t-fork",
 		sessionId: "s-fork",
-		agent: { id: "claude" },
+		agent: { id: "claude", configId: "config-1", harness: "claude-acp" },
 		chatModelId: "opus",
 		chatModeId: "plan",
 		chatTitle: "Fix the build",

@@ -140,6 +140,10 @@ msgstr "{0, plural, other {# sohbet kapatıldı}}"
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, one {# sohbet taşınamadı. Yeniden denemek için açın.} other {# sohbet taşınamadı. Yeniden denemek için açın.}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, one {# sohbet dikkat gerektiriyor} other {# sohbet dikkat gerektiriyor}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {# yorum eklendi} other {# yorum eklendi}}"
@@ -523,9 +527,17 @@ msgstr "{0} üzerinde host hizmeti {1} çalışıyor — bu uygulama {2} veya da
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} bu makinede kurulu, ancak hesabınızda değil"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} bu hosta hazırlandı ancak henüz çalışmıyor. Kurmak için Sağlayıcı Marketplace içinde onaylayın. Kurulumdan sonra kota, model ve izin ayrıntıları burada görünecek."
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0} bunun üzerinde çalışıyor"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0} şu anda bu hostta kullanılamıyor"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -565,6 +577,10 @@ msgstr "{0} kendi hesaplarında, {1} şirket anahtarlarında, {2} Paradev taraf�
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "{0} seçenekleri"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} veya daha yenisi"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1166,6 +1182,9 @@ msgstr "{kindLabel} tema"
 msgid "{label} access to {pluginName}"
 msgstr "{label} rolünün {pluginName} erişimi"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label} şu anda bu hostta kullanılamıyor. Bu sohbet okunabilir durumda ve yeni mesajlar geri gelene kadar bekler."
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "{label} kullanılan kota: {summary}. Kullanım ayarlarını aç"
 
@@ -1601,6 +1620,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor} şu anda indirmeleri sınırlıyor. Bir dakika bekleyip yeniden deneyin."
+
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, one {# istem kaydedildi ve bekliyor.} other {# istem kaydedildi ve bekliyor.}}"
 
 msgid "{waiting} Waiting"
 msgstr "{waiting} bekliyor"
@@ -2052,8 +2074,14 @@ msgstr "Eklediğiniz kişiler için erişim"
 msgid "Access for this person"
 msgstr "Bu kişinin erişimi"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "Erişim, hostun sağlayıcıya aktardıklarını sınırlar. Worker, bu hostta güvenilen koddur; bu nedenle bu, bir işletim sistemi sandboxı değildir."
+
 msgid "Access the page debugger backend"
 msgstr "Sayfa hata ayıklayıcı arka ucuna erişme"
+
+msgid "Access this provider declares"
+msgstr "Bu sağlayıcının bildirdiği erişim"
 
 msgid "Access your email address"
 msgstr "E-posta adresinize erişme"
@@ -2250,6 +2278,9 @@ msgstr "Ek ekle"
 msgid "Add back"
 msgstr "Geri ekle"
 
+msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Ajanlarınızı çalıştıran hosta sohbet sağlayıcıları ekleyin. Her kurulum, o hostta onayınızı gerektirir."
+
 msgid "Add command"
 msgstr "Komut ekle"
 
@@ -2328,6 +2359,9 @@ msgstr "Klasörden proje ekle..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "İstem ekleyin, örn. $sentry içinde çökmeleri ara"
+
+msgid "Add providers from a catalog"
+msgstr "Katalogdan sağlayıcı ekleyin"
 
 msgid "Add rate limits to the public API"
 msgstr "Herkese açık API'ye istek sınırları ekle"
@@ -3647,6 +3681,9 @@ msgstr "Bulut çalışma alanlarında kullanılabilir"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "Kullanılabilir eklentiler her rolün Eklentiler sayfasında görünür. Yüklü eklentiler roldeki herkes için yüklenir; bu kişiler onları devre dışı bırakabilir ama kaldıramaz."
 
+msgid "Available to install"
+msgstr "Kurulabilir"
+
 msgid "Available when the agent is idle."
 msgstr "Ajan boştayken kullanılabilir."
 
@@ -3685,6 +3722,9 @@ msgstr "Geri"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "Geri"
+
+msgid "Back to {parent}"
+msgstr "{parent} sohbetine dön"
 
 msgid "Back to {parentTitle}"
 msgstr "{parentTitle} öğesine dön"
@@ -4066,8 +4106,14 @@ msgstr "Bir eklenti mi geliştirdiniz? Buradan gönderin."
 msgid "Built in Paradev"
 msgstr "Paradev ile geliştirildi"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "Paradev'e entegre. Profilini ajan listesinden yönetin."
+
 msgid "Built to be driven by agents"
 msgstr "Ajanlar tarafından yönetilmek üzere tasarlandı"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "Yerleşik ve kurulu sağlayıcılar burada görünür. Bu host henüz indirilebilir sağlayıcılar sunmuyorsa listedeki mevcut ajanlarınız çalışmaya devam eder."
 
 msgid "builtin"
 msgstr "yerleşik"
@@ -4347,6 +4393,9 @@ msgstr "Kariyer"
 
 msgid "Carousel"
 msgstr "Karusel"
+
+msgid "Catalog expires:"
+msgstr "Kataloğun süresi doluyor:"
 
 msgid "Category"
 msgstr "Kategori"
@@ -4703,6 +4752,15 @@ msgstr "Issue'larında aramak için bir proje seçin"
 
 msgid "Choose a project to search its pull requests"
 msgstr "Pull request'lerinde aramak için bir proje seçin"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "Bu bilgisayardan bir sağlayıcı paket dosyası seçin. Ağ gerekmez. Host paketi doğrular ve tam olarak neyi hazırlayacağını gösterir, ve çalışmadan önce erişimini yine siz onaylarsınız."
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "Adı .pack.json ile biten bir sağlayıcı paket dosyası seçin."
+
+msgid "Choose a provider pack file."
+msgstr "Bir sağlayıcı paket dosyası seçin."
 
 msgid "Choose a section."
 msgstr "Bir bölüm seçin."
@@ -5857,6 +5915,7 @@ msgid "Continue update"
 msgstr "Güncellemeye devam et"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "{0} ile devam et"
 
@@ -6857,6 +6916,9 @@ msgstr "Dosya hazırlıktan çıkarılamadı"
 msgid "Couldn't update pull request"
 msgstr "Pull request güncellenemedi"
 
+msgid "Couldn't update that setting"
+msgstr "Bu ayar güncellenemedi"
+
 msgid "Couldn't update the Chat setting"
 msgstr "Sohbet ayarı güncellenemedi"
 
@@ -7232,6 +7294,9 @@ msgstr "Geçerli"
 
 msgid "Current access"
 msgstr "Mevcut erişim"
+
+msgid "Current host"
+msgstr "Geçerli host"
 
 msgid "Current level"
 msgstr "Mevcut düzey"
@@ -7895,6 +7960,9 @@ msgstr "yeni sekmede fark"
 msgid "Diff opens when the workspace wakes up"
 msgstr "Fark, çalışma alanı uyandığında açılır"
 
+msgid "Digest"
+msgstr "Özet (digest)"
+
 msgid "Digital Product Designer"
 msgstr "Dijital Ürün Tasarımcısı"
 
@@ -7918,6 +7986,9 @@ msgstr "Devre dışı"
 
 msgid "Disabled in agent config"
 msgstr "Ajan yapılandırmasında devre dışı"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "Bu hostta devre dışı. Mevcut sohbetler okunabilir olmaya devam eder, ancak siz etkinleştirene kadar bu sağlayıcıyla yeni sohbet başlatılamaz."
 
 msgid "Disabled toggle"
 msgstr "Devre dışı anahtar"
@@ -7955,6 +8026,9 @@ msgstr "\"{discardBasename}\" dosyasındaki değişiklikler atılsın mı?"
 
 msgid "Discard changes?"
 msgstr "Değişiklikler atılsın mı?"
+
+msgid "Discard chat"
+msgstr "Sohbeti at"
 
 msgid "Discard recording"
 msgstr "Kaydı at"
@@ -8573,8 +8647,14 @@ msgstr "Arama sonlandırılıyor"
 msgid "Ensure no regression"
 msgstr "Regresyon olmadığından emin ol"
 
+msgid "Enter a catalog address."
+msgstr "Bir katalog adresi girin."
+
 msgid "Enter a command."
 msgstr "Bir komut girin."
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "https://example.com/catalog.json gibi eksiksiz bir katalog adresi girin."
 
 msgid "Enter a full email address"
 msgstr "Tam bir e-posta adresi girin"
@@ -8590,6 +8670,9 @@ msgstr "{hostName} üzerinde bir yol girin"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "1 ile 65535 arasında bir port girin."
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "Doğrulanmış sağlayıcılarını görmek için imzalı bir HTTPS katalog adresi girin. Bir kataloğu incelemek hiçbir şey kurmaz ve yayıncısına güvenmez. Hazırlama yalnızca doğrulanmış bir paketi bu hosta indirir ve çalışmadan önce erişimini yine siz onaylarsınız."
 
 msgid "Enter a URL into the search bar above."
 msgstr "Yukarıdaki arama çubuğuna bir URL girin."
@@ -9356,6 +9439,9 @@ msgstr "Logo güncellenemedi"
 
 msgid "Failed to update name"
 msgstr "Ad güncellenemedi"
+
+msgid "Failed to update provider"
+msgstr "Sağlayıcı güncellenemedi"
 
 msgid "Failed to update role"
 msgstr "Rol güncellenemedi"
@@ -10725,6 +10811,9 @@ msgstr "Ben kafede kahvemi içerken iş ilerlemeye devam edebiliyor."
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "Sabah yürüyüşlerime bir fikirle başlıyor, bir pull request ile bitiriyorum."
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Bu yayıncıya güveniyorum ve bu sağlayıcının yukarıdaki erişimle bu hostta kod çalıştıracağını anlıyorum."
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "{tokens} token ajan kullanımıyla {company} lider tablosunda #{rank} sıradayım."
 
@@ -10860,6 +10949,9 @@ msgstr "Dosyadan içe aktar"
 
 msgid "Import from v1"
 msgstr "v1'den içe aktar"
+
+msgid "Import provider package"
+msgstr "Sağlayıcı paketini içe aktar"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "İçe aktar, worktree'yi mevcut commit'inde yeni bir dala alır, böylece taşınabilir. Dosyalarınız değişmez."
@@ -11073,12 +11165,18 @@ msgstr "Paradev ekibinden paralel kodlama ajanları ve geliştirici verimliliği
 msgid "Inspect branches and run SQL"
 msgstr "Branch'leri inceleyin ve SQL çalıştırın"
 
+msgid "Inspect catalog"
+msgstr "Kataloğu incele"
+
 msgid "Inspect tables and apply migrations"
 msgstr "Tabloları inceleyin ve migration'ları uygulayın"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "{0} inceleniyor"
+
+msgid "Inspecting..."
+msgstr "İnceleniyor..."
 
 msgid "Install"
 msgstr "Kur"
@@ -11155,6 +11253,10 @@ msgstr "Güncellemeyi yükleyin. Oturumlar çalışmaya devam eder"
 msgid "Install them in any coding agent:"
 msgstr "Bunları herhangi bir kodlama ajanına yükleyin:"
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "{0} sürümünü kur"
+
 msgid "Install with winget"
 msgstr "winget ile yükle"
 
@@ -11191,6 +11293,9 @@ msgstr "Başka bir yolla mı kurdunuz? Yeniden denetle'ye tıklayın."
 
 msgid "Installed on {appAccountLogin}"
 msgstr "{appAccountLogin} üzerinde kurulu"
+
+msgid "Installed or custom provider profile"
+msgstr "Kurulu veya özel sağlayıcı profili"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11609,6 +11714,9 @@ msgstr "Beklemeye devam et"
 
 msgid "Keep working"
 msgstr "Çalışmaya devam et"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "Sohbetleri duraklamış tutmak kuyruğa alınmış istemlerini kaydeder; böylece Paradev bir sonraki açılışında yeniden önerilirler."
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "Yeni dosya korundu, oluşturulduktan sonra değişti"
@@ -12977,6 +13085,9 @@ msgstr "Modeller"
 msgid "Models used"
 msgstr "Kullanılan modeller"
 
+msgid "Models:"
+msgstr "Modeller:"
+
 msgid "Moderate reasoning effort"
 msgstr "Orta düzey akıl yürütme çabası"
 
@@ -13551,7 +13662,7 @@ msgstr "Gece denetimi"
 msgid "No"
 msgstr "Hayır"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "Bu host'ta {0} oturumu yok. Oturum açın, kullanım burada görünsün."
 
@@ -13810,6 +13921,9 @@ msgstr "geçmiş yok"
 msgid "No history yet"
 msgstr "Henüz geçmiş yok"
 
+msgid "No host connected"
+msgstr "Bağlı host yok"
+
 msgid "No host is available for this port"
 msgstr "Bu port için kullanılabilir host yok"
 
@@ -13824,6 +13938,9 @@ msgstr "Simge yok"
 
 msgid "No icons match."
 msgstr "Eşleşen simge yok."
+
+msgid "No install action is available for this provider on this host."
+msgstr "Bu sağlayıcı için bu hostta kullanılabilir bir kurulum eylemi yok."
 
 msgid "No installed agent can be opened as a chat"
 msgstr "Yüklü hiçbir ajan sohbet olarak açılamıyor"
@@ -14063,8 +14180,17 @@ msgstr "Son 30 günde hiçbir proje silinmedi."
 msgid "No projects yet."
 msgstr "Henüz proje yok."
 
+msgid "No prompts are waiting."
+msgstr "Bekleyen istem yok."
+
 msgid "No prompts found."
 msgstr "İstem bulunamadı."
+
+msgid "No providers match \"{query}\"."
+msgstr "\"{query}\" ile eşleşen sağlayıcı yok."
+
+msgid "No providers on this host yet"
+msgstr "Bu hostta henüz sağlayıcı yok"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "Henüz herkese açık ajan yapılandırması yok. Bu bölüm gelecekteki ajan yapılandırma listeleri için hazır."
@@ -14388,6 +14514,9 @@ msgstr "Sizin incelemediğiniz"
 msgid "Not sent"
 msgstr "Gönderilmedi"
 
+msgid "Not set"
+msgstr "Belirlenmedi"
+
 msgid "not set up"
 msgstr "kurulu değil"
 
@@ -14457,6 +14586,12 @@ msgstr "Henüz açılacak bir şey yok. Önce bir mesaj gönderin."
 
 msgid "Nothing was missed"
 msgstr "Hiçbir şey kaçırılmadı"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "Hiçbir şey hazırlanmadı ve yayıncısına güvenilmedi."
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "Hiçbir şey hazırlanmadı ve bu yayıncıya güvenilmedi."
 
 msgid "Nothing yet."
 msgstr "Henüz bir şey yok."
@@ -14589,6 +14724,9 @@ msgstr "inceleme isteğinde"
 msgid "on the board"
 msgstr "tabloda"
 
+msgid "On this host"
+msgstr "Bu hostta"
+
 msgid "On this pace"
 msgstr "Bu hızla"
 
@@ -14669,6 +14807,12 @@ msgstr "Şu an çevrimiçi"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "Yeni kişileri yalnızca {organizationName} yöneticileri davet edebilir"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "Katalogdan sağlayıcıları yalnızca bu hosttaki yerel bir yönetim kullanıcısı ekleyebilir. Aşağıdaki sağlayıcıları yine de görüntüleyebilirsiniz."
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "Bir sağlayıcı paketini yalnızca bu hosttaki yerel bir yönetim kullanıcısı içe aktarabilir. Aşağıdaki sağlayıcıları yine de görüntüleyebilirsiniz."
 
 msgid "Only an organization owner can change the plan."
 msgstr "Planı yalnızca kuruluş sahibi değiştirebilir."
@@ -14850,6 +14994,9 @@ msgstr "{displayName}'i aç"
 
 msgid "Open {filePath}"
 msgstr "Aç: {filePath}"
+
+msgid "Open {name}"
+msgstr "{name}'i aç"
 
 msgid "Open {parentLabel}"
 msgstr "{parentLabel} aç"
@@ -15154,6 +15301,9 @@ msgstr "Projeyi aç"
 
 msgid "Open Projects"
 msgstr "Projeleri aç"
+
+msgid "Open Provider Marketplace"
+msgstr "Sağlayıcı Marketplace'i açın"
 
 msgid "Open pull request"
 msgstr "Pull request'i aç"
@@ -15571,6 +15721,9 @@ msgstr "Her PTY oturumunun sahibidir ve uygulama yeniden başlatmalarından sağ
 msgid "Package"
 msgstr "Paket"
 
+msgid "Package digest"
+msgstr "Paket özeti (digest)"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · bileşen kaydı"
 
@@ -15712,6 +15865,9 @@ msgstr "Paradev bazı v1 projelerinizi veya çalışma alanlarınızı aktaramad
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradev oturum açmayı tamamlayamadı. Lütfen yeniden deneyin."
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradev, son istemin ajana ulaşıp ulaşmadığını doğrulayamadı."
+
 msgid "Paradev CPU"
 msgstr "Paradev CPU"
 
@@ -15726,6 +15882,9 @@ msgstr "Paradev Tasarım Sistemi"
 
 msgid "Paradev desktop app"
 msgstr "Paradev masaüstü uygulaması"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradev bu ajanı sunmaz, bu nedenle onun için paketli bir varsayılan yoktur. Bu profili bu host saklar ve başlatma ayarlarını burada düzenleyebilirsiniz."
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev'in \"{name}\" dosyasını okuma izni yok."
@@ -15894,6 +16053,9 @@ msgstr "Geliştirici başına paralel oturumlar yedi ayda bir ikiye katlanarak A
 
 msgid "Parameters"
 msgstr "Parametreler"
+
+msgid "Parent chat"
+msgstr "Üst sohbet"
 
 msgid "Parent directory"
 msgstr "Üst dizin"
@@ -16739,6 +16901,24 @@ msgstr "Özellikler"
 msgid "Provide either id or slug"
 msgstr "id veya slug değerlerinden birini sağlayın"
 
+msgid "Provider"
+msgstr "Sağlayıcı"
+
+msgid "Provider Marketplace"
+msgstr "Sağlayıcı Marketplace"
+
+msgid "Provider Marketplace is not available on this host yet"
+msgstr "Sağlayıcı Marketplace bu hostta henüz kullanılamıyor"
+
+msgid "Provider not installed on this host"
+msgstr "Sağlayıcı bu hosta kurulu değil"
+
+msgid "Provider package file (.pack.json)"
+msgstr "Sağlayıcı paket dosyası (.pack.json)"
+
+msgid "Provider updated"
+msgstr "Sağlayıcı güncellendi"
+
 msgctxt "cloud workspace status"
 msgid "Provisioning"
 msgstr "Hazırlanıyor"
@@ -16780,6 +16960,9 @@ msgstr "Sayfa yayınlandı"
 
 msgid "Published version 1."
 msgstr "Sürüm 1 yayınlandı."
+
+msgid "Publisher"
+msgstr "Yayıncı"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "Token sayılarınızı ve model adlarınızı yayımlar; depo adlarını, dosya yollarını veya istemleri asla yayımlamaz. İstediğiniz zaman ayrılabilirsiniz; ayrıldığınızda yayımladığınız her şey silinir."
@@ -17438,6 +17621,10 @@ msgstr "Paradev'in durum gösterebilmesi ve bildirim gönderebilmesi için bu aj
 msgid "Reinstall {name}"
 msgstr "{name} öğesini yeniden yükle"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "{0} sürümünü yeniden kur"
+
 msgid "Related comparisons"
 msgstr "İlgili karşılaştırmalar"
 
@@ -17921,6 +18108,9 @@ msgstr "gerekli"
 
 msgid "Required"
 msgstr "Gerekli"
+
+msgid "Required program"
+msgstr "Gerekli program"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "Gerekli sürüm: {minimumVersion}+"
@@ -18436,6 +18626,10 @@ msgstr "Rol güncellendi"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "Bir ajan oturumunu, konuşma ve dosya değişiklikleriyle birlikte herhangi bir kontrol noktasına geri alın."
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "{0} sürümüne geri dön"
 
 msgid "Rotate"
 msgstr "Döndür"
@@ -19017,6 +19211,12 @@ msgstr "Proje ara..."
 msgid "Search projects…"
 msgstr "Projelerde ara…"
 
+msgid "Search providers"
+msgstr "Sağlayıcıları ara"
+
+msgid "Search providers..."
+msgstr "Sağlayıcıları ara..."
+
 msgid "Search pull requests"
 msgstr "Pull request'lerde ara"
 
@@ -19366,6 +19566,12 @@ msgstr "Kendi sunucunuzda"
 msgid "Send"
 msgstr "Gönder"
 
+msgid "Send again"
+msgstr "Yeniden gönder"
+
+msgid "Send again…"
+msgstr "Yeniden gönder…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "{organizationName} kuruluşuna katılmak için davet gönderin. 48 saat içinde sona erer."
 
@@ -19428,6 +19634,9 @@ msgstr "Mesaj gönderiliyor"
 
 msgid "Sending a message to {what}"
 msgstr "{what} hedefine mesaj gönderiliyor"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "Yeniden göndermek aynı istemi iki kez çalıştırabilir, çünkü Paradev ilk gönderimin ulaşıp ulaşmadığını anlayamaz."
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20024,6 +20233,9 @@ msgstr "Sesle yazmayı kullanmak için yeniden oturum açın"
 msgid "Sign in as Local Admin (dev)"
 msgstr "Yerel yönetici olarak oturum aç (dev)"
 
+msgid "Sign in on that machine with"
+msgstr "O makinede şu komutla oturum açın:"
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "Bir kez oturum açın. Paradev bağlantıyı korur."
 
@@ -20146,6 +20358,9 @@ msgstr "Kayıt tamamlama"
 
 msgid "Sign-up steps"
 msgstr "Kayıt adımları"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "İmzalı katalog adresi (HTTPS)"
 
 msgid "signed in"
 msgstr "oturum açıldı"
@@ -20364,6 +20579,9 @@ msgstr "SOC 2 Type II raporu"
 
 msgid "Some chat history could not be loaded."
 msgstr "Sohbet geçmişinin bir kısmı yüklenemedi."
+
+msgid "Some chats could not resume"
+msgstr "Bazı sohbetler sürdürülemedi"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "Bazı dosyalar kabul edilen türde değil ve eklenmedi."
@@ -20605,14 +20823,39 @@ msgstr "Üst üste"
 msgid "Staff Software Engineer, Vori"
 msgstr "Staff Yazılım Mühendisi, Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "{0} {1} sürümünü hazırla"
+
 msgid "Stage all"
 msgstr "Tümünü hazırla"
 
 msgid "Stage file"
 msgstr "Dosyayı hazırla"
 
+msgid "Stage this pack"
+msgstr "Bu paketi hazırla"
+
+msgid "Stage this version"
+msgstr "Bu sürümü hazırla"
+
 msgid "Staged"
 msgstr "Hazırlanmış"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "Bu hostta hazırlandı. Henüz etkin değil; aşağıda bulun ve kurmak için erişimini onaylayın."
+
+msgid "Staged versions on this host"
+msgstr "Bu hostta hazırlanmış sürümler"
+
+msgid "Staged, not installed yet"
+msgstr "Hazırlandı, henüz kurulmadı"
+
+msgid "Staging..."
+msgstr "Hazırlanıyor..."
 
 msgid "Standard action strip for pane headers"
 msgstr "Bölme başlıkları için standart eylem şeridi"
@@ -20966,6 +21209,9 @@ msgstr "Yapılandırılmış ilerleme: düşünce zinciri, görevler, planlar"
 
 msgid "Subagent"
 msgstr "Alt ajan"
+
+msgid "Subagent chat"
+msgstr "Alt ajan sohbeti"
 
 msgid "Subagents"
 msgstr "Alt ajanlar"
@@ -21335,6 +21581,9 @@ msgstr "Hedef tarih"
 msgid "Target host is offline"
 msgstr "Hedef host çevrimdışı"
 
+msgid "Target version"
+msgstr "Hedef sürüm"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostId, çalışma alanının host'uyla eşleşmiyor"
 
@@ -21451,6 +21700,9 @@ msgstr "terminal"
 
 msgid "Terminal"
 msgstr "Terminal"
+
+msgid "Terminal agent"
+msgstr "Terminal ajanı"
 
 msgid "Terminal agent launch configuration"
 msgstr "Terminal ajanı başlatma yapılandırması"
@@ -21591,8 +21843,14 @@ msgstr "Bu eklenti kaynağı yok"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "O çalıştırma kaçırılır ve yeniden denenmez. Daha sonra başlatmak için Şimdi çalıştır'ı kullanın."
 
+msgid "That setting was not applied"
+msgstr "Bu ayar uygulanmadı"
+
 msgid "The 2026 bet"
 msgstr "2026 bahsi"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "Bu sohbetin kullandığı hesap veya ajan profili artık kullanılamıyor. Geri yükleyin veya yeniden oturum açıp tekrar deneyin."
 
 msgid "the active organization"
 msgstr "etkin kuruluş"
@@ -21617,6 +21875,9 @@ msgstr "Aracı konuşmayı kopyalar; çatal yeni bir sekmede açılır"
 
 msgid "The agent crashed"
 msgstr "Ajan çöktü"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "Bu sohbetin ajanı bu hostta kullanılamıyor. Sağlayıcısını kurun veya yeniden etkinleştirip tekrar deneyin."
 
 msgid "The agent is signed out"
 msgstr "Ajanın oturumu kapalı"
@@ -21686,6 +21947,9 @@ msgstr "Değişiklik hemen başlar. Dönemin kalanı için yalnızca farkı öde
 
 msgid "The chat gets a reminder then"
 msgstr "Sohbet o zaman bir hatırlatma alır"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "Bu ajanın sohbet sağlayıcısı bu hosta kurulu değil, bu nedenle kota, model ve izin ayrıntıları gösterilmiyor. Bu profil ve mevcut sohbetler burada kalıyor ve başlatma ayarlarını yine de düzenleyebilirsiniz."
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "Sohbet olduğu gibi kalır. Bu turdan sonra herhangi biri tarafından düzenlenen dosyalara dokunulmaz ve listelenir."
@@ -21831,6 +22095,9 @@ msgstr "Ekibimizi destekleyen fonlar ve melek yatırımcılar."
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "Ana makine {targetVersion} yerine {0} ile geri döndü."
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "Host, girdileri göstermeden önce katalog imzasını denetler. Güvenilmeyen yayıncı reddedilir ve bu ekrandan asla güvenilmez."
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "Ana makine on beş dakika içinde geri gelmedi."
@@ -22008,6 +22275,9 @@ msgstr "Kurtarma süresi sona erdi. support@paradev.com adresine yazın."
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "Uzak dal ayrıştı. Devam etmeden önce pull yapın."
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "Yeniden açılan bölüm bu sohbet olarak doğrulanamadı. Sohbeti açıp yeniden deneyin."
+
 msgid "The request failed."
 msgstr "İstek başarısız oldu."
 
@@ -22149,11 +22419,17 @@ msgstr "{name} kurmak için yeterli boş disk alanı yok. Biraz yer açıp yenid
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "Bunlar temel dal üzerinden bağlı, bu yüzden her biri altındakine birleştirilir. Bir GitHub stack'i hepsini tek adımda birleştirir."
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Paradev kapandığında bu sohbetler bitmemişti ve devam edebilmeleri için bir şeyin düzeltilmesi gerekiyor."
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "Bu klasörlerde hâlâ dosyalarınız var, ancak yeni Paradev'e kendiliğinden aktarılmadılar."
 
 msgid "These ports are still in use"
 msgstr "Bu portlar hâlâ kullanımda"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "Bu sürümler indirilmiş ve doğrulanmıştır, ancak erişimini onaylayana kadar hiçbiri çalışmaz."
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "Zaten sahip olduğunuz abonelikler ve anahtarlarla çalışırlar."
@@ -22200,6 +22476,9 @@ msgstr "Bu ajan seçili cihazda artık yok (ajanları sıfırlanmış olabilir).
 msgid "This agent only shows chats saved in Paradev."
 msgstr "Bu ajan yalnızca Paradev'de kaydedilen sohbetleri gösterir."
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "Bu ajan bu hosttaki terminalde çalışıyor. Burada bir sohbet sağlayıcısı yok, bu nedenle kota, model ve izin ayrıntıları kullanılamıyor."
+
 msgid "This also:"
 msgstr "Ayrıca:"
 
@@ -22234,6 +22513,15 @@ msgstr "Bu derlemenin geri yüklenecek bir anlık görüntüsü yok"
 msgid "This cannot be undone."
 msgstr "Bu geri alınamaz."
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "Bu katalog doğrulanamadı. Adresi denetleyip yeniden deneyin."
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "Bu katalog süresi dolmuş, dolayısıyla sürümleri hazırlanamaz. Bunun yerine güncel bir katalog inceleyin."
+
+msgid "This catalog was not accepted"
+msgstr "Bu katalog kabul edilmedi"
+
 msgid "This channel is archived"
 msgstr "Bu kanal arşivlendi"
 
@@ -22260,6 +22548,9 @@ msgstr "Konuşma bir terminalde devam ettiği için bu sohbet durdu."
 
 msgid "This chat was stopped."
 msgstr "Bu sohbet durduruldu."
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "Bu sohbet bir daha önerilmeyecek ve kayıtlı istemleri gönderilmeyecek."
 
 msgid "This chat's rules"
 msgstr "Bu sohbetin kuralları"
@@ -22335,6 +22626,9 @@ msgstr "Bu ortamın geçerli derlemesinde yeni çalışma alanları için şablo
 msgid "this file"
 msgstr "bu dosya"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "Bu dosya bir sağlayıcı paketi olarak doğrulanamadı. Dosyayı denetleyip yeniden deneyin."
+
 msgid "This file is empty or was deleted."
 msgstr "Bu dosya boş veya silinmiş."
 
@@ -22343,6 +22637,15 @@ msgstr "Bu GitHub kurulumu zaten başka bir Paradev kuruluşuna bağlı. Oradaki
 
 msgid "This host"
 msgstr "Bu host"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Bu host henüz katalog hazırlamayı desteklemiyor. Bu yolla sağlayıcı eklemek için hostu güncelleyin. Mevcut ajanlarınız çalışmaya devam eder."
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
+msgstr "Bu host henüz indirilebilir sağlayıcıları desteklemiyor. Sağlayıcı Marketplace'i kullanmak için hostu güncelleyin."
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Bu host henüz sağlayıcı paketi içe aktarmayı desteklemiyor. Bu yolla sağlayıcı eklemek için hostu güncelleyin. Mevcut ajanlarınız çalışmaya devam eder."
 
 msgid "This host has not reported a version yet."
 msgstr "Bu ana makine henüz bir sürüm bildirmedi."
@@ -22370,6 +22673,15 @@ msgstr "Bu normalden uzun sürüyor. Oturum zaten hazır olabilir. Yeniden yükl
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "Bu normalden uzun sürüyor. Çalışma alanı zaten hazır olabilir. Yeniden yüklemek onu getirebilir."
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "Bu, geri dönüş yapılacak gerçek sürümdür. Yayıncısı, paketi ve erişim hakları aşağıdadır ve şu an kullandığınız sürümden farklı olabilir."
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "Bu, ajan ayarlarınızın kullandığı hostun aynısıdır. Sağlayıcılar yalnızca bu hosta kurulur."
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "Bu, ajan ayarlarınızın kullandığı hostun aynısıdır. Sağlayıcıları görüntüleyebilirsiniz, ancak yalnızca bu hostun sahibi onları kurabilir veya değiştirebilir."
 
 msgid "This issue link is invalid."
 msgstr "Bu issue bağlantısı geçersiz."
@@ -22431,6 +22743,21 @@ msgstr "Bu kuruluş zaten başka bir AWS Marketplace aboneliğine bağlı."
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "Bu kuruluş Ücretsiz planda. {appName} Mobile, Pro planındaki kuruluşlar için kullanılabilir."
 
+msgid "This pack could not be staged. Try again."
+msgstr "Bu paket hazırlanamadı. Tekrar deneyin."
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "Bu paket {MAX_PACK_FILE_BYTES} bayttan daha büyük olduğu için buraya içe aktarılamaz."
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Bu paket imzalı değil. Bu yayıncıya güveniyorum ve bu sağlayıcının yukarıdaki erişimle bu hostta kod çalıştıracağını anlıyorum."
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "Bu paket, bu hostun zaten güvendiği bir yayıncı anahtarıyla imzalanmıştır."
+
+msgid "This pack was not accepted"
+msgstr "Bu paket kabul edilmedi"
+
 msgid "This page could not be loaded"
 msgstr "Bu sayfa yüklenemedi"
 
@@ -22491,6 +22818,33 @@ msgstr "Bu proje hâlâ eski config.json dosyasını kullanıyor. Çalışmaya d
 msgid "This project's host is offline"
 msgstr "Bu projenin host'u çevrimdışı"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "Bu sağlayıcı siz incelerken değişti, bu nedenle hiçbir değişiklik uygulanmadı. Liste yenilendi, bu nedenle tekrar denemeden önce mevcut sürümü inceleyin."
+
+msgid "This provider declares no extra access."
+msgstr "Bu sağlayıcı ek erişim bildirmez."
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
+msgstr "Bu sağlayıcı bu hostta devre dışı. Mevcut sohbetler okunabilir olmaya devam eder, ancak Sağlayıcı Marketplace içinde etkinleştirene kadar onunla yeni sohbet başlatılamaz."
+
+msgid "This provider is installed and ready on this host."
+msgstr "Bu sağlayıcı bu hosta kurulu ve hazır."
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "Bu sağlayıcı bu hostta kullanılamıyor. Bu profili yine de düzenleyebilir ve mevcut sohbetleri okuyabilirsiniz."
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "Bu sağlayıcı bu hostla uyumlu değil. Bu profili yine de düzenleyebilir ve mevcut sohbetleri okuyabilirsiniz."
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
+msgstr "Bu sağlayıcı bu hosta hazırlandı ancak henüz çalışmıyor. Kurmak için Sağlayıcı Marketplace içinde onaylayın."
+
+msgid "This provider needs sign-in on this host."
+msgstr "Bu sağlayıcının bu hostta oturum açması gerekiyor."
+
+msgid "This publisher is not trusted on this host"
+msgstr "Bu host bu yayıncıya güvenmiyor"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "Bu pull request üzerinde işlem yapmak için GitHub erişimi yok."
 
@@ -22532,6 +22886,9 @@ msgstr "Bu zamanlama geçerli değil."
 
 msgid "This screen doesn't exist"
 msgstr "Bu ekran mevcut değil"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "Bu ekran yeni bir yayıncıya asla güvenmez, bu yüzden bu paket burada hazırlanamaz."
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "Bu Slack çalışma alanı {owner} tarafından zaten bağlanmış. Önce bağlantıyı kesmesini isteyin."
@@ -22589,6 +22946,12 @@ msgstr "Bu kullanıcı bu cihazın host hizmetini çalıştırıyor ve kaldırı
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "Bu kullanıcı bu cihazın host hizmetini çalıştırıyor ve sahip olarak kalmalı."
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "Bu doğrulanmış katalog, hazırlanacak sağlayıcı sürümlerine sahip değil."
+
+msgid "This version could not be staged. Try again."
+msgstr "Bu sürüm hazırlanamadı. Tekrar deneyin."
 
 msgid "This view hit an error"
 msgstr "Bu görünüm bir hatayla karşılaştı"
@@ -22732,6 +23095,9 @@ msgstr "Bir ajan konuşmasını sürdürmek için klasöründe şunu çalıştı
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "Başka bir ajan konuşmasını sürdürmek için klasöründe şunu çalıştırın:"
+
+msgid "To sign in, run this on the host:"
+msgstr "Oturum açmak için bunu hostta çalıştırın:"
 
 msgid "Toast (Sonner)"
 msgstr "Bildirim (Sonner)"
@@ -23411,6 +23777,10 @@ msgstr "Güncel"
 msgid "Update"
 msgstr "Güncelle"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "{0} güncellemesi mevcut"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "Dosya eklemek için bu makinede {appName}'i güncelleyin"
 
@@ -23495,6 +23865,11 @@ msgstr "Alt ajanlara mesaj göndermek için bu host'u güncelleyin. Metniniz ana
 
 msgid "Update this host to move subagents to the background"
 msgstr "Alt ajanları arka plana taşımak için bu ana makineyi güncelleyin"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "{0} sürümüne güncelle"
 
 msgid "Updated"
 msgstr "Güncellendi"
@@ -23652,6 +24027,9 @@ msgstr "Çalışma alanına göreli bir yol ya da mutlak bir klasör kullanın."
 msgid "Use an API key"
 msgstr "API anahtarı kullan"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "HTTPS katalog adresi kullanın. Sade HTTP'ye izin verilmez."
+
 msgid "Use another account to connect {connectorName}"
 msgstr "{connectorName} bağlantısı için başka bir hesap kullanın"
 
@@ -23794,11 +24172,17 @@ msgstr "Değer"
 msgid "Variables"
 msgstr "Değişkenler"
 
+msgid "Vendor program"
+msgstr "Satıcı programı"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway bu anahtarı reddetti."
 
 msgid "Verification code"
 msgstr "Doğrulama kodu"
+
+msgid "Verified publisher:"
+msgstr "Doğrulanmış yayımcı:"
 
 msgid "Verified through sign-in"
 msgstr "Oturum açma ile doğrulandı"
@@ -23811,6 +24195,12 @@ msgstr "Bunu doğrula"
 
 msgid "Verify your identity"
 msgstr "Kimliğinizi doğrulama"
+
+msgid "Verifying pack..."
+msgstr "Paket doğrulanıyor..."
+
+msgid "version"
+msgstr "sürüm"
 
 msgid "Version"
 msgstr "Sürüm"
@@ -24061,6 +24451,9 @@ msgstr "Uyarı"
 msgid "Warning occurred."
 msgstr "Bir uyarı oluştu."
 
+msgid "Was mid-turn. "
+msgstr "Yanıtın ortasındaydı. "
+
 msgid "Watch a design review go from comment to new version."
 msgstr "Bir tasarım incelemesinin yorumdan yeni sürüme nasıl geçtiğini izleyin."
 
@@ -24250,6 +24643,9 @@ msgstr "Paradev nedir?"
 
 msgid "What is wrong?"
 msgstr "Sorun nedir?"
+
+msgid "What it can do"
+msgstr "Neler yapabilir"
 
 msgid "What it can use as you."
 msgstr "Sizin adınıza kullanabilecekleri."
@@ -24807,6 +25203,9 @@ msgstr "Bizimle konuşmadan önce nasıl çalıştığımızı görebilirsiniz."
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "Herkese açık depoları yine de klonlayabilirsiniz. Özel depolar ve pull request'ler için GitHub bağlantısı gerekir. Daha sonra Ayarlar → Git ve worktree'ler bölümünden bağlayabilirsiniz."
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "Sağlayıcıları buradan görüntüleyebilirsiniz. Bunları bu hostun çalıştığı makineden kurun ve değiştirin."
+
 msgid "You can view this page but not change it"
 msgstr "Bu sayfayı görüntüleyebilirsiniz ancak değiştiremezsiniz"
 
@@ -24972,6 +25371,9 @@ msgstr "İndirmen otomatik olarak başlar."
 
 msgid "Your email (optional)"
 msgstr "E-posta adresiniz (isteğe bağlı)"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "Mevcut ajanlarınız çalışmaya devam eder. Ajan listesini kullanarak ajanları her zamanki gibi ekleyin, düzenleyin ve kaldırın."
 
 msgid "Your first agent"
 msgstr "İlk ajanınız"

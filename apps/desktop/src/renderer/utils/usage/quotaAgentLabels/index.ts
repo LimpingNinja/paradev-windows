@@ -1,1 +1,4 @@
-export { QUOTA_AGENT_LABELS } from "./quotaAgentLabels";
+export {
+	QUOTA_AGENT_LABELS,
+	quotaAgentLabel,
+} from "./quotaAgentLabels";

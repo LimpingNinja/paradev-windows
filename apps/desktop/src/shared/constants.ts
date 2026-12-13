@@ -4,6 +4,7 @@ import {
 	PROTOCOL_SCHEMES,
 } from "@superset/shared/constants";
 import { getWorkspaceName } from "./env.shared";
+import { IS_PROVIDER_TEST, PROVIDER_TEST_PROTOCOL } from "./provider-test";
 
 export const PLATFORM = {
 	IS_MAC: process.platform === "darwin",
@@ -11,17 +12,32 @@ export const PLATFORM = {
 	IS_LINUX: process.platform === "linux",
 };
 
-const workspace = getWorkspaceName();
-export const PROTOCOL_SCHEME = workspace
-	? `${PROTOCOL_SCHEMES.PROD}-${workspace}`
-	: LINK_PROTOCOL_SCHEME;
-/** A dev build claims only its own scheme so it never takes links from the installed app. */
-export const REGISTERED_PROTOCOL_SCHEMES: readonly string[] = workspace
-	? [PROTOCOL_SCHEME]
-	: ACCEPTED_PROTOCOL_SCHEMES;
-export const DEEP_LINK_SCHEMES: readonly string[] = [
-	...new Set([PROTOCOL_SCHEME, ...ACCEPTED_PROTOCOL_SCHEMES]),
-];
+export function desktopProtocols(
+	workspace: string | undefined,
+	providerTest: boolean,
+) {
+	if (providerTest) {
+		return {
+			scheme: PROVIDER_TEST_PROTOCOL,
+			register: [PROVIDER_TEST_PROTOCOL],
+			accept: [PROVIDER_TEST_PROTOCOL],
+		};
+	}
+	const scheme = workspace
+		? `${PROTOCOL_SCHEMES.PROD}-${workspace}`
+		: LINK_PROTOCOL_SCHEME;
+	return {
+		scheme,
+		register: workspace ? [scheme] : ACCEPTED_PROTOCOL_SCHEMES,
+		accept: [...new Set([scheme, ...ACCEPTED_PROTOCOL_SCHEMES])],
+	};
+}
+
+const protocols = desktopProtocols(getWorkspaceName(), IS_PROVIDER_TEST);
+export const PROTOCOL_SCHEME = protocols.scheme;
+export const REGISTERED_PROTOCOL_SCHEMES: readonly string[] =
+	protocols.register;
+export const DEEP_LINK_SCHEMES: readonly string[] = protocols.accept;
 /** Height of the Windows/Linux window-controls overlay the window opens with. */
 export const TITLE_BAR_OVERLAY_HEIGHT = 40;
 

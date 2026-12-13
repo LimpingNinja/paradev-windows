@@ -140,6 +140,10 @@ msgstr "{0, plural, other {Đã đóng # cuộc trò chuyện}}"
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, other {Không thể chuyển # cuộc trò chuyện. Hãy mở để thử lại.}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, other {# chat cần chú ý}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {Đã đính kèm # bình luận} other {Đã đính kèm # bình luận}}"
@@ -523,9 +527,17 @@ msgstr "{0} đang chạy dịch vụ host {1} — ứng dụng này cần {2} tr
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} đã được thiết lập trên máy này, nhưng chưa có trên tài khoản của bạn"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} đã được stage trên host này nhưng chưa chạy. Hãy duyệt trong Marketplace nhà cung cấp để cài đặt. Chi tiết về hạn mức, mô hình và quyền của nó sẽ xuất hiện tại đây sau khi cài đặt."
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0} đang làm việc này"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0} hiện không khả dụng trên host này"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -565,6 +577,10 @@ msgstr "{0} trên tài khoản riêng, {1} trên khóa công ty, {2} do Paradev 
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "Tùy chọn {0}"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} trở lên"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1166,6 +1182,9 @@ msgstr "Chủ đề {kindLabel}"
 msgid "{label} access to {pluginName}"
 msgstr "Quyền {label} với {pluginName}"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label} hiện không khả dụng trên host này. Chat này vẫn đọc được và tin nhắn mới sẽ chờ đến khi nó quay lại."
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "Hạn mức đã dùng của {label}: {summary}. Mở cài đặt mức dùng"
 
@@ -1601,6 +1620,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor} đang giới hạn lượt tải xuống. Hãy chờ một phút rồi thử lại."
+
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, other {# prompt đã được lưu và đang chờ.}}"
 
 msgid "{waiting} Waiting"
 msgstr "{waiting} đang chờ"
@@ -2052,8 +2074,14 @@ msgstr "Quyền truy cập cho những người bạn thêm"
 msgid "Access for this person"
 msgstr "Quyền truy cập của người này"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "Quyền truy cập giới hạn những gì host chuyển cho nhà cung cấp. Worker là mã được tin cậy trên host này, vì vậy đây không phải là sandbox của hệ điều hành."
+
 msgid "Access the page debugger backend"
 msgstr "Truy cập phần phụ trợ của trình gỡ lỗi trang"
+
+msgid "Access this provider declares"
+msgstr "Quyền truy cập mà nhà cung cấp này khai báo"
 
 msgid "Access your email address"
 msgstr "Truy cập địa chỉ email của bạn"
@@ -2250,6 +2278,9 @@ msgstr "Thêm tệp đính kèm"
 msgid "Add back"
 msgstr "Thêm lại"
 
+msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Thêm nhà cung cấp chat vào host chạy các agent của bạn. Mỗi lần cài đặt cần sự chấp thuận của bạn trên host đó."
+
 msgid "Add command"
 msgstr "Thêm lệnh"
 
@@ -2328,6 +2359,9 @@ msgstr "Thêm dự án từ thư mục..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "Thêm prompt, ví dụ: tìm crash trong $sentry"
+
+msgid "Add providers from a catalog"
+msgstr "Thêm nhà cung cấp từ danh mục"
 
 msgid "Add rate limits to the public API"
 msgstr "Thêm giới hạn tốc độ cho API công khai"
@@ -3647,6 +3681,9 @@ msgstr "Có trong không gian làm việc đám mây"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "Plugin khả dụng hiện trên trang Plugin của từng vai trò. Plugin đã cài được cài cho mọi người trong vai trò đó; họ có thể tắt nhưng không thể gỡ."
 
+msgid "Available to install"
+msgstr "Có thể cài đặt"
+
 msgid "Available when the agent is idle."
 msgstr "Dùng được khi agent đang rảnh."
 
@@ -3685,6 +3722,9 @@ msgstr "Quay lại"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "Quay lại"
+
+msgid "Back to {parent}"
+msgstr "Quay lại {parent}"
 
 msgid "Back to {parentTitle}"
 msgstr "Quay lại {parentTitle}"
@@ -4066,8 +4106,14 @@ msgstr "Bạn đã tạo plugin? Gửi tại đây."
 msgid "Built in Paradev"
 msgstr "Được xây dựng trong Paradev"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "Được tích hợp sẵn trong Paradev. Quản lý hồ sơ của nó trong danh sách agent."
+
 msgid "Built to be driven by agents"
 msgstr "Được xây dựng để agent điều khiển"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "Nhà cung cấp tích hợp sẵn và đã cài đặt sẽ xuất hiện tại đây. Các agent hiện có trong danh sách của bạn vẫn hoạt động nếu host này chưa cung cấp nhà cung cấp có thể tải xuống."
 
 msgid "builtin"
 msgstr "tích hợp sẵn"
@@ -4347,6 +4393,9 @@ msgstr "Tuyển dụng"
 
 msgid "Carousel"
 msgstr "Carousel"
+
+msgid "Catalog expires:"
+msgstr "Danh mục hết hạn:"
 
 msgid "Category"
 msgstr "Danh mục"
@@ -4703,6 +4752,15 @@ msgstr "Chọn một dự án để tìm issue của dự án đó"
 
 msgid "Choose a project to search its pull requests"
 msgstr "Chọn một dự án để tìm pull request của dự án đó"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "Chọn một tệp gói nhà cung cấp từ máy tính này. Không cần mạng. Host xác minh gói và hiển thị chính xác những gì sẽ được stage, và bạn vẫn duyệt quyền truy cập của nó trước khi nó có thể chạy."
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "Chọn một tệp gói nhà cung cấp mà tên kết thúc bằng .pack.json."
+
+msgid "Choose a provider pack file."
+msgstr "Chọn một tệp gói nhà cung cấp."
 
 msgid "Choose a section."
 msgstr "Chọn một mục."
@@ -5857,6 +5915,7 @@ msgid "Continue update"
 msgstr "Tiếp tục cập nhật"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "Tiếp tục với {0}"
 
@@ -6857,6 +6916,9 @@ msgstr "Không thể bỏ stage tệp"
 msgid "Couldn't update pull request"
 msgstr "Không thể cập nhật pull request"
 
+msgid "Couldn't update that setting"
+msgstr "Không thể cập nhật cài đặt đó"
+
 msgid "Couldn't update the Chat setting"
 msgstr "Không thể cập nhật cài đặt Trò chuyện"
 
@@ -7232,6 +7294,9 @@ msgstr "Hiện tại"
 
 msgid "Current access"
 msgstr "Quyền truy cập hiện tại"
+
+msgid "Current host"
+msgstr "Host hiện tại"
 
 msgid "Current level"
 msgstr "Mức hiện tại"
@@ -7895,6 +7960,9 @@ msgstr "diff ở tab mới"
 msgid "Diff opens when the workspace wakes up"
 msgstr "Diff sẽ mở khi workspace thức dậy"
 
+msgid "Digest"
+msgstr "Digest"
+
 msgid "Digital Product Designer"
 msgstr "Nhà thiết kế sản phẩm số"
 
@@ -7918,6 +7986,9 @@ msgstr "Đã tắt"
 
 msgid "Disabled in agent config"
 msgstr "Đã tắt trong cấu hình agent"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "Đã tắt trên host này. Các chat hiện có vẫn đọc được, nhưng chat mới không thể bắt đầu với nhà cung cấp này cho đến khi bạn bật nó."
 
 msgid "Disabled toggle"
 msgstr "Công tắc đã tắt"
@@ -7955,6 +8026,9 @@ msgstr "Bỏ thay đổi với \"{discardBasename}\"?"
 
 msgid "Discard changes?"
 msgstr "Bỏ thay đổi?"
+
+msgid "Discard chat"
+msgstr "Bỏ chat"
 
 msgid "Discard recording"
 msgstr "Bỏ bản ghi"
@@ -8573,8 +8647,14 @@ msgstr "Đang kết thúc cuộc gọi"
 msgid "Ensure no regression"
 msgstr "Đảm bảo không có hồi quy"
 
+msgid "Enter a catalog address."
+msgstr "Nhập địa chỉ danh mục."
+
 msgid "Enter a command."
 msgstr "Hãy nhập một lệnh."
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "Nhập địa chỉ danh mục đầy đủ, chẳng hạn https://example.com/catalog.json."
 
 msgid "Enter a full email address"
 msgstr "Nhập địa chỉ email đầy đủ"
@@ -8590,6 +8670,9 @@ msgstr "Hãy nhập một đường dẫn trên {hostName}"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "Hãy nhập cổng từ 1 đến 65535."
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "Nhập địa chỉ danh mục HTTPS đã ký để xem các nhà cung cấp đã xác minh của nó. Kiểm tra danh mục không cài đặt gì cả và không tin cậy nhà phát hành của nó. Stage chỉ tải một gói đã xác minh xuống host này, và bạn vẫn duyệt quyền truy cập của nó trước khi nó có thể chạy."
 
 msgid "Enter a URL into the search bar above."
 msgstr "Nhập một URL vào thanh tìm kiếm phía trên."
@@ -9356,6 +9439,9 @@ msgstr "Không thể cập nhật logo"
 
 msgid "Failed to update name"
 msgstr "Không thể cập nhật tên"
+
+msgid "Failed to update provider"
+msgstr "Không cập nhật được nhà cung cấp"
 
 msgid "Failed to update role"
 msgstr "Không cập nhật được vai trò"
@@ -10725,6 +10811,9 @@ msgstr "Tôi có thể ngồi trong quán cà phê thưởng thức cà phê tro
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "Tôi bắt đầu buổi đi bộ sáng với một ý tưởng và kết thúc với một pull request."
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Tôi tin cậy nhà phát hành này và hiểu rằng nhà cung cấp này sẽ chạy mã trên host này với quyền truy cập ở trên."
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "Tôi đang xếp hạng #{rank} trên bảng xếp hạng {company} với {tokens} token dùng agent."
 
@@ -10860,6 +10949,9 @@ msgstr "Nhập từ tệp"
 
 msgid "Import from v1"
 msgstr "Nhập từ v1"
+
+msgid "Import provider package"
+msgstr "Nhập gói nhà cung cấp"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "Nhập sẽ đưa worktree sang một nhánh mới tại commit hiện tại để có thể chuyển sang. Tệp của bạn không thay đổi."
@@ -11073,12 +11165,18 @@ msgstr "Góc nhìn từ đội ngũ Paradev về coding agent chạy song song v
 msgid "Inspect branches and run SQL"
 msgstr "Xem branch và chạy SQL"
 
+msgid "Inspect catalog"
+msgstr "Kiểm tra danh mục"
+
 msgid "Inspect tables and apply migrations"
 msgstr "Kiểm tra bảng và áp dụng migration"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "Đang kiểm tra {0}"
+
+msgid "Inspecting..."
+msgstr "Đang kiểm tra..."
 
 msgid "Install"
 msgstr "Cài đặt"
@@ -11155,6 +11253,10 @@ msgstr "Cài đặt bản cập nhật. Các phiên vẫn tiếp tục chạy"
 msgid "Install them in any coding agent:"
 msgstr "Cài đặt chúng vào bất kỳ agent lập trình nào:"
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "Cài đặt phiên bản {0}"
+
 msgid "Install with winget"
 msgstr "Cài đặt bằng winget"
 
@@ -11191,6 +11293,9 @@ msgstr "Đã cài bằng cách khác? Nhấn Kiểm tra lại."
 
 msgid "Installed on {appAccountLogin}"
 msgstr "Đã cài trên {appAccountLogin}"
+
+msgid "Installed or custom provider profile"
+msgstr "Hồ sơ nhà cung cấp đã cài đặt hoặc tùy chỉnh"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11609,6 +11714,9 @@ msgstr "Tiếp tục chờ"
 
 msgid "Keep working"
 msgstr "Tiếp tục làm"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "Giữ chat ở trạng thái tạm dừng sẽ lưu các prompt đang xếp hàng, để có thể đề xuất lại lần sau khi Paradev được mở."
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "Đã giữ tệp mới, nó đã thay đổi sau khi được tạo"
@@ -12977,6 +13085,9 @@ msgstr "Mô hình"
 msgid "Models used"
 msgstr "Mô hình đã dùng"
 
+msgid "Models:"
+msgstr "Model:"
+
 msgid "Moderate reasoning effort"
 msgstr "Mức suy luận vừa phải"
 
@@ -13551,7 +13662,7 @@ msgstr "Kiểm tra ban đêm"
 msgid "No"
 msgstr "Không"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "Chưa có lần đăng nhập {0} nào trên host này. Hãy đăng nhập và mức sử dụng sẽ hiện ở đây."
 
@@ -13810,6 +13921,9 @@ msgstr "không có lịch sử"
 msgid "No history yet"
 msgstr "Chưa có lịch sử"
 
+msgid "No host connected"
+msgstr "Chưa kết nối host"
+
 msgid "No host is available for this port"
 msgstr "Không có host nào khả dụng cho cổng này"
 
@@ -13824,6 +13938,9 @@ msgstr "Không có biểu tượng"
 
 msgid "No icons match."
 msgstr "Không có biểu tượng phù hợp."
+
+msgid "No install action is available for this provider on this host."
+msgstr "Không có hành động cài đặt nào khả dụng cho nhà cung cấp này trên host này."
 
 msgid "No installed agent can be opened as a chat"
 msgstr "Không có tác tử nào đã cài có thể mở dưới dạng chat"
@@ -14063,8 +14180,17 @@ msgstr "Không có dự án nào bị xóa trong 30 ngày qua."
 msgid "No projects yet."
 msgstr "Chưa có dự án nào."
 
+msgid "No prompts are waiting."
+msgstr "Không có prompt nào đang chờ."
+
 msgid "No prompts found."
 msgstr "Không tìm thấy prompt nào."
+
+msgid "No providers match \"{query}\"."
+msgstr "Không có nhà cung cấp nào khớp với \"{query}\"."
+
+msgid "No providers on this host yet"
+msgstr "Chưa có nhà cung cấp nào trên host này"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "Chưa có cấu hình agent công khai nào. Đường dẫn này đã sẵn sàng cho danh sách cấu hình agent sau này."
@@ -14388,6 +14514,9 @@ msgstr "Bạn chưa review"
 msgid "Not sent"
 msgstr "Chưa gửi"
 
+msgid "Not set"
+msgstr "Chưa đặt"
+
 msgid "not set up"
 msgstr "chưa thiết lập"
 
@@ -14457,6 +14586,12 @@ msgstr "Chưa có gì để mở. Hãy gửi tin nhắn trước."
 
 msgid "Nothing was missed"
 msgstr "Không có lần chạy nào bị bỏ lỡ"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "Chưa stage gì cả và nhà phát hành của nó không được tin cậy."
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "Chưa stage gì cả và nhà phát hành này không được tin cậy."
 
 msgid "Nothing yet."
 msgstr "Chưa có gì."
@@ -14589,6 +14724,9 @@ msgstr "khi có yêu cầu review"
 msgid "on the board"
 msgstr "trên bảng xếp hạng"
 
+msgid "On this host"
+msgstr "Trên host này"
+
 msgid "On this pace"
 msgstr "Với tốc độ này"
 
@@ -14669,6 +14807,12 @@ msgstr "Đang trực tuyến"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "Chỉ quản trị viên của {organizationName} mới có thể mời người mới"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "Chỉ người dùng quản lý cục bộ trên host này mới có thể thêm nhà cung cấp từ danh mục. Bạn vẫn có thể xem các nhà cung cấp bên dưới."
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "Chỉ người dùng quản lý cục bộ trên host này mới có thể nhập gói nhà cung cấp. Bạn vẫn có thể xem các nhà cung cấp bên dưới."
 
 msgid "Only an organization owner can change the plan."
 msgstr "Chỉ chủ sở hữu tổ chức mới đổi được gói."
@@ -14850,6 +14994,9 @@ msgstr "Mở {displayName}"
 
 msgid "Open {filePath}"
 msgstr "Mở {filePath}"
+
+msgid "Open {name}"
+msgstr "Mở {name}"
 
 msgid "Open {parentLabel}"
 msgstr "Mở {parentLabel}"
@@ -15154,6 +15301,9 @@ msgstr "Mở dự án"
 
 msgid "Open Projects"
 msgstr "Mở Dự án"
+
+msgid "Open Provider Marketplace"
+msgstr "Mở Marketplace nhà cung cấp"
 
 msgid "Open pull request"
 msgstr "Mở pull request"
@@ -15571,6 +15721,9 @@ msgstr "Sở hữu mọi phiên PTY và tồn tại qua các lần khởi độn
 msgid "Package"
 msgstr "Kiện hàng"
 
+msgid "Package digest"
+msgstr "Digest của gói"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · component registry"
 
@@ -15712,6 +15865,9 @@ msgstr "Paradev không thể chuyển một số dự án hoặc workspace v1 c�
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradev không hoàn tất được việc đăng nhập. Vui lòng thử lại."
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradev không thể xác nhận prompt cuối cùng có đến được agent hay không."
+
 msgid "Paradev CPU"
 msgstr "CPU của Paradev"
 
@@ -15726,6 +15882,9 @@ msgstr "Hệ thống thiết kế Paradev"
 
 msgid "Paradev desktop app"
 msgstr "Ứng dụng Paradev cho máy tính"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradev không đi kèm agent này, vì vậy không có mặc định đóng sẵn cho nó. Host này lưu hồ sơ này, và bạn có thể chỉnh cài đặt khởi chạy của nó tại đây."
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev không có quyền đọc \"{name}\"."
@@ -15894,6 +16053,9 @@ msgstr "Số phiên song song trên mỗi nhà phát triển tăng gấp đôi s
 
 msgid "Parameters"
 msgstr "Tham số"
+
+msgid "Parent chat"
+msgstr "Chat cha"
 
 msgid "Parent directory"
 msgstr "Thư mục cha"
@@ -16739,6 +16901,24 @@ msgstr "Thuộc tính"
 msgid "Provide either id or slug"
 msgstr "Hãy cung cấp id hoặc slug"
 
+msgid "Provider"
+msgstr "Nhà cung cấp"
+
+msgid "Provider Marketplace"
+msgstr "Marketplace nhà cung cấp"
+
+msgid "Provider Marketplace is not available on this host yet"
+msgstr "Marketplace nhà cung cấp chưa khả dụng trên host này"
+
+msgid "Provider not installed on this host"
+msgstr "Nhà cung cấp chưa được cài đặt trên host này"
+
+msgid "Provider package file (.pack.json)"
+msgstr "Tệp gói nhà cung cấp (.pack.json)"
+
+msgid "Provider updated"
+msgstr "Đã cập nhật nhà cung cấp"
+
 msgctxt "cloud workspace status"
 msgid "Provisioning"
 msgstr "Đang chuẩn bị"
@@ -16780,6 +16960,9 @@ msgstr "Đã xuất bản trang"
 
 msgid "Published version 1."
 msgstr "Đã xuất bản phiên bản 1."
+
+msgid "Publisher"
+msgstr "Nhà phát hành"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "Công khai số token và tên mô hình của bạn, không bao giờ công khai tên repo, đường dẫn tệp hay prompt. Bạn có thể rời khỏi bất cứ lúc nào, khi đó mọi thứ bạn đã công khai sẽ bị xóa."
@@ -17438,6 +17621,10 @@ msgstr "Đăng ký các hook vòng đời vào cấu hình toàn cục của age
 msgid "Reinstall {name}"
 msgstr "Cài lại {name}"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "Cài lại phiên bản {0}"
+
 msgid "Related comparisons"
 msgstr "So sánh liên quan"
 
@@ -17921,6 +18108,9 @@ msgstr "bắt buộc"
 
 msgid "Required"
 msgstr "Bắt buộc"
+
+msgid "Required program"
+msgstr "Chương trình bắt buộc"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "Phiên bản yêu cầu: {minimumVersion}+"
@@ -18436,6 +18626,10 @@ msgstr "Đã cập nhật vai trò"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "Quay một phiên agent về bất kỳ điểm lưu nào, cả hội thoại lẫn thay đổi tệp."
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "Quay lại {0}"
 
 msgid "Rotate"
 msgstr "Xoay"
@@ -19017,6 +19211,12 @@ msgstr "Tìm dự án..."
 msgid "Search projects…"
 msgstr "Tìm dự án…"
 
+msgid "Search providers"
+msgstr "Tìm nhà cung cấp"
+
+msgid "Search providers..."
+msgstr "Tìm nhà cung cấp..."
+
 msgid "Search pull requests"
 msgstr "Tìm pull request"
 
@@ -19366,6 +19566,12 @@ msgstr "Tự lưu trữ"
 msgid "Send"
 msgstr "Gửi"
 
+msgid "Send again"
+msgstr "Gửi lại"
+
+msgid "Send again…"
+msgstr "Gửi lại…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "Gửi lời mời tham gia {organizationName}. Hết hạn sau 48 giờ."
 
@@ -19428,6 +19634,9 @@ msgstr "Đang gửi tin nhắn"
 
 msgid "Sending a message to {what}"
 msgstr "Đang gửi tin nhắn tới {what}"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "Gửi lại có thể chạy cùng một prompt hai lần, vì Paradev không thể biết lần gửi đầu tiên đã đến hay chưa."
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20024,6 +20233,9 @@ msgstr "Đăng nhập lại để dùng đọc chính tả"
 msgid "Sign in as Local Admin (dev)"
 msgstr "Đăng nhập với quyền Local Admin (dev)"
 
+msgid "Sign in on that machine with"
+msgstr "Đăng nhập trên máy đó bằng lệnh này:"
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "Đăng nhập một lần. Paradev giữ kết nối."
 
@@ -20146,6 +20358,9 @@ msgstr "Tỷ lệ hoàn tất đăng ký"
 
 msgid "Sign-up steps"
 msgstr "Số bước đăng ký"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "Địa chỉ danh mục đã ký (HTTPS)"
 
 msgid "signed in"
 msgstr "đã đăng nhập"
@@ -20364,6 +20579,9 @@ msgstr "Báo cáo SOC 2 Type II"
 
 msgid "Some chat history could not be loaded."
 msgstr "Không thể tải một phần lịch sử trò chuyện."
+
+msgid "Some chats could not resume"
+msgstr "Một số chat không thể tiếp tục"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "Một số tệp không thuộc loại được chấp nhận nên không được thêm."
@@ -20605,14 +20823,39 @@ msgstr "Xếp chồng"
 msgid "Staff Software Engineer, Vori"
 msgstr "Kỹ sư phần mềm cấp Staff, Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "Stage {0} phiên bản {1}"
+
 msgid "Stage all"
 msgstr "Stage tất cả"
 
 msgid "Stage file"
 msgstr "Stage tệp"
 
+msgid "Stage this pack"
+msgstr "Stage gói này"
+
+msgid "Stage this version"
+msgstr "Stage phiên bản này"
+
 msgid "Staged"
 msgstr "Đã stage"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "Đã stage trên host này. Nó chưa kích hoạt; hãy tìm bên dưới và duyệt quyền truy cập của nó để cài đặt."
+
+msgid "Staged versions on this host"
+msgstr "Các phiên bản đã stage trên host này"
+
+msgid "Staged, not installed yet"
+msgstr "Đã stage, chưa cài đặt"
+
+msgid "Staging..."
+msgstr "Đang stage..."
 
 msgid "Standard action strip for pane headers"
 msgstr "Dải hành động chuẩn cho tiêu đề khung"
@@ -20966,6 +21209,9 @@ msgstr "Tiến độ có cấu trúc: chuỗi suy luận, tác vụ, kế hoạc
 
 msgid "Subagent"
 msgstr "Agent con"
+
+msgid "Subagent chat"
+msgstr "Chat agent con"
 
 msgid "Subagents"
 msgstr "Agent con"
@@ -21335,6 +21581,9 @@ msgstr "Ngày mục tiêu"
 msgid "Target host is offline"
 msgstr "Host đích đang ngoại tuyến"
 
+msgid "Target version"
+msgstr "Phiên bản đích"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostId không khớp với host của workspace"
 
@@ -21451,6 +21700,9 @@ msgstr "terminal"
 
 msgid "Terminal"
 msgstr "Terminal"
+
+msgid "Terminal agent"
+msgstr "Agent terminal"
 
 msgid "Terminal agent launch configuration"
 msgstr "Cấu hình khởi chạy agent terminal"
@@ -21591,8 +21843,14 @@ msgstr "Nguồn plugin đó không tồn tại"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "Lượt chạy đó bị bỏ lỡ và không được thử lại. Dùng Chạy ngay để chạy nó sau."
 
+msgid "That setting was not applied"
+msgstr "Cài đặt đó không được áp dụng"
+
 msgid "The 2026 bet"
 msgstr "Canh bạc 2026"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "Tài khoản hoặc hồ sơ agent mà chat này đã dùng không còn khả dụng nữa. Hãy khôi phục hoặc đăng nhập lại rồi thử lại."
 
 msgid "the active organization"
 msgstr "tổ chức đang hoạt động"
@@ -21617,6 +21875,9 @@ msgstr "Tác nhân sao chép hội thoại; nhánh mở trong một thẻ mới"
 
 msgid "The agent crashed"
 msgstr "Agent đã gặp sự cố"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "Agent cho chat này không khả dụng trên host này. Hãy cài đặt hoặc bật lại nhà cung cấp của nó rồi thử lại."
 
 msgid "The agent is signed out"
 msgstr "Agent đã đăng xuất"
@@ -21686,6 +21947,9 @@ msgstr "Thay đổi có hiệu lực ngay. Bạn chỉ trả phần chênh lệc
 
 msgid "The chat gets a reminder then"
 msgstr "Cuộc trò chuyện nhận lời nhắc vào lúc đó"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "Nhà cung cấp chat cho agent này chưa được cài đặt trên host này, nên chi tiết về hạn mức, mô hình và quyền của nó không được hiển thị. Hồ sơ này và các chat hiện có vẫn ở đây, và bạn vẫn có thể chỉnh cài đặt khởi chạy của nó."
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "Chat vẫn giữ nguyên. Các tệp đã được bất kỳ ai sửa kể từ lượt này sẽ được giữ nguyên và liệt kê."
@@ -21831,6 +22095,9 @@ msgstr "Các quỹ và nhà đầu tư thiên thần đồng hành cùng đội 
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "Máy chủ đã trở lại với {0}, không phải {targetVersion}."
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "Host kiểm tra chữ ký danh mục trước khi hiển thị bất kỳ mục nào. Nhà phát hành không đáng tin cậy bị từ chối và không bao giờ được tin cậy từ màn hình này."
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "Máy chủ không hoạt động trở lại trong vòng mười lăm phút."
@@ -22008,6 +22275,9 @@ msgstr "Thời hạn khôi phục đã kết thúc. Hãy liên hệ support@para
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "Nhánh remote đã rẽ nhánh khác. Hãy pull trước khi tiếp tục."
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "Không thể xác minh ngăn đã mở lại là chat này. Mở chat rồi thử lại."
+
 msgid "The request failed."
 msgstr "Yêu cầu thất bại."
 
@@ -22149,11 +22419,17 @@ msgstr "Không đủ dung lượng ổ đĩa trống để cài đặt {name}. H
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "Chúng được liên kết qua nhánh gốc, nên mỗi cái được merge vào cái bên dưới nó. Stack của GitHub merge tất cả trong một bước."
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Các chat này chưa kết thúc khi Paradev được đóng, và có gì đó cần được khắc phục trước khi chúng có thể tiếp tục."
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "Các thư mục này vẫn còn tệp của bạn, nhưng chưa tự chuyển sang Paradev mới."
 
 msgid "These ports are still in use"
 msgstr "Các cổng này vẫn đang được dùng"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "Các phiên bản này đã tải về và được xác minh, nhưng không phiên bản nào chạy cho đến khi bạn duyệt quyền truy cập của nó."
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "Chúng chạy bằng gói đăng ký và khóa bạn đã có."
@@ -22200,6 +22476,9 @@ msgstr "Agent này không còn tồn tại trên thiết bị đã chọn (agent
 msgid "This agent only shows chats saved in Paradev."
 msgstr "Tác tử này chỉ hiển thị các cuộc trò chuyện được lưu trong Paradev."
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "Agent này chạy trong terminal trên host này. Nó không có nhà cung cấp chat ở đây, nên chi tiết về hạn mức, mô hình và quyền không khả dụng."
+
 msgid "This also:"
 msgstr "Thao tác này cũng sẽ:"
 
@@ -22234,6 +22513,15 @@ msgstr "Bản build này không có snapshot để khôi phục"
 msgid "This cannot be undone."
 msgstr "Không thể hoàn tác."
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "Không thể xác minh danh mục này. Kiểm tra địa chỉ và thử lại."
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "Danh mục này đã hết hạn, nên không thể stage phiên bản của nó. Hãy xem một danh mục mới."
+
+msgid "This catalog was not accepted"
+msgstr "Danh mục này không được chấp nhận"
+
 msgid "This channel is archived"
 msgstr "Kênh này đã được lưu trữ"
 
@@ -22260,6 +22548,9 @@ msgstr "Cuộc trò chuyện này đã dừng vì nó được tiếp tục tron
 
 msgid "This chat was stopped."
 msgstr "Cuộc trò chuyện này đã bị dừng."
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "Chat này sẽ không được đề xuất nữa, và các prompt đã lưu của nó sẽ không được gửi đi."
 
 msgid "This chat's rules"
 msgstr "Quy tắc của cuộc trò chuyện này"
@@ -22335,6 +22626,9 @@ msgstr "Bản build hiện tại của môi trường này không có mẫu cho 
 msgid "this file"
 msgstr "tệp này"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "Không thể xác minh tệp này như một gói nhà cung cấp. Kiểm tra tệp và thử lại."
+
 msgid "This file is empty or was deleted."
 msgstr "Tệp này rỗng hoặc đã bị xóa."
 
@@ -22343,6 +22637,15 @@ msgstr "Bản cài đặt GitHub này đã kết nối với một tổ chức P
 
 msgid "This host"
 msgstr "Host này"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Host này chưa hỗ trợ stage danh mục. Cập nhật host để thêm nhà cung cấp theo cách này. Các agent hiện tại của bạn vẫn hoạt động."
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
+msgstr "Host này chưa hỗ trợ nhà cung cấp có thể tải xuống. Cập nhật host để dùng Marketplace nhà cung cấp."
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Host này chưa hỗ trợ nhập gói nhà cung cấp. Cập nhật host để thêm nhà cung cấp theo cách này. Các agent hiện tại của bạn vẫn hoạt động."
 
 msgid "This host has not reported a version yet."
 msgstr "Máy chủ này chưa báo cáo phiên bản."
@@ -22370,6 +22673,15 @@ msgstr "Việc này lâu hơn bình thường. Phiên có thể đã sẵn sàng
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "Việc này lâu hơn bình thường. Workspace có thể đã sẵn sàng. Tải lại có thể nhận được nó."
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "Đây là phiên bản thực tế bạn sẽ quay lại. Nhà phát hành, gói và quyền truy cập của nó hiển thị bên dưới và có thể khác với phiên bản hiện tại của bạn."
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "Đây là cùng một host mà cài đặt agent của bạn sử dụng. Nhà cung cấp chỉ được cài đặt trên host này."
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "Đây là cùng một host mà cài đặt agent của bạn sử dụng. Bạn có thể xem nhà cung cấp, nhưng chỉ chủ sở hữu của host này mới được cài đặt hoặc thay đổi chúng."
 
 msgid "This issue link is invalid."
 msgstr "Liên kết issue này không hợp lệ."
@@ -22431,6 +22743,21 @@ msgstr "Tổ chức này đã được liên kết với một gói đăng ký A
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "Tổ chức này đang dùng gói Free. {appName} Mobile chỉ dành cho tổ chức dùng gói Pro."
 
+msgid "This pack could not be staged. Try again."
+msgstr "Gói này không thể stage được. Hãy thử lại."
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "Gói này lớn hơn {MAX_PACK_FILE_BYTES} byte, vì vậy không thể nhập vào đây."
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Gói này chưa được ký. Tôi tin cậy nhà phát hành này và hiểu rằng nhà cung cấp này sẽ chạy mã trên host này với quyền truy cập ở trên."
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "Gói này được ký bằng khóa của một nhà phát hành mà host này đã tin tưởng."
+
+msgid "This pack was not accepted"
+msgstr "Gói này không được chấp nhận"
+
 msgid "This page could not be loaded"
 msgstr "Không thể tải trang này"
 
@@ -22491,6 +22818,33 @@ msgstr "Dự án này vẫn dùng config.json cũ. Nó vẫn hoạt động; hã
 msgid "This project's host is offline"
 msgstr "Host của dự án này đang ngoại tuyến"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "Nhà cung cấp này đã thay đổi trong khi bạn đang xem xét nó, vì vậy không có thay đổi nào được áp dụng. Danh sách đã được làm mới, vui lòng xem xét phiên bản hiện tại trước khi thử lại."
+
+msgid "This provider declares no extra access."
+msgstr "Nhà cung cấp này không khai báo thêm quyền truy cập nào."
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
+msgstr "Nhà cung cấp này đã bị tắt trên host này. Chat hiện có vẫn đọc được, nhưng chat mới không thể bắt đầu với nó cho đến khi bạn bật trong Marketplace nhà cung cấp."
+
+msgid "This provider is installed and ready on this host."
+msgstr "Nhà cung cấp này đã cài đặt và sẵn sàng trên host này."
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "Nhà cung cấp này không khả dụng trên host này. Bạn vẫn có thể chỉnh hồ sơ này và đọc các chat hiện có."
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "Nhà cung cấp này không tương thích với host này. Bạn vẫn có thể chỉnh hồ sơ này và đọc các chat hiện có."
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
+msgstr "Nhà cung cấp này đã được stage trên host này nhưng chưa chạy. Hãy duyệt trong Marketplace nhà cung cấp để cài đặt."
+
+msgid "This provider needs sign-in on this host."
+msgstr "Nhà cung cấp này cần đăng nhập trên host này."
+
+msgid "This publisher is not trusted on this host"
+msgstr "Host này không tin nhà phát hành này"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "Không có quyền truy cập GitHub để thao tác với pull request này."
 
@@ -22532,6 +22886,9 @@ msgstr "Lịch này không hợp lệ."
 
 msgid "This screen doesn't exist"
 msgstr "Màn hình này không tồn tại"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "Màn hình này không bao giờ tin cậy một nhà phát hành mới, vì vậy gói này không thể được stage tại đây."
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "Workspace Slack này đã được {owner} kết nối. Hãy nhờ họ ngắt kết nối trước."
@@ -22589,6 +22946,12 @@ msgstr "Người dùng này đang chạy dịch vụ host cho thiết bị này 
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "Người dùng này đang chạy dịch vụ host cho thiết bị này nên phải giữ vai trò chủ sở hữu."
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "Danh mục đã xác minh này không có phiên bản nào của nhà cung cấp để bạn có thể stage."
+
+msgid "This version could not be staged. Try again."
+msgstr "Phiên bản này không thể stage được. Hãy thử lại."
 
 msgid "This view hit an error"
 msgstr "Khung hiển thị này gặp lỗi"
@@ -22732,6 +23095,9 @@ msgstr "Để tiếp tục một cuộc trò chuyện với agent, hãy chạy l
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "Để tiếp tục một cuộc trò chuyện khác với agent, hãy chạy lệnh này trong thư mục của nó:"
+
+msgid "To sign in, run this on the host:"
+msgstr "Để đăng nhập, hãy chạy điều này trên host:"
 
 msgid "Toast (Sonner)"
 msgstr "Toast (Sonner)"
@@ -23411,6 +23777,10 @@ msgstr "Mới nhất"
 msgid "Update"
 msgstr "Cập nhật"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "Có bản cập nhật {0}"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "Hãy cập nhật {appName} trên máy này để đính kèm tệp"
 
@@ -23495,6 +23865,11 @@ msgstr "Cập nhật host này để nhắn tin cho agent con. Văn bản của 
 
 msgid "Update this host to move subagents to the background"
 msgstr "Cập nhật máy chủ này để chuyển agent con sang chạy nền"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "Cập nhật lên {0}"
 
 msgid "Updated"
 msgstr "Đã cập nhật"
@@ -23652,6 +24027,9 @@ msgstr "Dùng đường dẫn tương đối với workspace hoặc một thư m
 msgid "Use an API key"
 msgstr "Dùng khóa API"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "Sử dụng địa chỉ danh mục HTTPS. HTTP thông thường không được phép."
+
 msgid "Use another account to connect {connectorName}"
 msgstr "Dùng tài khoản khác để kết nối {connectorName}"
 
@@ -23794,11 +24172,17 @@ msgstr "Giá trị"
 msgid "Variables"
 msgstr "Biến"
 
+msgid "Vendor program"
+msgstr "Chương trình vendor"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway đã từ chối khóa này."
 
 msgid "Verification code"
 msgstr "Mã xác minh"
+
+msgid "Verified publisher:"
+msgstr "Nhà phát hành đã xác minh:"
 
 msgid "Verified through sign-in"
 msgstr "Đã xác minh khi đăng nhập"
@@ -23811,6 +24195,12 @@ msgstr "Xác minh điều này"
 
 msgid "Verify your identity"
 msgstr "Xác minh danh tính của bạn"
+
+msgid "Verifying pack..."
+msgstr "Đang xác minh gói..."
+
+msgid "version"
+msgstr "phiên bản"
 
 msgid "Version"
 msgstr "Phiên bản"
@@ -24061,6 +24451,9 @@ msgstr "Cảnh báo"
 msgid "Warning occurred."
 msgstr "Có cảnh báo."
 
+msgid "Was mid-turn. "
+msgstr "Đang ở giữa lượt. "
+
 msgid "Watch a design review go from comment to new version."
 msgstr "Xem một buổi duyệt thiết kế đi từ bình luận đến phiên bản mới."
 
@@ -24250,6 +24643,9 @@ msgstr "Paradev là gì?"
 
 msgid "What is wrong?"
 msgstr "Vấn đề là gì?"
+
+msgid "What it can do"
+msgstr "Nó có thể làm gì"
 
 msgid "What it can use as you."
 msgstr "Những gì nó có thể dùng thay bạn."
@@ -24807,6 +25203,9 @@ msgstr "Bạn có thể xem cách chúng tôi làm việc trước khi trò chuy
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "Bạn vẫn có thể sao chép kho mã công khai. Kho mã riêng tư và pull request cần kết nối GitHub. Bạn có thể kết nối sau trong Cài đặt → Git & Worktree."
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "Bạn có thể xem các nhà cung cấp ở đây. Hãy cài đặt và thay đổi chúng từ máy đang chạy host này."
+
 msgid "You can view this page but not change it"
 msgstr "Bạn có thể xem trang này nhưng không thể thay đổi"
 
@@ -24972,6 +25371,9 @@ msgstr "Bản tải xuống sẽ tự động bắt đầu."
 
 msgid "Your email (optional)"
 msgstr "Email của bạn (không bắt buộc)"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "Các agent hiện có của bạn vẫn hoạt động. Sử dụng danh sách agent để thêm, chỉnh sửa và xóa agent như thường lệ."
 
 msgid "Your first agent"
 msgstr "Agent đầu tiên của bạn"

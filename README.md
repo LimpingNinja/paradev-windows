@@ -1,9 +1,18 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
-> **`feat/windows` adds the Windows x64 desktop and standalone bridge.** Choose Windows QoL for the optional Muse Code and Devin chats.
->
-> **`feat/chat-core` supplies shared chat infrastructure.** On its own, the core adds no provider or Windows support.
-> For a Windows build, also merge [feat/windows][port] or download Windows QoL.
+> **`feat/provider-platform` is a development branch.** It combines the [Windows port][port] and [shared chat core][core] with downloadable chat providers. The existing Windows and QoL downloads below are separate builds.
+
+## Chat Agent Marketplace
+
+In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**. A terminal preset for Muse Code or Devin can appear before its chat provider is installed.
+
+1. Build this branch using the instructions below. Run `bun run providers/build.ts --pack` at the repository root to create local packs and the standalone author kit in `providers/artifacts/`.
+2. Open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
+3. Stage and install the package. Try **Example Studio** without a vendor account, or install [Muse Code](providers/muse/) or [Devin](providers/devin/) and sign in to the corresponding CLI.
+
+Compatible providers can be added and updated without rebuilding Paradev. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
+
+The branch also adds recovery for interrupted chats and [cross-provider delegation](docs/agent-tooling.md). Supported agents can start a linked child session, follow its work in the parent transcript and receive its result. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
 
 ## Download Paradev for Windows
 
@@ -23,7 +32,7 @@ The port includes the desktop app and its installer, the standalone bridge, ConP
 Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. In PowerShell, build the bridge before the desktop, because the desktop build recompiles native modules for Electron.
 
 ```powershell
-git clone --branch feat/windows https://github.com/LimpingNinja/paradev-windows.git
+git clone --branch feat/provider-platform https://github.com/LimpingNinja/paradev-windows.git
 Set-Location paradev-windows
 bun install --frozen --ignore-scripts
 bun run --cwd packages/cli build:dist --target=win32-x64

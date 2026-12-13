@@ -1,5 +1,6 @@
 import { unlinkSync } from "node:fs";
 import {
+	isForeignPtyDaemonManifest,
 	listPtyDaemonManifests,
 	type PtyDaemonManifest,
 	removePtyDaemonManifest,
@@ -80,6 +81,7 @@ export async function stopPtyDaemons(
 
 	const results = await Promise.allSettled(
 		deps.listManifests().map(async (manifest) => {
+			if (isForeignPtyDaemonManifest(manifest)) return;
 			if (deps.isHostServiceRunning(manifest.organizationId)) return;
 			// The manifest pid can be recycled; only the socket proves which
 			// process is the daemon.

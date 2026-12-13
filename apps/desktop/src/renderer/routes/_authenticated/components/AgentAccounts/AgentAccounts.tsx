@@ -88,7 +88,7 @@ export function AgentAccounts({
 			setRouterBusy(false);
 		}
 	};
-	const providerLabel = QUOTA_AGENT_LABELS[agent];
+	const providerLabel = QUOTA_AGENT_LABELS[agent] ?? agent;
 	const openAddAccount = (name?: string) => {
 		setSwitchTarget(null);
 		setAddAccountName(name);

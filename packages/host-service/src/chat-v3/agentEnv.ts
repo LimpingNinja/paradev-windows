@@ -4,6 +4,7 @@ import {
 	normalizeWindowsPathEnv,
 	withPathDirs,
 } from "@superset/agent-setup/paths";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { eq } from "drizzle-orm";
 import type { HostDb } from "../db";
 import { workspaces } from "../db/schema";
@@ -13,7 +14,7 @@ import { waitForSandboxManagedEnv } from "../runtime/sandbox-managed-env";
 import { buildHostLaunchEnv, waitForTerminalBaseEnv } from "../terminal/env";
 import {
 	agentLaunchEnv,
-	chatLaunchPresetId,
+	configMatchesChatPreset,
 	resolveHostAgentConfig,
 } from "../terminal-agents/agent-config";
 import { resolveDefaultAccountTerminalEnv } from "../trpc/router/usage/default-account";
@@ -59,11 +60,12 @@ function configEnv(
 	db: HostDb,
 	agentConfigId: string | undefined,
 	presetId: string | undefined,
+	providers?: readonly ProviderDescriptor[],
 ): Record<string, string> {
 	const config = agentConfigId
 		? resolveHostAgentConfig(db, agentConfigId)
 		: null;
-	if (!config || !presetId || chatLaunchPresetId(config) !== presetId)
+	if (!config || !presetId || !configMatchesChatPreset(config, presetId, providers))
 		return {};
 	return agentLaunchEnv(db, config);
 }
@@ -96,6 +98,7 @@ export async function buildChatAgentEnv(options: {
 	agentConfigId?: string;
 	/** The CLI the chat runs (`claude`, `codex`, …); a config applies only to its own. */
 	presetId?: string;
+	providers?: readonly ProviderDescriptor[];
 }): Promise<Record<string, string>> {
 	await Promise.all([
 		waitForTerminalBaseEnv(),
@@ -108,7 +111,12 @@ export async function buildChatAgentEnv(options: {
 		options.projectId,
 	);
 	const overlay = normalizeWindowsPathEnv(
-		configEnv(options.db, options.agentConfigId, options.presetId),
+		configEnv(
+			options.db,
+			options.agentConfigId,
+			options.presetId,
+			options.providers,
+		),
 	);
 	return withAppPathDirs({
 		...withoutReplacedKeys(

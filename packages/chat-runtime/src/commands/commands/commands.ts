@@ -3,6 +3,7 @@ import { realpath } from "node:fs/promises";
 import { resolve, win32 } from "node:path";
 import {
 	type ChatSelections,
+	CONTINUE_PROMPT,
 	deriveQueuedPrompts,
 	deriveTimeline,
 	emptySnapshot,
@@ -19,6 +20,7 @@ import {
 	selectionKey,
 	sessionSelections,
 	userStopOf,
+	withoutWaitingContinues,
 } from "@superset/chat/core";
 import type {
 	AgentMessage,
@@ -42,6 +44,7 @@ import type {
 	SteerSubagentInput,
 	StopBackgroundTaskInput,
 	Turn,
+	UserContent,
 	UserMessage,
 } from "@superset/chat/protocol";
 import {
@@ -81,9 +84,18 @@ import type {
 	TurnChanges,
 	TurnUndoResult,
 } from "../../checkpoints";
-import type { ChatDb, ChatSessionRow } from "../../db";
+import type { ChatDb, ChatOperationRow, ChatSessionRow } from "../../db";
 import type { ChatJournal } from "../../journal";
 import type { ChatSessionStore } from "../../projection";
+import type { TakeoverAttempt } from "../../recovery";
+import {
+	deterministicCommandId,
+	OperationConflictError,
+	OperationStore,
+	payloadDigest,
+	TakeoverStore,
+	takeoverLeaseKey,
+} from "../../recovery";
 import type { ChatResetReason, PageResult } from "../../replay";
 import { latestSeq, readPage, readSince } from "../../replay";
 import type { SelectionMemory } from "../../selections";
@@ -112,6 +124,7 @@ export const createSessionCommandSchema = createSessionInputSchema
 			.object({
 				harnessSessionId: z.string().min(1),
 				quiet: z.boolean().optional(),
+				strict: z.boolean().optional(),
 				replacesSessionId: z.string().min(1).optional(),
 			})
 			.optional(),
@@ -251,6 +264,7 @@ export type CreateSessionResult = {
 };
 
 export type GetSessionResult = {
+	recovery?: "resume" | "resend";
 	session: ChatSessionRow | null;
 	cursor: Cursor | null;
 	/**
@@ -268,6 +282,9 @@ export type ResumeSessionInput = Omit<
 	"sessionId" | "interrupted"
 > & {
 	cwd: string;
+	/** Stable across retries of this resume; derived from the source when omitted. */
+	commandId?: string;
+	accountConfirmed?: boolean;
 	/** The cut-off session this one continues, whose ending it carries over. */
 	replacesSessionId?: string;
 	/** The chat this one continues; its agent config is launched again. */
@@ -276,6 +293,8 @@ export type ResumeSessionInput = Omit<
 
 /** A chat whose journal is already here (imported from another host) brought back to life. */
 export type ContinueSessionInput = {
+	restoreQueue?: boolean;
+	strict?: boolean;
 	sessionId: string;
 	cwd: string;
 	harnessSessionId: string;
@@ -284,14 +303,57 @@ export type ContinueSessionInput = {
 };
 
 type ResumedChat = {
+	scopeId: string;
 	terminalId: string;
 	sessionId: string;
 	harness: string;
 	harnessSessionId: string;
-	pending: Pick<ResumeSessionInput, "prompts" | "pausedPrompts"> | null;
+	pending: {
+		prompts: RecoveryPromptOffer[];
+		pausedPrompts: RecoveryPromptOffer[];
+	} | null;
 };
 
 export type GetQueueResult = QueueState & { live: boolean };
+
+export type RecoveryPromptOffer = {
+	operationId?: string;
+	itemId?: string;
+	clientId?: string;
+	content: UserContent[];
+	paused: boolean;
+};
+
+/**
+ * Work a stopped chat still owes its user. `pending` prompts never reached
+ * the agent and are safe to run on resume; `uncertain` ones may already have
+ * run, so only an explicit user choice may resend or drop them.
+ */
+export type RecoveryOffer = {
+	sessionId: string;
+	scopeId: string;
+	harness: string;
+	harnessSessionId: string | null;
+	agentConfigId: string | null;
+	epoch: string;
+	title: string | null;
+	supported: boolean;
+	interrupted: boolean;
+	pending: RecoveryPromptOffer[];
+	uncertain: RecoveryPromptOffer[];
+	blockedReason?: string;
+};
+
+export type ResumeRecoveredSessionInput = {
+	/** Set by a per-chat host confirmation, never by bulk recovery. */
+	accountConfirmed?: boolean;
+	startFresh?: boolean;
+	resendConfirmed?: boolean;
+	sessionId: string;
+	cwd: string;
+	/** At most one synthetic continue per interrupted turn. */
+	sendContinue?: boolean;
+};
 
 export type ChatSessionListEntry = ChatSessionRow & {
 	live: boolean;
@@ -302,7 +364,7 @@ export type ChatCommands = {
 	createSession(input: CreateSessionCommandInput): CreateSessionResult;
 	resumeSession(input: ResumeSessionInput): CreateSessionResult;
 	continueSession(input: ContinueSessionInput): CreateSessionResult;
-	prompt(input: PromptInput): PromptResult;
+	prompt(input: PromptInput, retryOfOperationId?: string): PromptResult;
 	removeQueuedPrompt(input: QueuedPromptInput): void;
 	steerQueuedPrompt(input: QueuedPromptInput): void;
 	updateQueuedPrompt(input: UpdateQueuedPromptInput): void;
@@ -313,7 +375,7 @@ export type ChatCommands = {
 	steerSubagent(input: SteerSubagentInput): Promise<boolean>;
 	backgroundSubagent(input: BackgroundSubagentInput): Promise<boolean>;
 	respondToApproval(input: RespondToApprovalInput): void;
-	setMode(input: SetModeInput): void;
+	setMode(input: SetModeInput): Promise<void>;
 	setConfigOption(input: SetConfigOptionInput): void | Promise<void>;
 	closeSession(input: CloseSessionInput): Promise<void>;
 	closeScope(scopeId: string): Promise<void>;
@@ -338,6 +400,14 @@ export type ChatCommands = {
 	getItemBodies(
 		input: z.input<typeof getItemBodiesInputSchema>,
 	): ItemBodiesResult;
+	listRecoveryOffers(input?: { scopeId?: string }): RecoveryOffer[];
+	discardRecoveryOperation(input: {
+		operationId: string;
+	}): ChatOperationRow | null;
+	resumeRecoveredSession(
+		input: ResumeRecoveredSessionInput,
+	): CreateSessionResult;
+	operationsForSession(sessionId: string): ChatOperationRow[];
 };
 
 export type OutlineResult =
@@ -349,12 +419,18 @@ export type ItemBodiesResult =
 	| { ok: false; reset: ChatResetReason };
 
 export type CommandsOptions = {
+	identityRevision?: (
+		harness: string,
+		agentConfigId: string | null,
+	) => string | null;
 	journal: ChatJournal;
 	db: ChatDb;
 	sessions: ChatSessionStore;
 	live: LiveSessionRegistry;
 	checkpoints?: ChatCheckpoints;
 	dedupe: { run<T>(commandId: string, execute: () => T): T };
+	operations?: OperationStore;
+	takeovers?: TakeoverStore;
 	mintSessionId?: () => string;
 	subagentItems?: SubagentItems;
 	selections?: SelectionMemory;
@@ -406,6 +482,78 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 
 	const mintSessionId = options.mintSessionId ?? randomUUID;
 	const subagentItems = options.subagentItems ?? new SubagentItems(options.db);
+	const operations = options.operations ?? new OperationStore(options.db);
+	const takeovers = options.takeovers ?? new TakeoverStore(options.db);
+	const runControl = <T>(
+		kind: string,
+		input: { commandId: string; sessionId: string },
+		execute: () => T,
+	): T => {
+		const dedupeKey = `${kind}:${input.commandId}`;
+		const { operation, created } = operations.record({
+			dedupeKey,
+			kind,
+			sessionId: input.sessionId,
+			scopeId: options.sessions.get(input.sessionId)?.scopeId,
+			payload: { digest: payloadDigest(input) },
+		});
+		const stored = operations.result<{ async: boolean; value?: unknown }>(
+			operation,
+		);
+		if (stored)
+			return (stored.async ? Promise.resolve(stored.value) : stored.value) as T;
+		return options.dedupe.run(dedupeKey, () => {
+			if (!created && operation.state !== "pending")
+				throw new OperationConflictError(dedupeKey, "uncertain");
+			operations.mark(operation.operationId, "dispatched");
+			const complete = (value: unknown, async: boolean) => {
+				operations.complete(operation.operationId, {
+					result: { value, async },
+					state: "settled",
+				});
+				return value;
+			};
+			const failed = (error: unknown): never => {
+				operations.mark(operation.operationId, "uncertain", "delivery_unknown");
+				throw error;
+			};
+			try {
+				const result = execute();
+				if (result instanceof Promise)
+					return result.then((value) => complete(value, true), failed) as T;
+				complete(result, false);
+				return result;
+			} catch (error) {
+				return failed(error);
+			}
+		});
+	};
+	const assertIdentity = (row: ChatSessionRow) => {
+		if (!options.identityRevision) return;
+		const recorded = operations.identityRevision(row.sessionId, row.epoch);
+		const current = options.identityRevision(row.harness, row.agentConfigId);
+		if (!current || (recorded && recorded !== current)) {
+			throw new Error(
+				`chat session ${row.sessionId} runs under a different agent config`,
+			);
+		}
+	};
+	const inFlight = new Map<string, Promise<unknown>>();
+	const runOnce = <T>(key: string, execute: () => Promise<T>): Promise<T> => {
+		const existing = inFlight.get(key);
+		if (existing) return existing as Promise<T>;
+		const promise = execute().finally(() => inFlight.delete(key));
+		inFlight.set(key, promise);
+		return promise;
+	};
+	const reconcileOperations = (sessionId?: string) =>
+		operations.reconcile({
+			sessionId,
+			isLive: (sessionId) => {
+				const live = options.live.get(sessionId);
+				return live !== null && live.state.status !== "dead";
+			},
+		});
 
 	const replays = new Map<
 		string,
@@ -492,6 +640,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		{ userClosed = false } = {},
 	): Promise<void> => {
 		const wasLive = options.live.get(sessionId) !== null;
+		takeovers.releaseByOwner(sessionId);
 		options.sessions.markClosed(sessionId, { byUser: userClosed });
 		replays.delete(sessionId);
 		subagentItems.forget(sessionId);
@@ -520,6 +669,179 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		}
 	};
 
+	/**
+	 * A source that carries a native session or queued work retires only once
+	 * its successor has actually started.
+	 */
+	const retireAfterStart = (
+		keptSessionId: string,
+		sharing: readonly ChatSessionRow[],
+		attempt?: TakeoverAttempt,
+		carriedSessionId?: string,
+	): void => {
+		const keptConfigId =
+			options.sessions.get(keptSessionId)?.agentConfigId ?? null;
+		const bound = sharing.filter(
+			(row) =>
+				(row.harnessSessionId !== null || row.queuedCount > 0) &&
+				(row.agentConfigId ?? null) === keptConfigId,
+		);
+		const unbound = sharing.filter(
+			(row) =>
+				row.harnessSessionId === null &&
+				row.queuedCount === 0 &&
+				!operations
+					.listForSession(row.sessionId)
+					.some(
+						(op) =>
+							op.kind === "prompt" &&
+							op.state !== "discarded" &&
+							op.state !== "settled",
+					),
+		);
+		retireStopped(unbound, keptSessionId);
+		if (bound.length === 0 && !attempt) return;
+		const live = options.live.get(keptSessionId);
+		if (!live) {
+			if (attempt) takeovers.block(attempt, "start_failed");
+			return;
+		}
+		const finish = (started: boolean) => {
+			if (!started) {
+				if (attempt) takeovers.block(attempt, "start_failed");
+				return;
+			}
+			if (attempt && !takeovers.confirm(attempt)) return;
+			reconcileOperations();
+			retireStopped(
+				bound.filter((row) => {
+					if (row.sessionId === keptSessionId) return false;
+					const offer = buildOffer(row)?.offer;
+					if (!offer) return true;
+					if (
+						offer.uncertain.length ||
+						offer.pending.some((entry) => !entry.itemId)
+					)
+						return false;
+					return !offer.pending.length || row.sessionId === carriedSessionId;
+				}),
+				keptSessionId,
+			);
+		};
+		if (live.hasStarted !== null) finish(live.hasStarted);
+		else void live.whenStarted().then(finish);
+	};
+
+	const confirmLeaseOnStart = (
+		sessionId: string,
+		attempt: TakeoverAttempt,
+	): void => {
+		const live = options.live.get(sessionId);
+		if (!live) {
+			takeovers.block(attempt, "start_failed");
+			return;
+		}
+		const finish = (started: boolean) => {
+			if (started) takeovers.confirm(attempt);
+			else takeovers.block(attempt, "start_failed");
+		};
+		if (live.hasStarted !== null) finish(live.hasStarted);
+		else void live.whenStarted().then(finish);
+	};
+
+	const acquireTakeover = (input: {
+		scopeId: string;
+		harness: string;
+		agentConfigId: string | null;
+		harnessSessionId: string;
+		ownerSessionId: string;
+		predecessorSessionId?: string | null;
+	}): TakeoverAttempt => {
+		const identityRevision = options.identityRevision?.(
+			input.harness,
+			input.agentConfigId,
+		);
+		options.live.assertNativeAvailable({ ...input, identityRevision });
+		return takeovers.acquire({
+			leaseKey: takeoverLeaseKey({ ...input, identityRevision }),
+			ownerSessionId: input.ownerSessionId,
+			predecessorSessionId: input.predecessorSessionId ?? null,
+			agentConfigId: input.agentConfigId,
+		});
+	};
+
+	/** Proven empty from its own journal: no items, no turns, nothing queued. */
+	const provenUnused = (sessionId: string): boolean => {
+		const replay = replaySession(sessionId);
+		if (!replay.ok) return false;
+		return (
+			replay.snapshot.items.size === 0 &&
+			deriveTimeline(replay.snapshot).length === 0 &&
+			deriveQueuedPrompts(replay.snapshot).length === 0
+		);
+	};
+
+	/**
+	 * Proven never used only with positive local evidence: a bound chat was
+	 * minted here by a fresh (non-resume) create, every bound journal is
+	 * empty, and no bound chat has work in flight or arrived by resume. A
+	 * native session used outside this host leaves no such evidence.
+	 */
+	const provenUnusedNative = (input: {
+		scopeId: string;
+		harness: string;
+		harnessSessionId: string;
+		agentConfigId: string | null;
+	}): boolean => {
+		const rows = options.sessions
+			.listByHarnessSession(
+				input.scopeId,
+				input.harness,
+				input.harnessSessionId,
+			)
+			.filter((row) => (row.agentConfigId ?? null) === input.agentConfigId);
+		if (rows.length === 0) return false;
+		let mintedHere = false;
+		for (const row of rows) {
+			if (!provenUnused(row.sessionId)) return false;
+			const sessionOperations = operations.listForSession(row.sessionId);
+			const creates = sessionOperations.filter(
+				(operation) => operation.kind === "createSession",
+			);
+			if (creates.length === 0) return false;
+			for (const create of creates) {
+				const payload = operations.payload<{ resume?: unknown }>(create);
+				if (payload.resume != null) return false;
+				mintedHere = true;
+			}
+			if (
+				sessionOperations.some(
+					(operation) =>
+						operation.kind === "prompt" &&
+						["pending", "dispatched", "uncertain"].includes(operation.state),
+				)
+			) {
+				return false;
+			}
+		}
+		return mintedHere;
+	};
+
+	/**
+	 * Strict resume unless the local journals prove the native session was
+	 * created but never used. An explicit caller choice only counts then.
+	 */
+	const effectiveStrict = (input: {
+		scopeId: string;
+		harness: string;
+		harnessSessionId: string;
+		agentConfigId: string | null;
+		requested?: boolean;
+	}): boolean => {
+		if (provenUnusedNative(input)) return input.requested ?? false;
+		return true;
+	};
+
 	const resumedByTerminal = new Map<string, ResumedChat>();
 	const resumedFor = (
 		input: z.output<typeof createSessionCommandSchema>,
@@ -528,6 +850,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		const resumed = resumedByTerminal.get(input.terminalId);
 		if (
 			!resumed ||
+			resumed.scopeId !== input.scopeId ||
 			resumed.harness !== input.harness ||
 			resumed.harnessSessionId !== input.resume.harnessSessionId
 		) {
@@ -549,6 +872,10 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			return;
 		}
 		resumed.sessionId = sessionId;
+		for (const entry of [...pending.prompts, ...pending.pausedPrompts]) {
+			if (entry.operationId)
+				operations.bindSession(entry.operationId, sessionId);
+		}
 		options.live
 			.require(sessionId)
 			.promptOnceStarted(pending.prompts, pending.pausedPrompts, () => {
@@ -606,13 +933,18 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			replacedRow.harnessSessionId === input.resume.harnessSessionId
 		)
 			return replacedRow.agentConfigId ?? null;
-		return (
-			options.sessions.findByHarnessSession(
-				input.scopeId,
-				input.harness,
-				input.resume.harnessSessionId,
-			)?.agentConfigId ?? null
+		const sharing = options.sessions.listByHarnessSession(
+			input.scopeId,
+			input.harness,
+			input.resume.harnessSessionId,
 		);
+		const configs = new Set(sharing.map((row) => row.agentConfigId ?? null));
+		if (configs.size > 1) {
+			throw new Error(
+				`native session ${input.resume.harnessSessionId} has more than one agent config in this workspace; resume the chat it belongs to`,
+			);
+		}
+		return sharing[0]?.agentConfigId ?? null;
 	};
 
 	/** A chat resumed in place of another takes over the tab that showed it. */
@@ -654,10 +986,261 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		return carried.turn === null && carried.queued.length === 0;
 	};
 
+	type QueuedEntry = {
+		item: UserMessage;
+		turnId: string;
+		operationId?: string;
+		content: UserContent[];
+	};
+
+	const buildOffer = (
+		row: ChatSessionRow,
+	): { offer: RecoveryOffer; queued: QueuedEntry[] } | null => {
+		if (row.closedAt) return null;
+		const live = options.live.get(row.sessionId);
+		if (live && live.state.status !== "dead") return null;
+		const supported = options.live.supports(row.harness);
+		const recorded = operations.listForSession(row.sessionId);
+		const open = recorded.filter((operation) =>
+			["pending", "dispatched", "uncertain", "blocked"].includes(
+				operation.state,
+			),
+		);
+		const base = {
+			sessionId: row.sessionId,
+			scopeId: row.scopeId,
+			harness: row.harness,
+			harnessSessionId: row.harnessSessionId,
+			agentConfigId: row.agentConfigId,
+			epoch: row.epoch,
+			title: row.title,
+			supported,
+		};
+		const replay = replaySession(row.sessionId);
+		if (!replay.ok) {
+			if (open.length === 0 && row.queuedCount === 0) return null;
+			return {
+				offer: {
+					...base,
+					interrupted: false,
+					pending: [],
+					uncertain: [],
+					blockedReason: replay.reset,
+				},
+				queued: [],
+			};
+		}
+		const snapshot = replay.snapshot;
+		const pausedQueue = snapshot.session?.queuePaused === true;
+		const discardedItemIds = new Set(
+			recorded.flatMap((operation) =>
+				operation.state === "discarded" && operation.itemId
+					? [operation.itemId]
+					: [],
+			),
+		);
+		const queued: QueuedEntry[] = [];
+		const byItemId = new Map(
+			open.filter((o) => o.itemId).map((o) => [o.itemId as string, o]),
+		);
+		for (const stored of snapshot.items.values()) {
+			const item = stored.item as UserMessage;
+			if (
+				item.kind === "user_message" &&
+				item.queued === true &&
+				!item.discarded &&
+				!discardedItemIds.has(item.id)
+			) {
+				const operation = byItemId.get(item.id);
+				const content = operation
+					? operations.payload<{ content?: UserContent[] }>(operation).content
+					: undefined;
+				queued.push({
+					item,
+					turnId: stored.turnId,
+					operationId: operation?.operationId,
+					content: content ?? item.content,
+				});
+			}
+		}
+		queued.sort((a, b) => a.item.startedAtMs - b.item.startedAtMs);
+		type Timed = { at: number; entry: RecoveryPromptOffer };
+		const pending: Timed[] = queued.map(({ item }) => ({
+			at: item.startedAtMs,
+			entry: {
+				...(byItemId.get(item.id)
+					? { operationId: byItemId.get(item.id)?.operationId }
+					: {}),
+				itemId: item.id,
+				...(item.clientId ? { clientId: item.clientId } : {}),
+				content: item.content,
+				paused: pausedQueue,
+			},
+		}));
+		const uncertain: RecoveryPromptOffer[] = [];
+		let blockedReason: string | undefined;
+		for (const operation of open) {
+			if (operation.kind !== "prompt") continue;
+			const payload = operations.payload<{
+				content?: UserContent[];
+				paused?: boolean;
+			}>(operation);
+			if (!payload.content) continue;
+			if (operation.state === "uncertain") {
+				uncertain.push({
+					operationId: operation.operationId,
+					...(operation.itemId ? { itemId: operation.itemId } : {}),
+					...(operation.clientId ? { clientId: operation.clientId } : {}),
+					content: payload.content,
+					paused: false,
+				});
+			} else if (operation.state === "blocked") {
+				blockedReason ??= operation.blockedReason ?? "blocked";
+			} else if (!operation.itemId) {
+				pending.push({
+					at: operation.createdAt,
+					entry: {
+						operationId: operation.operationId,
+						...(operation.clientId ? { clientId: operation.clientId } : {}),
+						content: payload.content,
+						paused: payload.paused ?? pausedQueue,
+					},
+				});
+			}
+		}
+		pending.sort((a, b) => a.at - b.at);
+		const lastTurn = deriveTimeline(snapshot).at(-1)?.turn;
+		const work = withoutWaitingContinues({
+			interrupted:
+				(lastTurn?.status === "interrupted" &&
+					lastTurn.error?.kind === "host_stopped") ||
+				lastTurn?.status === "running",
+			prompts: pending
+				.filter((p) => !p.entry.paused)
+				.map((p) => p.entry.content),
+			pausedPrompts: pending
+				.filter((p) => p.entry.paused)
+				.map((p) => p.entry.content),
+		});
+		const keptPending = pending
+			.map((p) => p.entry)
+			.filter((entry) => !isContinuePrompt(entry.content));
+		const keptIds = new Set(
+			keptPending.flatMap((entry) => (entry.itemId ? [entry.itemId] : [])),
+		);
+		if (row.harnessSessionId) {
+			const lease = takeovers.get(
+				takeoverLeaseKey({
+					scopeId: row.scopeId,
+					harness: row.harness,
+					agentConfigId: row.agentConfigId,
+					identityRevision: operations.identityRevision(
+						row.sessionId,
+						row.epoch,
+					),
+					harnessSessionId: row.harnessSessionId,
+				}),
+			);
+			if (
+				lease?.state === "blocked" &&
+				lease.ownerSessionId === row.sessionId
+			) {
+				blockedReason ??= lease.blockedReason ?? "start_failed";
+			}
+		}
+		if (
+			keptPending.length === 0 &&
+			uncertain.length === 0 &&
+			!work.interrupted &&
+			!blockedReason
+		) {
+			return null;
+		}
+		if (!supported) blockedReason ??= "provider_unavailable";
+		if (!row.harnessSessionId) {
+			const unbound =
+				snapshot.turns.size === 0 &&
+				[...snapshot.items.values()].every(
+					({ item }) => item.kind === "user_message" || item.kind === "notice",
+				) &&
+				recorded.some(
+					(op) =>
+						op.kind === "createSession" &&
+						operations.result<CreateSessionResult>(op)?.epoch === row.epoch &&
+						!operations.payload<{ resume?: unknown }>(op).resume,
+				);
+			blockedReason ??= unbound ? "unbound_startup" : "native_session_unknown";
+		}
+		return {
+			offer: {
+				...base,
+				interrupted: work.interrupted,
+				pending: keptPending,
+				uncertain,
+				...(blockedReason ? { blockedReason } : {}),
+			},
+			queued: queued.filter(({ item }) => keptIds.has(item.id)),
+		};
+	};
+
 	const commands: ChatCommands = {
 		createSession(input) {
-			const parsed = createSessionCommandSchema.parse(input);
-			return options.dedupe.run(`createSession:${parsed.commandId}`, () => {
+			const parsedInput = createSessionCommandSchema.parse(input);
+			const { commandId: _commandId, ...payload } = parsedInput;
+			const dedupeKey = `createSession:${parsedInput.commandId}`;
+			const known = operations.getByDedupeKey(dedupeKey);
+			const boundSessionId =
+				known?.sessionId ?? parsedInput.sessionId ?? mintSessionId();
+			const { operation, created } = operations.record({
+				dedupeKey,
+				kind: "createSession",
+				sessionId: boundSessionId,
+				scopeId: parsedInput.scopeId,
+				payload,
+			});
+			const ensureRunning = (
+				result: CreateSessionResult,
+			): CreateSessionResult => {
+				if (running(result.sessionId)) return result;
+				const row = options.sessions.get(result.sessionId);
+				if (row?.harnessSessionId && !row.closedByUser) {
+					try {
+						return commands.continueSession({
+							sessionId: result.sessionId,
+							cwd: parsedInput.cwd,
+							harnessSessionId: row.harnessSessionId,
+						});
+					} catch (error) {
+						console.warn(
+							`[chat-runtime] could not restart ${result.sessionId} for a replayed create`,
+							error,
+						);
+					}
+				}
+				return result;
+			};
+			if (!created) {
+				const stored = operations.result<CreateSessionResult>(operation);
+				if (stored && options.sessions.get(stored.sessionId)) {
+					return ensureRunning(stored);
+				}
+				const row = operation.sessionId
+					? options.sessions.get(operation.sessionId)
+					: null;
+				if (row && operation.state !== "blocked") {
+					const result = { sessionId: row.sessionId, epoch: row.epoch };
+					operations.complete(operation.operationId, {
+						result,
+						state: "settled",
+					});
+					return ensureRunning(result);
+				}
+				if (operation.state === "blocked") {
+					operations.mark(operation.operationId, "pending");
+				}
+			}
+			const parsed = { ...parsedInput, sessionId: boundSessionId };
+			const executeCreate = (): CreateSessionResult => {
 				const launched =
 					parsed.reuseLaunchChat && parsed.terminalId && !parsed.resume
 						? options.sessions.findByLaunchTerminal(
@@ -665,6 +1248,16 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 								parsed.terminalId,
 							)
 						: null;
+				if (launched) assertIdentity(launched);
+				if (
+					launched &&
+					(launched.harness !== parsed.harness ||
+						!runsConfig(launched.sessionId, parsed.agentConfigId))
+				) {
+					throw new Error(
+						`chat session ${launched.sessionId} runs under a different agent config`,
+					);
+				}
 				if (launched && running(launched.sessionId))
 					return { sessionId: launched.sessionId, epoch: launched.epoch };
 				if (launched?.harnessSessionId)
@@ -675,23 +1268,77 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 						agentConfigId: launched.agentConfigId ?? undefined,
 						terminalId: parsed.terminalId,
 					});
+				// Resolve the account before matching any live session, so a
+				// resume for one config can never land on another's session.
+				const replacedEarly = parsed.resume?.replacesSessionId;
+				const replacedRowEarly = replacedEarly
+					? options.sessions.get(replacedEarly)
+					: null;
+				const resumeConfigId = parsed.resume
+					? launchedAgentConfigId(parsed, replacedRowEarly)
+					: null;
+				if (
+					replacedRowEarly &&
+					replacedRowEarly.scopeId === parsed.scopeId &&
+					replacedRowEarly.harness === parsed.harness
+				) {
+					assertIdentity(replacedRowEarly);
+					if (!replacedRowEarly.harnessSessionId) {
+						reconcileOperations(replacedRowEarly.sessionId);
+						if (
+							operations
+								.listOpen(replacedRowEarly.sessionId)
+								.some((op) => op.kind === "prompt" && op.state === "uncertain")
+						) {
+							throw new Error(
+								`chat session ${replacedRowEarly.sessionId} has no native session to resume`,
+							);
+						}
+					}
+				}
+				if (
+					replacedRowEarly &&
+					(replacedRowEarly.agentConfigId ?? null) !== resumeConfigId &&
+					parsed.resume?.harnessSessionId ===
+						replacedRowEarly.harnessSessionId &&
+					replacedRowEarly.harness === parsed.harness
+				) {
+					throw new Error(
+						`chat session ${replacedRowEarly.sessionId} runs under a different agent config`,
+					);
+				}
+				const runsResumeConfig = (sessionId: string): boolean =>
+					parsed.resume
+						? (options.sessions.get(sessionId)?.agentConfigId ?? null) ===
+							resumeConfigId
+						: runsConfig(sessionId, parsed.agentConfigId);
 				const pending = resumedFor(parsed);
 				// Recovery prompts stay with the account they were queued under.
 				const resumed =
-					pending && runsConfig(pending.sessionId, parsed.agentConfigId)
-						? pending
-						: null;
+					pending && runsResumeConfig(pending.sessionId) ? pending : null;
+				const prior = resumed && options.sessions.get(resumed.sessionId);
+				if (prior) assertIdentity(prior);
 				const handedOff = resumed && handOff(resumed);
 				if (handedOff) return handedOff;
 				const sharing = openOnAgentSession(parsed);
+				for (const row of sharing)
+					if (runsResumeConfig(row.sessionId)) assertIdentity(row);
 				const alreadyRunning = sharing.find(
-					(row) =>
-						running(row.sessionId) &&
-						runsConfig(row.sessionId, parsed.agentConfigId),
+					(row) => running(row.sessionId) && runsResumeConfig(row.sessionId),
 				);
 				if (alreadyRunning) {
 					if (resumed) sendPending(resumed, alreadyRunning.sessionId);
-					retireStopped(sharing, alreadyRunning.sessionId);
+					const attempt = parsed.resume
+						? acquireTakeover({
+								scopeId: parsed.scopeId,
+								harness: parsed.harness,
+								agentConfigId: alreadyRunning.agentConfigId ?? null,
+								harnessSessionId: parsed.resume.harnessSessionId,
+								ownerSessionId: alreadyRunning.sessionId,
+								predecessorSessionId: parsed.resume.replacesSessionId ?? null,
+							})
+						: undefined;
+					retireAfterStart(alreadyRunning.sessionId, sharing, attempt);
 					return {
 						sessionId: alreadyRunning.sessionId,
 						epoch: alreadyRunning.epoch,
@@ -700,8 +1347,34 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 				if (!options.live.supports(parsed.harness)) {
 					throw new Error(`unknown harness ${parsed.harness}`);
 				}
-				const replaced = parsed.resume?.replacesSessionId;
-				const replacedRow = replaced ? options.sessions.get(replaced) : null;
+				if (
+					parsed.resume &&
+					!parsed.resume.strict &&
+					!replacedEarly &&
+					!resumed
+				) {
+					const queued = sharing.filter(
+						(row) => runsResumeConfig(row.sessionId) && row.queuedCount > 0,
+					);
+					if (queued.length === 1 && queued[0]) {
+						return commands.continueSession({
+							sessionId: queued[0].sessionId,
+							cwd: parsed.cwd,
+							harnessSessionId: parsed.resume.harnessSessionId,
+							terminalId: parsed.terminalId,
+						});
+					}
+				}
+				const replacedRow =
+					replacedRowEarly?.scopeId === parsed.scopeId &&
+					replacedRowEarly.harness === parsed.harness &&
+					(!replacedRowEarly.harnessSessionId ||
+						replacedRowEarly.harnessSessionId ===
+							parsed.resume?.harnessSessionId) &&
+					(replacedRowEarly.agentConfigId ?? null) === resumeConfigId
+						? replacedRowEarly
+						: null;
+				const replaced = replacedRow?.sessionId;
 				const replay =
 					replaced && replacedRow?.scopeId === parsed.scopeId
 						? replaySession(replaced)
@@ -721,6 +1394,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 				) {
 					const kept = commands.continueSession({
 						sessionId: replaced,
+						strict: parsed.resume?.strict,
 						cwd: parsed.cwd,
 						harnessSessionId,
 						agentConfigId: replacedRow.agentConfigId ?? undefined,
@@ -729,7 +1403,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 							inheritedTerminalId(parsed, replacedRow) ??
 							undefined,
 					});
-					retireStopped(sharing, replaced);
+					retireAfterStart(replaced, sharing);
 					return kept;
 				}
 				const { modeId: rememberedModeId, ...remembered } =
@@ -745,13 +1419,42 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 				if (!selections.modeId && parsed.fallbackModeId) {
 					selections.modeId = parsed.fallbackModeId;
 				}
-				const agentConfigId = launchedAgentConfigId(parsed, replacedRow);
+				const agentConfigId = parsed.resume
+					? resumeConfigId
+					: (parsed.agentConfigId ?? null);
 				const terminalId =
 					parsed.terminalId ?? inheritedTerminalId(parsed, replacedRow);
 				const sessionId =
 					parsed.sessionId && !options.sessions.get(parsed.sessionId)
 						? parsed.sessionId
 						: mintSessionId();
+				const resume = parsed.resume
+					? {
+							...parsed.resume,
+							strict: effectiveStrict({
+								scopeId: parsed.scopeId,
+								harness: parsed.harness,
+								harnessSessionId: parsed.resume.harnessSessionId,
+								agentConfigId,
+								requested: parsed.resume.strict,
+							}),
+						}
+					: undefined;
+				const attempt =
+					resume && harnessSessionId
+						? acquireTakeover({
+								scopeId: parsed.scopeId,
+								harness: parsed.harness,
+								agentConfigId,
+								harnessSessionId,
+								ownerSessionId: sessionId,
+								predecessorSessionId:
+									replaced ??
+									sharing.find((row) => row.sessionId !== sessionId)
+										?.sessionId ??
+									null,
+							})
+						: undefined;
 				const opened = options.journal.open({
 					sessionId,
 					scopeId: parsed.scopeId,
@@ -761,17 +1464,39 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 					launchTerminalId: terminalId,
 				});
 				try {
-					options.live.create({
-						sessionId,
-						scopeId: parsed.scopeId,
-						harness: parsed.harness,
-						...(agentConfigId ? { agentConfigId } : {}),
-						cwd: parsed.cwd,
-						...selections,
-						resume: parsed.resume,
-						...(terminalId ? { terminalId } : {}),
-					});
+					if (options.identityRevision) {
+						const revision = options.identityRevision(
+							parsed.harness,
+							agentConfigId,
+						);
+						if (!revision)
+							throw new Error(
+								`chat session ${sessionId} runs under a different agent config`,
+							);
+						operations.bindIdentity(sessionId, opened.epoch, revision);
+					}
+					options.live.create(
+						{
+							sessionId,
+							scopeId: parsed.scopeId,
+							harness: parsed.harness,
+							...(agentConfigId ? { agentConfigId } : {}),
+							cwd: parsed.cwd,
+							...selections,
+							resume,
+							...(terminalId ? { terminalId } : {}),
+						},
+						{
+							modeUnconfirmed:
+								replay?.ok && replay.snapshot.session?.modeUnconfirmed,
+							checkIdentity: () => {
+								const current = options.sessions.get(sessionId);
+								if (current) assertIdentity(current);
+							},
+						},
+					);
 				} catch (error) {
+					if (attempt) takeovers.block(attempt, "start_failed");
 					options.journal.discard(sessionId);
 					throw error;
 				}
@@ -794,14 +1519,104 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 						.carryFrom(carriedFrom(replay.snapshot, parsed.harness));
 				}
 				if (resumed) sendPending(resumed, sessionId);
-				retireStopped(launched ? [...sharing, launched] : sharing, sessionId);
+				retireAfterStart(
+					sessionId,
+					launched ? [...sharing, launched] : sharing,
+					attempt,
+					replay?.ok ? replaced : undefined,
+				);
 				return { sessionId, epoch: opened.epoch };
-			});
+			};
+			try {
+				const result = executeCreate();
+				if (result.sessionId !== operation.sessionId) {
+					operations.bindSession(operation.operationId, result.sessionId);
+				}
+				operations.complete(operation.operationId, {
+					result,
+					state: "settled",
+				});
+				return result;
+			} catch (error) {
+				operations.mark(operation.operationId, "blocked", "create_failed");
+				throw error;
+			}
 		},
 
 		resumeSession(input) {
+			reconcileOperations();
+			const sourceId = input.sourceSessionId ?? input.replacesSessionId;
+			const source = sourceId ? options.sessions.get(sourceId) : null;
+			if (source) assertIdentity(source);
+			if (
+				source &&
+				(source.scopeId !== input.scopeId ||
+					source.harness !== input.harness ||
+					(source.harnessSessionId &&
+						source.harnessSessionId !== input.harnessSessionId))
+			) {
+				throw new Error(
+					`chat session ${source.sessionId} is bound to native session ${source.harnessSessionId}`,
+				);
+			}
+			const commandId =
+				input.commandId ??
+				deterministicCommandId(
+					`resume:${input.sourceSessionId ?? input.replacesSessionId ?? `${input.scopeId}:${input.harnessSessionId}`}:${JSON.stringify([input.prompts, input.pausedPrompts])}`,
+				);
+			const hasWork = input.prompts.length + input.pausedPrompts.length > 0;
+			if (
+				source &&
+				hasWork &&
+				operations
+					.listOpen(source.sessionId)
+					.some((op) => op.kind === "prompt" && op.state === "uncertain")
+			) {
+				throw new OperationConflictError(
+					`resumeSession:${commandId}`,
+					"uncertain",
+				);
+			}
+			if (hasWork && options.identityRevision && !input.accountConfirmed) {
+				throw new Error(
+					`chat session ${sourceId ?? input.harnessSessionId} requires account confirmation`,
+				);
+			}
+			const resumeOp = operations.record({
+				dedupeKey: `resumeSession:${commandId}`,
+				kind: "resumeSession",
+				scopeId: input.scopeId,
+				sessionId: sourceId,
+				payload: {
+					scopeId: input.scopeId,
+					harness: input.harness,
+					harnessSessionId: input.harnessSessionId,
+					sourceId,
+					terminalId: input.terminalId,
+					cwd: input.cwd,
+					...explicitSelections(input),
+					promptsDigest: payloadDigest([input.prompts, input.pausedPrompts]),
+				},
+			}).operation;
+			const previous = operations.result<CreateSessionResult>(resumeOp);
+			if (previous) {
+				const row = options.sessions.get(previous.sessionId);
+				if (!row || row.closedAt || running(previous.sessionId))
+					return previous;
+				if (row.epoch !== previous.epoch)
+					throw new OperationConflictError(resumeOp.dedupeKey);
+				const offer = buildOffer(row)?.offer;
+				if (offer?.pending.length && !offer.uncertain.length) {
+					return this.resumeRecoveredSession({
+						sessionId: row.sessionId,
+						accountConfirmed: input.accountConfirmed,
+						cwd: input.cwd,
+					});
+				}
+				return previous;
+			}
 			const created = this.createSession({
-				commandId: randomUUID(),
+				commandId,
 				scopeId: input.scopeId,
 				cwd: input.cwd,
 				harness: input.harness,
@@ -810,29 +1625,84 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 				terminalId: input.terminalId,
 				resume: {
 					harnessSessionId: input.harnessSessionId,
+					...(hasWork ? { strict: true } : {}),
 					...(input.replacesSessionId
 						? { replacesSessionId: input.replacesSessionId }
 						: {}),
 				},
 			});
-			const pending = {
-				prompts: input.prompts,
-				pausedPrompts: input.pausedPrompts,
+			const dispatch: NonNullable<ResumedChat["pending"]> = {
+				prompts: [],
+				pausedPrompts: [],
 			};
+			const dispatchedIds: string[] = [];
+			const recordPrompts = (
+				contents: UserContent[][],
+				paused: boolean,
+				into: RecoveryPromptOffer[],
+			) => {
+				contents.forEach((content, index) => {
+					const clientId = `resume-${commandId}-${paused ? "paused" : "ready"}-${index}`;
+					const { operation, created: fresh } = operations.record({
+						dedupeKey: `prompt:${deterministicCommandId(clientId)}`,
+						kind: "prompt",
+						sessionId: created.sessionId,
+						scopeId: input.scopeId,
+						clientId,
+						payload: { clientId, content, paused },
+					});
+					if (operation.sessionId !== created.sessionId) {
+						operations.bindSession(operation.operationId, created.sessionId);
+					}
+					if (fresh || (operation.state === "pending" && !operation.itemId)) {
+						into.push({
+							content,
+							paused,
+							clientId,
+							operationId: operation.operationId,
+						});
+						dispatchedIds.push(operation.operationId);
+					}
+				});
+			};
+			recordPrompts(input.prompts, false, dispatch.prompts);
+			recordPrompts(input.pausedPrompts, true, dispatch.pausedPrompts);
+			const markDispatched = () => {
+				for (const operationId of dispatchedIds) {
+					operations.mark(operationId, "dispatched");
+				}
+			};
+			if (!running(created.sessionId)) {
+				this.continueSession({
+					sessionId: created.sessionId,
+					cwd: input.cwd,
+					harnessSessionId: input.harnessSessionId,
+				});
+			}
+			operations.bindSession(resumeOp.operationId, created.sessionId);
+			operations.complete(resumeOp.operationId, {
+				state: "settled",
+				result: created,
+			});
 			if (!input.terminalId) {
-				options.live
-					.require(created.sessionId)
-					.promptOnceStarted(pending.prompts, pending.pausedPrompts);
+				if (dispatch.prompts.length > 0 || dispatch.pausedPrompts.length > 0) {
+					markDispatched();
+					options.live
+						.require(created.sessionId)
+						.promptOnceStarted(dispatch.prompts, dispatch.pausedPrompts);
+				}
 				return created;
 			}
 			const resumed: ResumedChat = {
+				scopeId: input.scopeId,
 				terminalId: input.terminalId,
 				sessionId: created.sessionId,
 				harness: input.harness,
 				harnessSessionId: input.harnessSessionId,
-				pending,
+				pending: dispatch,
 			};
 			resumedByTerminal.set(input.terminalId, resumed);
+			markDispatched();
 			sendPending(resumed, created.sessionId);
 			return created;
 		},
@@ -841,6 +1711,36 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			const session = options.sessions.get(input.sessionId);
 			if (!session)
 				throw new Error(`chat session ${input.sessionId} not found`);
+			assertIdentity(session);
+			if (
+				session.harnessSessionId &&
+				session.harnessSessionId !== input.harnessSessionId
+			) {
+				throw new Error(
+					`chat session ${input.sessionId} is bound to native session ${session.harnessSessionId}, not ${input.harnessSessionId}`,
+				);
+			}
+			if (
+				input.agentConfigId !== undefined &&
+				session.agentConfigId !== null &&
+				session.agentConfigId !== input.agentConfigId
+			) {
+				throw new Error(
+					`chat session ${input.sessionId} runs under a different agent config`,
+				);
+			}
+			const agentConfigId =
+				input.agentConfigId ?? session.agentConfigId ?? undefined;
+			if (
+				input.agentConfigId &&
+				session.agentConfigId === null &&
+				(options.identityRevision ||
+					operations.identityRevision(session.sessionId, session.epoch))
+			) {
+				throw new Error(
+					`chat session ${input.sessionId} runs under a different agent config`,
+				);
+			}
 			const live = options.live.get(input.sessionId);
 			if (live && live.state.status !== "dead") {
 				return { sessionId: input.sessionId, epoch: session.epoch };
@@ -848,17 +1748,52 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			if (!options.live.supports(session.harness)) {
 				throw new Error(`unknown harness ${session.harness}`);
 			}
+			let held: ReturnType<typeof buildOffer> = null;
+			if (!input.restoreQueue) {
+				reconcileOperations();
+				held = buildOffer(session);
+			}
+			const attempt = acquireTakeover({
+				scopeId: session.scopeId,
+				harness: session.harness,
+				agentConfigId: agentConfigId ?? null,
+				harnessSessionId: input.harnessSessionId,
+				ownerSessionId: input.sessionId,
+			});
 			// A chat moved from another host keeps the mode and model it had there.
 			const replay = replaySession(input.sessionId);
 			const selections = replay.ok
 				? sessionSelections(replay.snapshot.session)
 				: {};
+			const strict =
+				input.strict === true ||
+				!provenUnusedNative({
+					scopeId: session.scopeId,
+					harness: session.harness,
+					harnessSessionId: input.harnessSessionId,
+					agentConfigId: agentConfigId ?? null,
+				});
 			const opened = options.journal.open({
 				sessionId: input.sessionId,
 				scopeId: session.scopeId,
 				harness: session.harness,
+				agentConfigId: agentConfigId ?? null,
 				harnessSessionId: input.harnessSessionId,
 			});
+			if (
+				options.identityRevision &&
+				!operations.identityRevision(session.sessionId, opened.epoch)
+			) {
+				const revision = options.identityRevision(
+					session.harness,
+					agentConfigId ?? null,
+				);
+				if (!revision)
+					throw new Error(
+						`chat session ${session.sessionId} runs under a different agent config`,
+					);
+				operations.bindIdentity(session.sessionId, opened.epoch, revision);
+			}
 			if (session.closedAt) options.sessions.markOpen(input.sessionId);
 			// Removes the dead entry at once, so `create` can take its id.
 			if (live) {
@@ -871,44 +1806,135 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 						),
 					);
 			}
-			options.live.create({
-				sessionId: input.sessionId,
-				scopeId: session.scopeId,
-				harness: session.harness,
-				...(input.agentConfigId ? { agentConfigId: input.agentConfigId } : {}),
-				cwd: input.cwd,
-				...selections,
-				// The history is already in the journal: replaying it again would show it twice.
-				resume: { harnessSessionId: input.harnessSessionId, quiet: true },
-				terminalId: input.terminalId,
-			});
+			try {
+				const continued = options.live.create(
+					{
+						sessionId: input.sessionId,
+						scopeId: session.scopeId,
+						harness: session.harness,
+						...(agentConfigId ? { agentConfigId } : {}),
+						cwd: input.cwd,
+						...selections,
+						// The history is already in the journal: replaying it again would show it twice.
+						resume: {
+							harnessSessionId: input.harnessSessionId,
+							quiet: true,
+							strict,
+						},
+						terminalId: input.terminalId,
+					},
+					{
+						modeUnconfirmed:
+							replay.ok && replay.snapshot.session?.modeUnconfirmed,
+						queuePaused:
+							!!held?.offer.pending.length ||
+							(replay.ok && replay.snapshot.session?.queuePaused === true),
+						checkIdentity: () =>
+							assertIdentity({ ...session, epoch: opened.epoch }),
+					},
+				);
+				if (held) {
+					continued.adoptQueued(held.queued, { paused: true });
+					const unjournaled = held.offer.pending.filter(
+						(entry) => !entry.itemId,
+					);
+					if (unjournaled.length) continued.promptOnceStarted([], unjournaled);
+				}
+			} catch (error) {
+				takeovers.block(attempt, "start_failed");
+				throw error;
+			}
+			confirmLeaseOnStart(input.sessionId, attempt);
 			return { sessionId: input.sessionId, epoch: opened.epoch };
 		},
 
-		prompt(input) {
+		prompt(input, retryOfOperationId) {
 			const parsed: PromptInput = promptInputSchema.parse(input);
-			return options.dedupe.run(`prompt:${parsed.commandId}`, () =>
-				options.live
+			const dedupeKey = `prompt:${parsed.commandId}`;
+			if (retryOfOperationId) {
+				const prior = operations.getById(retryOfOperationId);
+				if (
+					!prior ||
+					prior.sessionId !== parsed.sessionId ||
+					prior.kind !== "prompt" ||
+					(prior.state !== "uncertain" &&
+						operations.getByDedupeKey(dedupeKey)?.retryOfOperationId !==
+							retryOfOperationId)
+				) {
+					throw new OperationConflictError(dedupeKey);
+				}
+			}
+			const { operation, created } = operations.record({
+				dedupeKey,
+				retryOfOperationId,
+				kind: "prompt",
+				sessionId: parsed.sessionId,
+				scopeId: options.sessions.get(parsed.sessionId)?.scopeId ?? null,
+				clientId: parsed.clientId,
+				payload: {
+					retryOfOperationId,
+					sessionId: parsed.sessionId,
+					clientId: parsed.clientId,
+					content: parsed.content,
+					steer: parsed.steer ?? null,
+					softSteer: parsed.softSteer ?? null,
+					snapshotWorktree: parsed.snapshotWorktree === true,
+				},
+			});
+			if (!created) {
+				const stored = operations.result<PromptResult>(operation);
+				if (stored) return stored;
+				reconcileOperations();
+				const reconciled = operations.getById(operation.operationId);
+				if (reconciled?.itemId) {
+					return {
+						itemId: reconciled.itemId,
+						queued: reconciled.state === "pending",
+					};
+				}
+			}
+			// Delivery evidence is committed before the prompt can reach the agent.
+			operations.mark(operation.operationId, "dispatched");
+			let result: PromptResult;
+			try {
+				result = options.live
 					.require(parsed.sessionId)
 					.prompt(parsed.content, parsed.clientId, {
+						operationId: operation.operationId,
 						steerTurnId:
 							parsed.steer?.expectedTurnId ?? parsed.softSteer?.expectedTurnId,
 						softSteer: parsed.steer === undefined,
 						snapshotWorktree: parsed.snapshotWorktree === true,
-					}),
-			);
+					});
+			} catch (error) {
+				if (!operations.getById(operation.operationId)?.itemId)
+					operations.remove(operation.operationId);
+				else
+					operations.mark(
+						operation.operationId,
+						"uncertain",
+						"delivery_unknown",
+					);
+				throw error;
+			}
+			operations.complete(operation.operationId, {
+				result,
+				state: result.queued ? "pending" : "dispatched",
+				itemId: result.itemId,
+			});
+			return result;
 		},
 
 		removeQueuedPrompt(input) {
 			const parsed: QueuedPromptInput = queuedPromptInputSchema.parse(input);
-			options.dedupe.run(`removeQueuedPrompt:${parsed.commandId}`, () => {
+			runControl("removeQueuedPrompt", parsed, () => {
 				options.live.require(parsed.sessionId).removeQueued(parsed.itemId);
 			});
 		},
 
 		steerQueuedPrompt(input) {
 			const parsed: QueuedPromptInput = queuedPromptInputSchema.parse(input);
-			options.dedupe.run(`steerQueuedPrompt:${parsed.commandId}`, () => {
+			runControl("steerQueuedPrompt", parsed, () => {
 				options.live.require(parsed.sessionId).steerQueued(parsed.itemId);
 			});
 		},
@@ -916,7 +1942,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		updateQueuedPrompt(input) {
 			const parsed: UpdateQueuedPromptInput =
 				updateQueuedPromptInputSchema.parse(input);
-			options.dedupe.run(`updateQueuedPrompt:${parsed.commandId}`, () => {
+			runControl("updateQueuedPrompt", parsed, () => {
 				options.live
 					.require(parsed.sessionId)
 					.updateQueued(parsed.itemId, parsed.content);
@@ -925,7 +1951,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 
 		resumeQueue(input) {
 			const parsed: ResumeQueueInput = resumeQueueInputSchema.parse(input);
-			options.dedupe.run(`resumeQueue:${parsed.commandId}`, () => {
+			runControl("resumeQueue", parsed, () => {
 				options.live.require(parsed.sessionId).resumeQueue();
 			});
 		},
@@ -933,7 +1959,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		respondToUsageLimit(input) {
 			const parsed: RespondToUsageLimitInput =
 				respondToUsageLimitInputSchema.parse(input);
-			options.dedupe.run(`respondToUsageLimit:${parsed.commandId}`, () => {
+			runControl("respondToUsageLimit", parsed, () => {
 				options.live
 					.require(parsed.sessionId)
 					.respondToUsageLimit(parsed.action);
@@ -943,7 +1969,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		stopBackgroundTask(input) {
 			const parsed: StopBackgroundTaskInput =
 				stopBackgroundTaskInputSchema.parse(input);
-			return options.dedupe.run(`stopBackgroundTask:${parsed.commandId}`, () =>
+			return runControl("stopBackgroundTask", parsed, () =>
 				options.live
 					.require(parsed.sessionId)
 					.stopBackgroundTask(parsed.taskId),
@@ -952,7 +1978,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 
 		steerSubagent(input) {
 			const parsed: SteerSubagentInput = steerSubagentInputSchema.parse(input);
-			return options.dedupe.run(`steerSubagent:${parsed.commandId}`, () =>
+			return runControl("steerSubagent", parsed, () =>
 				options.live
 					.require(parsed.sessionId)
 					.steerSubagent(parsed.taskId, parsed.content),
@@ -962,7 +1988,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		backgroundSubagent(input) {
 			const parsed: BackgroundSubagentInput =
 				backgroundSubagentInputSchema.parse(input);
-			return options.dedupe.run(`backgroundSubagent:${parsed.commandId}`, () =>
+			return runControl("backgroundSubagent", parsed, () =>
 				options.live
 					.require(parsed.sessionId)
 					.backgroundSubagent(parsed.taskId),
@@ -971,7 +1997,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 
 		cancelTurn(input) {
 			const parsed: CancelTurnInput = cancelTurnInputSchema.parse(input);
-			options.dedupe.run(`cancelTurn:${parsed.commandId}`, () => {
+			runControl("cancelTurn", parsed, () => {
 				options.live
 					.require(parsed.sessionId)
 					.cancelTurn(parsed.turnId, parsed.pauseQueue);
@@ -981,46 +2007,51 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		respondToApproval(input) {
 			const parsed: RespondToApprovalInput =
 				respondToApprovalInputSchema.parse(input);
-			options.dedupe.run(`respondToApproval:${parsed.commandId}`, () => {
+			runControl("respondToApproval", parsed, () => {
 				options.live
 					.require(parsed.sessionId)
 					.respondToApproval(parsed.approvalId, parsed.decision);
 			});
 		},
 
-		setMode(input) {
+		async setMode(input) {
 			const parsed: SetModeInput = setModeInputSchema.parse(input);
-			options.dedupe.run(`setMode:${parsed.commandId}`, () => {
+			const accepted = await runControl("setMode", parsed, async () => {
 				const live = options.live.require(parsed.sessionId);
 				const order = pickOrder();
-				void live.setMode(parsed.modeId).then((accepted) => {
-					if (accepted) rememberTaken(live, "mode", parsed.modeId, order);
-				});
+				const taken = await live.setMode(parsed.modeId);
+				if (taken) rememberTaken(live, "mode", parsed.modeId, order);
+				return taken;
 			});
+			if (accepted === false)
+				throw new Error("the agent did not take that mode");
 		},
 
 		setConfigOption(input) {
 			const parsed: SetConfigOptionInput =
 				setConfigOptionInputSchema.parse(input);
-			return options.dedupe.run(`setConfigOption:${parsed.commandId}`, () => {
+			const taken = runControl("setConfigOption", parsed, () => {
 				const live = options.live.require(parsed.sessionId);
 				const option = live.state.configOptions?.find(
 					(entry) => entry.id === parsed.configId,
 				);
 				const category = option ? selectionCategoryOf(option) : undefined;
-				const taken = live.setConfigOption(parsed.configId, parsed.value);
-				if (category) {
-					const order = pickOrder();
-					void taken.then((accepted) => {
-						if (accepted) rememberTaken(live, category, parsed.value, order);
+				const order = pickOrder();
+				return live
+					.setConfigOption(parsed.configId, parsed.value)
+					.then((accepted) => {
+						if (accepted && category)
+							rememberTaken(live, category, parsed.value, order);
+						return accepted;
 					});
-				}
-				if (!parsed.confirm) return;
-				return taken.then((accepted) => {
-					if (accepted === false) {
-						throw new Error("the agent did not take that setting");
-					}
-				});
+			});
+			if (!parsed.confirm) {
+				void taken?.catch(() => undefined);
+				return;
+			}
+			return Promise.resolve(taken).then((accepted) => {
+				if (accepted === false)
+					throw new Error("the agent did not take that setting");
 			});
 		},
 
@@ -1031,23 +2062,69 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		 */
 		async forkSession(input) {
 			const parsed = forkSessionCommandSchema.parse(input);
-			const live = options.live.require(parsed.sessionId);
-			const forked = await live.fork();
-			if (!forked) return null;
-			const source = options.sessions.get(parsed.sessionId);
-			if (!source) return null;
-			const harness = parsed.harness ?? source.harness;
-			return this.createSession({
-				commandId: parsed.commandId,
-				scopeId: source.scopeId,
-				cwd: parsed.cwd,
-				harness,
-				...(harness === source.harness ? sessionSelections(live.state) : {}),
-				...(harness === source.harness && source.agentConfigId
-					? { agentConfigId: source.agentConfigId }
-					: {}),
-				resume: { harnessSessionId: forked },
-				...(parsed.terminalId ? { terminalId: parsed.terminalId } : {}),
+			const dedupeKey = `forkSession:${parsed.commandId}`;
+			const { operation } = operations.record({
+				dedupeKey,
+				kind: "forkSession",
+				sessionId: parsed.sessionId,
+				payload: {
+					cwd: parsed.cwd,
+					sessionId: parsed.sessionId,
+					harness: parsed.harness ?? null,
+					terminalId: parsed.terminalId ?? null,
+					fromItemId: parsed.fromItemId ?? null,
+				},
+			});
+			if (operation.resultJson)
+				return operations.result<CreateSessionResult>(operation);
+			return runOnce(dedupeKey, async () => {
+				if (operation.state !== "pending")
+					throw new OperationConflictError(dedupeKey, "uncertain");
+				const live = options.live.require(parsed.sessionId);
+				operations.mark(operation.operationId, "dispatched");
+				const forked = await live.fork().catch((error: unknown) => {
+					operations.mark(
+						operation.operationId,
+						"uncertain",
+						"delivery_unknown",
+					);
+					throw error;
+				});
+				if (!forked) {
+					operations.complete(operation.operationId, {
+						result: null,
+						state: "settled",
+					});
+					return null;
+				}
+				const source = options.sessions.get(parsed.sessionId);
+				if (!source) {
+					operations.mark(
+						operation.operationId,
+						"uncertain",
+						"session_missing",
+					);
+					return null;
+				}
+				const harness = parsed.harness ?? source.harness;
+				const created = this.createSession({
+					commandId: deterministicCommandId(dedupeKey),
+					scopeId: source.scopeId,
+					cwd: parsed.cwd,
+					harness,
+					...(harness === source.harness ? sessionSelections(live.state) : {}),
+					...(harness === source.harness && source.agentConfigId
+						? { agentConfigId: source.agentConfigId }
+						: {}),
+					resume: { harnessSessionId: forked },
+					...(parsed.terminalId ? { terminalId: parsed.terminalId } : {}),
+				});
+				operations.bindSession(operation.operationId, created.sessionId);
+				operations.complete(operation.operationId, {
+					result: created,
+					state: "settled",
+				});
+				return created;
 			});
 		},
 
@@ -1059,84 +2136,124 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		 */
 		async rewindSession(input) {
 			const parsed = rewindSessionCommandSchema.parse(input);
-			return options.dedupe.run(
-				`rewindSession:${parsed.commandId}`,
-				async () => {
-					const source = options.sessions.get(parsed.sessionId);
-					const replay = replaySession(parsed.sessionId);
-					if (!source || !replay.ok) {
-						throw new Error(sessionNotRunningMessage(parsed.sessionId));
-					}
-					const before = transcriptBefore(
-						replay.snapshot,
-						parsed.itemId,
-						source.harness,
+			const dedupeKey = `rewindSession:${parsed.commandId}`;
+			const { operation } = operations.record({
+				dedupeKey,
+				kind: "rewindSession",
+				sessionId: parsed.sessionId,
+				payload: { digest: payloadDigest(parsed) },
+			});
+			const stored = operations.result<CreateSessionResult>(operation);
+			if (stored) return stored;
+			const execute = async (): Promise<CreateSessionResult> => {
+				const source = options.sessions.get(parsed.sessionId);
+				const replay = replaySession(parsed.sessionId);
+				if (!source || !replay.ok) {
+					throw new Error(sessionNotRunningMessage(parsed.sessionId));
+				}
+				const before = transcriptBefore(
+					replay.snapshot,
+					parsed.itemId,
+					source.harness,
+				);
+				if (!before) {
+					throw new Error(
+						`message ${parsed.itemId} is not in chat session ${parsed.sessionId}`,
 					);
-					if (!before) {
-						throw new Error(
-							`message ${parsed.itemId} is not in chat session ${parsed.sessionId}`,
-						);
+				}
+				const sourceLive = options.live.get(parsed.sessionId);
+				// Some agents fork a whole turn, so a cut inside one would keep what came after it.
+				const cutAt = before.midTurn ? null : lastAgentMessageId(before.events);
+				const forked =
+					cutAt && sourceLive
+						? await sourceLive
+								.fork({ upToMessageId: cutAt })
+								.catch((error: unknown) => {
+									console.warn(
+										"[chat-runtime] could not fork the agent at the rewind point",
+										error,
+									);
+									return null;
+								})
+						: null;
+				const created = this.createSession({
+					commandId: deterministicCommandId(dedupeKey),
+					scopeId: source.scopeId,
+					cwd: parsed.cwd,
+					harness: source.harness,
+					...(source.agentConfigId
+						? { agentConfigId: source.agentConfigId }
+						: {}),
+					...sessionSelections(sourceLive?.state ?? replay.snapshot.session),
+					...explicitSelections(parsed),
+					terminalId: sourceLive?.terminalId,
+					...(forked
+						? { resume: { harnessSessionId: forked, quiet: true } }
+						: {}),
+				});
+				const seeded = replaySession(created.sessionId);
+				const alreadyPrompted =
+					seeded.ok &&
+					[...seeded.snapshot.items.values()].some(
+						({ item }) =>
+							item.kind === "user_message" &&
+							(item as UserMessage).clientId === `rewind-${parsed.commandId}`,
+					);
+				if (alreadyPrompted) return created;
+				if (!running(created.sessionId)) {
+					const row = options.sessions.get(created.sessionId);
+					if (row?.harnessSessionId) {
+						this.continueSession({
+							sessionId: created.sessionId,
+							cwd: parsed.cwd,
+							harnessSessionId: row.harnessSessionId,
+						});
 					}
-					const sourceLive = options.live.get(parsed.sessionId);
-					// Some agents fork a whole turn, so a cut inside one would keep what came after it.
-					const cutAt = before.midTurn
-						? null
-						: lastAgentMessageId(before.events);
-					const forked =
-						cutAt && sourceLive
-							? await sourceLive
-									.fork({ upToMessageId: cutAt })
-									.catch((error: unknown) => {
-										console.warn(
-											"[chat-runtime] could not fork the agent at the rewind point",
-											error,
-										);
-										return null;
-									})
-							: null;
-					const created = this.createSession({
-						commandId: parsed.commandId,
-						scopeId: source.scopeId,
-						cwd: parsed.cwd,
-						harness: source.harness,
-						...(source.agentConfigId
-							? { agentConfigId: source.agentConfigId }
-							: {}),
-						...sessionSelections(sourceLive?.state ?? replay.snapshot.session),
-						...explicitSelections(parsed),
-						terminalId: sourceLive?.terminalId,
-						...(forked
-							? { resume: { harnessSessionId: forked, quiet: true } }
-							: {}),
+				}
+				try {
+					const live = options.live.require(created.sessionId);
+					live.seed(before.events);
+					live.prompt(
+						[
+							...(parsed.handoffPrompt && !forked
+								? [
+										{
+											type: "text" as const,
+											text: parsed.handoffPrompt,
+											hidden: true,
+										},
+									]
+								: []),
+							{ type: "text", text: parsed.prompt },
+						],
+						`rewind-${parsed.commandId}`,
+						{ snapshotWorktree: parsed.snapshotWorktree === true },
+					);
+				} catch (error) {
+					await this.closeSession({ sessionId: created.sessionId }).catch(
+						() => undefined,
+					);
+					throw error;
+				}
+				return created;
+			};
+			return runOnce(dedupeKey, async () => {
+				if (operation.state !== "pending")
+					throw new OperationConflictError(dedupeKey, "uncertain");
+				operations.mark(operation.operationId, "dispatched");
+				try {
+					const created = await execute();
+					operations.bindSession(operation.operationId, created.sessionId);
+					operations.complete(operation.operationId, {
+						result: created,
+						state: "settled",
 					});
-					try {
-						const live = options.live.require(created.sessionId);
-						live.seed(before.events);
-						live.prompt(
-							[
-								...(parsed.handoffPrompt && !forked
-									? [
-											{
-												type: "text" as const,
-												text: parsed.handoffPrompt,
-												hidden: true,
-											},
-										]
-									: []),
-								{ type: "text", text: parsed.prompt },
-							],
-							`rewind-${parsed.commandId}`,
-							{ snapshotWorktree: parsed.snapshotWorktree === true },
-						);
-					} catch (error) {
-						await this.closeSession({ sessionId: created.sessionId }).catch(
-							() => undefined,
-						);
-						throw error;
-					}
 					return created;
-				},
-			);
+				} catch (error) {
+					operations.mark(operation.operationId, "blocked", "rewind_failed");
+					throw error;
+				}
+			});
 		},
 
 		async closeSession(input) {
@@ -1169,7 +2286,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 
 		undoTurnFiles({ cwd, ...input }) {
 			const parsed = undoTurnFilesInputSchema.parse(input);
-			return options.dedupe.run(`undoTurnFiles:${parsed.commandId}`, () => {
+			return runControl("undoTurnFiles", parsed, () => {
 				const checkpoints = options.checkpoints;
 				if (!checkpoints) {
 					return Promise.resolve<TurnUndoResult>({
@@ -1202,7 +2319,21 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			const session = options.sessions.get(parsed.sessionId);
 			const lastError =
 				session?.status === "dead" ? lastErrorNotice(parsed.sessionId) : null;
+			let recovery: GetSessionResult["recovery"];
+			if (session && !session.closedAt && !running(parsed.sessionId)) {
+				reconcileOperations(parsed.sessionId);
+				const offer = buildOffer(session)?.offer;
+				if (
+					offer?.uncertain.length ||
+					offer?.blockedReason === "unbound_startup"
+				) {
+					recovery = "resend";
+				} else if (offer?.pending.length || offer?.interrupted) {
+					recovery = "resume";
+				}
+			}
 			return {
+				...(recovery ? { recovery } : {}),
 				live: options.live.get(parsed.sessionId) !== null,
 				session,
 				cursor: session && seq !== null ? { epoch: session.epoch, seq } : null,
@@ -1290,6 +2421,177 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 					return [stored];
 				}),
 			};
+		},
+
+		listRecoveryOffers(input) {
+			reconcileOperations();
+			const rows = input?.scopeId
+				? options.sessions.listByScope(input.scopeId)
+				: options.sessions.list();
+			return rows.flatMap((row) => {
+				const built = buildOffer(row);
+				return built ? [built.offer] : [];
+			});
+		},
+
+		discardRecoveryOperation(input) {
+			const operation = operations.getById(input.operationId);
+			if (!operation) return null;
+			if (operation.itemId && operation.sessionId) {
+				const live = options.live.get(operation.sessionId);
+				const itemId = operation.itemId;
+				if (
+					live?.queueState.prompts.some((prompt) => prompt.itemId === itemId)
+				) {
+					live.removeQueued(itemId);
+				} else {
+					const replay = replaySession(operation.sessionId);
+					const stored = replay.ok
+						? replay.snapshot.items.get(itemId)
+						: undefined;
+					const item = stored?.item as UserMessage | undefined;
+					if (stored && item?.kind === "user_message" && item.queued) {
+						const { queued: _queued, ...rest } = item;
+						options.journal.appendEnvelope(operation.sessionId, {
+							type: "item",
+							item: { ...rest, discarded: true },
+							turnId: stored.turnId,
+						});
+					}
+				}
+			}
+			return operations.discard(input.operationId);
+		},
+
+		operationsForSession(sessionId) {
+			return operations.listForSession(sessionId);
+		},
+
+		resumeRecoveredSession(input) {
+			const session = options.sessions.get(input.sessionId);
+			if (!session)
+				throw new Error(`chat session ${input.sessionId} not found`);
+			assertIdentity(session);
+			if (options.identityRevision && !input.accountConfirmed) {
+				throw new Error(
+					`chat session ${session.sessionId} requires account confirmation`,
+				);
+			}
+			reconcileOperations();
+			const built = buildOffer(session);
+			const live0 = options.live.get(input.sessionId);
+			const alreadyLive = live0 !== null && live0.state.status !== "dead";
+			const created = { sessionId: session.sessionId, epoch: session.epoch };
+			if (!session.harnessSessionId) {
+				if (
+					!input.startFresh ||
+					!input.accountConfirmed ||
+					(built?.offer.uncertain.length && !input.resendConfirmed) ||
+					built?.offer.blockedReason !== "unbound_startup"
+				) {
+					throw new Error(
+						`chat session ${input.sessionId} has no native session to resume`,
+					);
+				}
+				if (live0)
+					void options.live
+						.dispose(input.sessionId)
+						.catch((error) =>
+							console.warn(
+								"[chat-runtime] could not dispose unbound session",
+								error,
+							),
+						);
+				const replay = replaySession(input.sessionId);
+				if (!replay.ok) throw new Error("chat journal is unreadable");
+				options.live.create(
+					{
+						sessionId: session.sessionId,
+						scopeId: session.scopeId,
+						harness: session.harness,
+						agentConfigId: session.agentConfigId ?? undefined,
+						cwd: input.cwd,
+						terminalId: session.launchTerminalId ?? undefined,
+						...sessionSelections(replay.snapshot.session),
+					},
+					{
+						requireNativeId: true,
+						modeUnconfirmed: replay.snapshot.session?.modeUnconfirmed,
+						queuePaused: replay.snapshot.session?.queuePaused === true,
+						checkIdentity: () => assertIdentity(session),
+					},
+				);
+			} else if (!alreadyLive) {
+				this.continueSession({
+					sessionId: input.sessionId,
+					restoreQueue: true,
+					cwd: input.cwd,
+					harnessSessionId: session.harnessSessionId,
+					...(session.agentConfigId
+						? { agentConfigId: session.agentConfigId }
+						: {}),
+				});
+			}
+			if (!built) return created;
+			const live = options.live.require(input.sessionId);
+			const ready: RecoveryPromptOffer[] = [];
+			const paused: RecoveryPromptOffer[] = [];
+			const dispatchedIds: string[] = [];
+			if (input.sendContinue && built.offer.interrupted) {
+				const replay = replaySession(input.sessionId);
+				const interruptedId = replay.ok
+					? deriveTimeline(replay.snapshot).at(-1)?.turn?.id
+					: undefined;
+				const clientId = `recovery-continue-${input.sessionId}-${session.epoch}-${interruptedId ?? "waiting"}`;
+				const content: UserContent[] = [
+					{ type: "text", text: CONTINUE_PROMPT },
+				];
+				const { operation, created: fresh } = operations.record({
+					dedupeKey: `prompt:${deterministicCommandId(clientId)}`,
+					kind: "prompt",
+					sessionId: input.sessionId,
+					scopeId: session.scopeId,
+					clientId,
+					payload: { clientId, content, paused: false },
+				});
+				if (fresh || operation.state === "pending") {
+					ready.push({
+						content,
+						clientId,
+						operationId: operation.operationId,
+						paused: false,
+					});
+					dispatchedIds.push(operation.operationId);
+				}
+			}
+			for (const entry of built.offer.pending) {
+				if (entry.itemId) continue;
+				(entry.paused ? paused : ready).push(entry);
+				if (entry.operationId) dispatchedIds.push(entry.operationId);
+			}
+			if (ready.length > 0 || paused.length > 0) {
+				for (const operationId of dispatchedIds) {
+					operations.mark(operationId, "dispatched");
+				}
+				live.promptOnceStarted(ready, paused);
+			}
+			const queuedById = new Map(
+				built.queued.map((entry) => [entry.item.id, entry]),
+			);
+			const adoptReady: QueuedEntry[] = [];
+			const adoptPaused: QueuedEntry[] = [];
+			for (const entry of built.offer.pending) {
+				const queued = entry.itemId ? queuedById.get(entry.itemId) : undefined;
+				if (!queued) continue;
+				(entry.paused ? adoptPaused : adoptReady).push(queued);
+				if (entry.operationId) {
+					operations.mark(entry.operationId, "dispatched");
+				}
+			}
+			if (adoptReady.length > 0) live.adoptQueued(adoptReady);
+			if (adoptPaused.length > 0)
+				live.adoptQueued(adoptPaused, { paused: true });
+			return created;
 		},
 	};
 	return commands;

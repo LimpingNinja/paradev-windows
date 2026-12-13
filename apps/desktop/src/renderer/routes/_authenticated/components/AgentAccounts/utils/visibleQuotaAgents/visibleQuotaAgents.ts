@@ -1,6 +1,6 @@
 import type { UsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
 
-export type QuotaAgent = UsageAccount["agent"];
+export type QuotaAgent = string;
 
 /** Agents whose logins Superset can add, switch, and remove. */
 export type ManagedAgent = "claude" | "codex";
@@ -23,16 +23,22 @@ export function isManagedAgent(agent: QuotaAgent): agent is ManagedAgent {
 /**
  * The quota panel's agent sections, in display order. Managed agents keep
  * their section with no login on the host — that is where Add account
- * lives, so hiding it would leave no way to sign in. Grok, Antigravity, and
- * OpenCode have no add flow, so an empty section would be a dead end; they
- * appear once a login exists.
+ * lives, so hiding it would leave no way to sign in. Other agents have no
+ * add flow, so an empty section would be a dead end; they appear once a
+ * login exists. Extra agents come from dynamic provider descriptors.
  */
 export function visibleQuotaAgents(
 	accounts: ReadonlyArray<Pick<UsageAccount, "agent">>,
+	extraAgents: readonly string[] = [],
 ): QuotaAgent[] {
-	return AGENT_ORDER.filter(
+	const order = [...new Set([...AGENT_ORDER, ...extraAgents])];
+	const present = order.filter(
 		(agent) =>
 			isManagedAgent(agent) ||
 			accounts.some((account) => account.agent === agent),
 	);
+	const unknown = accounts
+		.map((account) => account.agent)
+		.filter((agent) => !order.includes(agent));
+	return [...new Set([...present, ...unknown])];
 }

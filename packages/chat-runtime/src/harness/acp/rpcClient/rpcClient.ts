@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 
 export type AcpTransport = {
 	pid?: number;
@@ -17,6 +17,7 @@ export type SpawnAcpOptions = {
 	args?: string[];
 	cwd?: string;
 	env?: NodeJS.ProcessEnv;
+	closeGraceMs?: number;
 };
 
 const OWN_PROCESS_GROUP = process.platform !== "win32";
@@ -28,6 +29,67 @@ function killProcessGroup(pid: number | undefined): void {
 	try {
 		process.kill(-pid, "SIGKILL");
 	} catch {}
+}
+
+function childExited(child: ChildProcess): boolean {
+	return child.exitCode !== null || child.signalCode !== null;
+}
+
+function runTaskkill(pid: number): Promise<boolean> {
+	return new Promise((resolve) => {
+		let settled = false;
+		const done = (killed: boolean) => {
+			if (settled) return;
+			settled = true;
+			resolve(killed);
+		};
+		try {
+			const killer = spawn("taskkill", ["/PID", String(pid), "/T", "/F"], {
+				stdio: "ignore",
+				windowsHide: true,
+			});
+			killer.on("error", () => done(false));
+			killer.on("close", (code) => done(code === 0));
+		} catch {
+			done(false);
+		}
+	});
+}
+
+async function forceKillOwnedTree(child: ChildProcess): Promise<void> {
+	const pid = child.pid;
+	if (pid === undefined) {
+		if (!childExited(child)) {
+			try {
+				child.kill("SIGKILL");
+			} catch {}
+		}
+		return;
+	}
+	if (process.platform === "win32") {
+		if (childExited(child)) return;
+		const killed = await runTaskkill(pid);
+		if (!killed && !childExited(child)) {
+			try {
+				child.kill("SIGKILL");
+			} catch {}
+		}
+		return;
+	}
+	killProcessGroup(pid);
+	if (!childExited(child)) {
+		try {
+			child.kill("SIGKILL");
+		} catch {}
+	}
+}
+
+function closeGrace(options: SpawnAcpOptions): number {
+	return options.closeGraceMs !== undefined &&
+		Number.isFinite(options.closeGraceMs) &&
+		options.closeGraceMs >= 0
+		? options.closeGraceMs
+		: CLOSE_GRACE_MS;
 }
 
 export function spawnAcpTransport(
@@ -60,8 +122,7 @@ export function spawnAcpTransport(
 	});
 	child.stdin.on("error", (error) => {
 		handlers.onStderr(`stdin: ${error.message}\n`);
-		killProcessGroup(child.pid);
-		child.kill("SIGKILL");
+		void forceKillOwnedTree(child);
 	});
 
 	let pending = "";
@@ -91,17 +152,18 @@ export function spawnAcpTransport(
 		close: async () => {
 			if (exited) return;
 			child.stdin.end();
+			let forcedCleanup: Promise<void> | undefined;
 			await new Promise<void>((resolve) => {
 				const timer = setTimeout(() => {
-					killProcessGroup(child.pid);
-					child.kill("SIGKILL");
-					resolve();
-				}, CLOSE_GRACE_MS);
+					forcedCleanup = forceKillOwnedTree(child);
+					void forcedCleanup.then(resolve, resolve);
+				}, closeGrace(options));
 				child.once("close", () => {
 					clearTimeout(timer);
 					resolve();
 				});
 			});
+			await forcedCleanup;
 		},
 	};
 }

@@ -106,20 +106,23 @@ export function ModelPicker({
 	const thinking = thinkingOption(settings);
 	const thinkingOn = thinking?.currentValue === "on";
 	const effort = settings.find((option) => option.category === "thought_level");
-	// The slider card owns effort and the fast and thinking toggles; the rest stay as rows.
-	const rows = settings.filter(
-		(option) =>
-			option !== effort &&
-			(effort ? option !== fast && option !== thinking : true),
-	);
-	if (!model && settings.length === 0 && !canSwitchAgent) return null;
+	// The slider card owns effort and the fast and thinking toggles. Without
+	// effort those toggles stay as rows; generic options render as composer
+	// pills via SessionConfigOptions, never as rows here.
+	const rows = effort
+		? []
+		: settings.filter((option) => option === fast || option === thinking);
+	const hasSettingsSection = Boolean(effort) || rows.length > 0;
+	if (!model && !hasSettingsSection && !canSwitchAgent) return null;
 	const showsModels = Boolean(model) || canSwitchAgent;
 	const currentAgentLabel = currentAgent?.label;
 	const pillLabel =
 		currentModelLabel(model) ??
 		model?.label ??
 		currentAgentLabel ??
-		settings[0]?.label;
+		effort?.label ??
+		fast?.label ??
+		thinking?.label;
 	const currentEffort = effort?.options.find(
 		(entry) => entry.id === effort.currentValue,
 	);
@@ -247,14 +250,14 @@ export function ModelPicker({
 							}
 						}
 						model={model}
-						onLeave={settings.length > 0 ? leavePanel : undefined}
+						onLeave={hasSettingsSection ? leavePanel : undefined}
 						onPick={(modelId) => {
 							if (model) pick(model, modelId);
 						}}
 						searchRef={searchRef}
 					/>
 				) : null}
-				{settings.length > 0 ? (
+				{hasSettingsSection ? (
 					<div
 						className={cn(
 							"flex flex-col gap-px p-1",

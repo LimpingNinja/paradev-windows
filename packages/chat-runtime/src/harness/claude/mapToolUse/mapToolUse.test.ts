@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { contentFor, locationsFor, titleFor, toolKindFor } from "./mapToolUse";
 
-const CWD = "/repo";
+const CWD = join("/", "repo");
+const inRepo = (...parts: string[]) => join(CWD, ...parts);
 
 function use(name: string, input: Record<string, unknown> = {}) {
 	return { id: "toolu_1", name, input };
@@ -22,13 +24,13 @@ describe("toolKindFor", () => {
 
 describe("titleFor", () => {
 	test("relativizes paths inside the workspace and basenames the rest", () => {
-		expect(titleFor(use("Read", { file_path: "/repo/src/a.ts" }), CWD)).toBe(
-			"Reading src/a.ts",
+		expect(titleFor(use("Read", { file_path: inRepo("src", "a.ts") }), CWD)).toBe(
+			`Reading ${join("src", "a.ts")}`,
 		);
-		expect(titleFor(use("Edit", { file_path: "/elsewhere/b.ts" }), CWD)).toBe(
-			"Editing b.ts",
-		);
-		expect(titleFor(use("Write", { file_path: "/repo/new.ts" }), CWD)).toBe(
+		expect(
+			titleFor(use("Edit", { file_path: join("/", "elsewhere", "b.ts") }), CWD),
+		).toBe("Editing b.ts");
+		expect(titleFor(use("Write", { file_path: inRepo("new.ts") }), CWD)).toBe(
 			"Creating new.ts",
 		);
 	});
@@ -52,9 +54,9 @@ describe("titleFor", () => {
 
 describe("contentFor", () => {
 	test("builds a diff from the edit result's original file", () => {
-		const content = contentFor(use("Edit", { file_path: "/repo/note.txt" }), {
+		const content = contentFor(use("Edit", { file_path: inRepo("note.txt") }), {
 			rawOutput: {
-				filePath: "/repo/note.txt",
+				filePath: inRepo("note.txt"),
 				originalFile: "alpha foo omega\n",
 				oldString: "foo",
 				newString: "bar",
@@ -67,7 +69,7 @@ describe("contentFor", () => {
 		expect(content).toEqual([
 			{
 				type: "diff",
-				path: "/repo/note.txt",
+				path: inRepo("note.txt"),
 				oldText: "alpha foo omega\n",
 				newText: "alpha bar omega\n",
 			},
@@ -77,11 +79,11 @@ describe("contentFor", () => {
 	test("treats a write as a creation diff with null oldText", () => {
 		expect(
 			contentFor(
-				use("Write", { file_path: "/repo/new.txt", content: "hi" }),
+				use("Write", { file_path: inRepo("new.txt"), content: "hi" }),
 				null,
 			),
 		).toEqual([
-			{ type: "diff", path: "/repo/new.txt", oldText: null, newText: "hi" },
+			{ type: "diff", path: inRepo("new.txt"), oldText: null, newText: "hi" },
 		]);
 	});
 
@@ -97,7 +99,7 @@ describe("contentFor", () => {
 
 	test("falls back to the model-facing text for unmapped tools", () => {
 		expect(
-			contentFor(use("Read", { file_path: "/repo/a.ts" }), {
+			contentFor(use("Read", { file_path: inRepo("a.ts") }), {
 				rawOutput: { file: {}, type: "text" },
 				modelFacingText: "1\tcontents",
 				isError: false,
@@ -106,7 +108,7 @@ describe("contentFor", () => {
 	});
 
 	test("returns no content when an edit has no recorded original", () => {
-		expect(contentFor(use("Edit", { file_path: "/repo/a.ts" }), null)).toEqual(
+		expect(contentFor(use("Edit", { file_path: inRepo("a.ts") }), null)).toEqual(
 			[],
 		);
 	});
@@ -117,7 +119,7 @@ describe("contentFor", () => {
 				id: "toolu_1",
 				name: "MultiEdit",
 				input: {
-					file_path: "/repo/note.txt",
+					file_path: inRepo("note.txt"),
 					edits: [
 						{ old_string: "one", new_string: "1" },
 						{ old_string: "two", new_string: "2" },
@@ -127,7 +129,7 @@ describe("contentFor", () => {
 			},
 			{
 				rawOutput: {
-					filePath: "/repo/note.txt",
+					filePath: inRepo("note.txt"),
 					originalFile: "one two x x\n",
 				},
 				modelFacingText: "updated",
@@ -138,7 +140,7 @@ describe("contentFor", () => {
 		expect(content).toEqual([
 			{
 				type: "diff",
-				path: "/repo/note.txt",
+				path: inRepo("note.txt"),
 				oldText: "one two x x\n",
 				newText: "1 2 y y\n",
 			},
@@ -179,8 +181,8 @@ describe("contentFor", () => {
 
 describe("locationsFor", () => {
 	test("exposes the file path as a follow-along location", () => {
-		expect(locationsFor(use("Read", { file_path: "/repo/a.ts" }))).toEqual([
-			{ path: "/repo/a.ts" },
+		expect(locationsFor(use("Read", { file_path: inRepo("a.ts") }))).toEqual([
+			{ path: inRepo("a.ts") },
 		]);
 		expect(locationsFor(use("Bash", { command: "ls" }))).toBeUndefined();
 	});

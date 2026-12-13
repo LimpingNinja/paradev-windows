@@ -37,13 +37,14 @@ describe("chatSessionTarget", () => {
 		expect(chatSessionTarget(args)).toEqual({
 			sessionId: "chat-1",
 			presetId: "claude",
+			harness: "claude-acp",
 			harnessSessionId: "native-1",
 			terminalId: "terminal-1",
 			title: "Automation run",
 		});
 	});
 
-	it("rejects missing, mismatched, out-of-scope, and unsupported sessions", () => {
+	it("rejects missing, mismatched, and out-of-scope sessions", () => {
 		expect(
 			chatSessionTarget({ ...args, result: { ...result, session: null } }),
 		).toBeNull();
@@ -51,12 +52,37 @@ describe("chatSessionTarget", () => {
 		expect(
 			chatSessionTarget({ ...args, workspaceId: "other-workspace" }),
 		).toBeNull();
+	});
+
+	it("opens a chat whose provider is gone under its harness, bound to its config", () => {
 		expect(
 			chatSessionTarget({
 				...args,
-				result: { ...result, session: { ...session, harness: "unknown" } },
+				result: {
+					...result,
+					session: {
+						...session,
+						harness: "muse-msp",
+						agentConfigId: "config-1",
+					},
+				},
 			}),
-		).toBeNull();
+		).toMatchObject({
+			sessionId: "chat-1",
+			presetId: "muse-msp",
+			harness: "muse-msp",
+			agentConfigId: "config-1",
+		});
+		expect(
+			chatSessionTarget({
+				...args,
+				result: {
+					...result,
+					session: { ...session, harness: "muse-msp" },
+				},
+				presetFor: (harness) => (harness === "muse-msp" ? "muse" : undefined),
+			})?.presetId,
+		).toBe("muse");
 	});
 
 	it("does not reuse a dead or unrelated terminal", () => {

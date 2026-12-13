@@ -3,10 +3,20 @@ import { spawnAcpTransport } from "./rpcClient";
 
 const AGENT_WITH_CHILD = `
 const { spawn } = require("node:child_process");
-const child = spawn("sleep", ["30"], { stdio: "ignore" });
-process.stdout.write(JSON.stringify({ childPid: child.pid }) + "\\n");
-process.stdin.on("end", () => process.exit(0));
+const descendant = spawn(
+	process.execPath,
+	["-e", "setInterval(() => {}, 1000)"],
+	{
+		stdio: "ignore",
+		detached: process.platform === "win32",
+		windowsHide: true,
+	},
+);
+descendant.unref();
+process.stdout.write(JSON.stringify({ descendantPid: descendant.pid }) + "\\n");
+process.stdin.on("end", () => {});
 process.stdin.resume();
+setInterval(() => {}, 1000);
 `;
 
 function alive(pid: number): boolean {
@@ -26,24 +36,44 @@ async function waitUntil(condition: () => boolean): Promise<boolean> {
 	return condition();
 }
 
-describe.skipIf(process.platform === "win32")("spawnAcpTransport", () => {
-	it("kills the processes the agent started when it closes", async () => {
-		let childPid: number | undefined;
+describe("spawnAcpTransport", () => {
+	it("force-kills the processes the agent started when it ignores EOF", async () => {
+		let descendantPid: number | undefined;
+		let resolveDescendant: (() => void) | undefined;
+		const descendantReady = new Promise<void>((resolve) => {
+			resolveDescendant = resolve;
+		});
 		const transport = spawnAcpTransport(
-			{ command: process.execPath, args: ["-e", AGENT_WITH_CHILD] },
+			{
+				command: process.execPath,
+				args: ["-e", AGENT_WITH_CHILD],
+				closeGraceMs: 0,
+			},
 			{
 				onLine: (line) => {
-					childPid = (JSON.parse(line) as { childPid: number }).childPid;
+					descendantPid = (JSON.parse(line) as { descendantPid: number })
+						.descendantPid;
+					resolveDescendant?.();
 				},
 				onStderr: () => undefined,
 				onExit: () => undefined,
 			},
 		);
-		expect(await waitUntil(() => childPid !== undefined)).toBe(true);
 
-		await transport.close();
+		try {
+			await descendantReady;
+			expect(descendantPid).toBeDefined();
+			expect(alive(descendantPid as number)).toBe(true);
 
-		expect(await waitUntil(() => !alive(childPid as number))).toBe(true);
+			await transport.close();
+
+			expect(await waitUntil(() => !alive(descendantPid as number))).toBe(true);
+		} finally {
+			await transport.close();
+			if (descendantPid !== undefined && alive(descendantPid)) {
+				process.kill(descendantPid, "SIGKILL");
+			}
+		}
 	});
 
 	it("reports a command that cannot start as an exit", async () => {

@@ -2,34 +2,36 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { SpinningIcon } from "@superset/ui/atoms/SpinningIcon";
 import { Tabs, TabsList, TabsTrigger } from "@superset/ui/tabs";
 import { cn } from "@superset/ui/utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LuRefreshCw, LuX } from "react-icons/lu";
 import {
 	getPresetIcon,
 	useIsDarkTheme,
 } from "renderer/assets/app-icons/preset-icons";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { useHostUsageHistory } from "../../hooks/useHostUsageHistory";
 import { UsageAreaChart } from "./components/UsageAreaChart";
 import { UsageMetricTiles } from "./components/UsageMetricTiles";
 import { UsageModelTable } from "./components/UsageModelTable";
 import { UsageProjectBars } from "./components/UsageProjectBars";
 import type { HistoryMetric } from "./constants";
-import {
-	AGENT_CHART_CONFIG,
-	AGENT_ICON_KEY,
-	AGENT_ORDER,
-	RANGE_OPTIONS,
-} from "./constants";
+import { AGENT_ICON_KEY, RANGE_OPTIONS } from "./constants";
 import { formatDayLabel, formatTokens, formatUsd } from "./utils/formatUsage";
-
-type Agent = (typeof AGENT_ORDER)[number];
+import {
+	historyAgentColor,
+	historyAgentIconUrl,
+	historyAgentLabel,
+	historyAgentsInBuckets,
+	historyChartConfig,
+} from "./utils/historyAgents";
 
 export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 	const { t } = useLingui();
 	const [days, setDays] = useState<number>(30);
 	const [metric, setMetric] = useState<HistoryMetric>("usd");
-	const [hiddenAgents, setHiddenAgents] = useState<Set<Agent>>(new Set());
+	const [hiddenAgents, setHiddenAgents] = useState<Set<string>>(new Set());
 	const [selectedDay, setSelectedDay] = useState<string | null>(null);
+	const { providers: descriptors } = useChatProviders(hostUrl);
 	const historyQuery = useHostUsageHistory(hostUrl, days);
 	const history = historyQuery.data ?? null;
 	const isDark = useIsDarkTheme();
@@ -43,22 +45,29 @@ export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 
 	// Only agents with usage in range get a share row — nine zero rows
 	// would drown the two that matter. No usage at all: show the classic two.
-	const activeAgents = (() => {
-		const withUsage = AGENT_ORDER.filter((agent) =>
-			history?.buckets.some((bucket) => bucket.agents[agent]),
+	const activeAgents = useMemo<string[]>(() => {
+		const withUsage = historyAgentsInBuckets(history?.buckets);
+		return withUsage.length > 0 ? withUsage : ["claude", "codex"];
+	}, [history]);
+	const chartConfig = useMemo(
+		() => historyChartConfig(activeAgents, descriptors),
+		[activeAgents, descriptors],
+	);
+	const agentIcon = (agent: string) => {
+		const iconKey = (AGENT_ICON_KEY as Record<string, string>)[agent];
+		return (
+			historyAgentIconUrl(agent, descriptors) ??
+			(iconKey ? getPresetIcon(iconKey, isDark) : null)
 		);
-		return withUsage.length > 0
-			? withUsage
-			: (["claude", "codex"] satisfies Agent[]);
-	})();
+	};
 
 	// A range switch can leave every active series hidden by stale toggles —
 	// ignore the stored hides then, rather than render an empty chart.
 	const effectiveHidden = activeAgents.some((agent) => !hiddenAgents.has(agent))
 		? hiddenAgents
-		: new Set<Agent>();
+		: new Set<string>();
 
-	const toggleAgent = (agent: Agent) => {
+	const toggleAgent = (agent: string) => {
 		setHiddenAgents((previous) => {
 			const next = new Set(previous);
 			if (next.has(agent)) {
@@ -189,7 +198,7 @@ export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 												denominator
 											: 0;
 									const hidden = effectiveHidden.has(agent);
-									const icon = getPresetIcon(AGENT_ICON_KEY[agent], isDark);
+									const icon = agentIcon(agent);
 									return (
 										<button
 											key={agent}
@@ -215,14 +224,14 @@ export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 													hidden && "opacity-40",
 												)}
 												style={{
-													background: AGENT_CHART_CONFIG[agent].color,
+													background: historyAgentColor(agent),
 												}}
 											/>
 											{icon && (
 												<img src={icon} alt="" className="size-3.5 shrink-0" />
 											)}
 											<span className="min-w-0 truncate">
-												{AGENT_CHART_CONFIG[agent].label}
+												{historyAgentLabel(agent, descriptors)}
 											</span>
 											<span className="ml-auto shrink-0 tabular-nums">
 												{metric === "usd"
@@ -256,7 +265,7 @@ export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 									{activeAgents.map((agent) => {
 										const slot = selectedBucket.agents[agent];
 										if (!slot) return null;
-										const icon = getPresetIcon(AGENT_ICON_KEY[agent], isDark);
+										const icon = agentIcon(agent);
 										return (
 											<div
 												key={agent}
@@ -265,14 +274,14 @@ export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 												<span
 													className="size-1.5 rounded-[2px]"
 													style={{
-														background: AGENT_CHART_CONFIG[agent].color,
+														background: historyAgentColor(agent),
 													}}
 												/>
 												{icon && (
 													<img src={icon} alt="" className="size-3 shrink-0" />
 												)}
 												<span className="text-muted-foreground">
-													{AGENT_CHART_CONFIG[agent].label}
+													{historyAgentLabel(agent, descriptors)}
 												</span>
 												<span className="ml-auto">
 													{formatUsd(slot.usd)} · {formatTokens(slot.tokens)}
@@ -290,6 +299,8 @@ export function UsageHistorySection({ hostUrl }: { hostUrl: string | null }) {
 						<UsageAreaChart
 							history={history}
 							metric={metric}
+							agents={activeAgents}
+							chartConfig={chartConfig}
 							hiddenAgents={effectiveHidden}
 							selectedDay={selectedDay}
 							onSelectDay={setSelectedDay}

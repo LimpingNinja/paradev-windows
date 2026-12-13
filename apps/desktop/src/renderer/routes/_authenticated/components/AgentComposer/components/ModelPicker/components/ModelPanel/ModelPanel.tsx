@@ -29,6 +29,14 @@ import {
 	useFavoriteModels,
 } from "../../hooks/useFavoriteModels";
 import type { AgentSwitcher } from "../../types";
+import {
+	type FacetFilter,
+	type FacetPair,
+	facetFilterOptions,
+	facetPairOf,
+	facetRoles,
+	pruneFacetFilter,
+} from "../../utils/modelFacets";
 
 type Row = {
 	presetId: string;
@@ -38,6 +46,7 @@ type Row = {
 	agentLabel?: string;
 	hint?: string;
 	metadata?: ModelMetadata;
+	facets?: { role: string; value: string }[];
 };
 
 const FAVORITES_TAB = "favorites";
@@ -76,6 +85,7 @@ export function ModelPanel({
 	const [query, setQuery] = useState("");
 	const [tab, setTab] = useState(currentPresetId);
 	const [provider, setProvider] = useState("");
+	const [facetFilter, setFacetFilter] = useState<FacetFilter>({});
 	const [showAllModels, setShowAllModels] = useState(false);
 	const { favorites, toggle } = useFavoriteModels();
 	const listRef = useRef<HTMLDivElement>(null);
@@ -214,9 +224,36 @@ export function ModelPanel({
 					},
 				).length > 0,
 		);
-	const matches = matchingRows(showAllModels);
+	const facetById = new Map<string, FacetPair>();
+	for (const row of rows) {
+		const pair = facetPairOf(row.id, row.facets);
+		if (pair) facetById.set(pair.id, pair);
+	}
+	const facetPairs = [...facetById.values()];
+	const pairRoles = facetRoles(facetPairs);
+	const activeFacetFilter = pruneFacetFilter(facetPairs, facetFilter);
+	const pairOptions = facetFilterOptions(facetPairs, activeFacetFilter);
+	const searched = matchingRows(showAllModels);
+	const hasFacetFilter = pairRoles.some((role) => activeFacetFilter[role]);
+	const matches = hasFacetFilter
+		? searched.filter((row) => {
+				const pair = row.id ? facetById.get(row.id) : undefined;
+				return (
+					pair != null &&
+					pairRoles.every(
+						(role) =>
+							!activeFacetFilter[role] ||
+							pair.facets.some(
+								(facet) =>
+									facet.role === role &&
+									facet.value === activeFacetFilter[role],
+							),
+					)
+				);
+			})
+		: searched;
 	const hasHiddenModels =
-		!showAllModels && matchingRows(true).length > matches.length;
+		!showAllModels && matchingRows(true).length > searched.length;
 	const starred = onFavoritesTab ? [] : matches.filter(isFavorite);
 	const rest = onFavoritesTab
 		? matches
@@ -246,6 +283,7 @@ export function ModelPanel({
 		setShowAllModels(false);
 		listRef.current?.scrollTo({ top: 0 });
 		setProvider("");
+		setFacetFilter({});
 		setQuery("");
 	};
 	const cycleTab = (direction: 1 | -1) => {
@@ -290,6 +328,7 @@ export function ModelPanel({
 	};
 
 	const renderRow = (row: Row, index: number) => {
+		const pair = row.id ? facetById.get(row.id) : undefined;
 		const favorited = isFavorite(row);
 		const selected =
 			row.presetId === currentPresetId &&
@@ -297,17 +336,28 @@ export function ModelPanel({
 		return (
 			<DropdownMenuItem
 				aria-current={selected ? "true" : undefined}
-				className={cn(MENU_ROW_CLASS, "pr-1")}
+				className={cn(MENU_ROW_CLASS, "pr-1", pair && "h-auto py-1.5")}
 				key={rowKey(row)}
 				onSelect={() => pickRow(row)}
-				title={row.description}
+				title={row.description ?? row.label}
 			>
-				<span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-					<span className="truncate">{row.label}</span>
-					{row.hint ? (
-						<span className="truncate text-muted-foreground">{row.hint}</span>
-					) : null}
-				</span>
+				{pair ? (
+					<span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-4 wrap-anywhere">
+						<span>{pair.facets[0]?.value}</span>
+						{pair.facets.slice(1).map((facet) => (
+							<span className="text-xs text-muted-foreground" key={facet.role}>
+								+ {facet.value}
+							</span>
+						))}
+					</span>
+				) : (
+					<span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+						<span className="truncate">{row.label}</span>
+						{row.hint ? (
+							<span className="truncate text-muted-foreground">{row.hint}</span>
+						) : null}
+					</span>
+				)}
 				{row.agentLabel ? (
 					<span className="max-w-24 shrink-0 truncate text-[11px] text-muted-foreground">
 						{row.agentLabel}
@@ -459,6 +509,43 @@ export function ModelPanel({
 					))}
 				</div>
 			) : null}
+			{facetPairs.length > 1 && !onFavoritesTab
+				? pairRoles.map((role) => (
+						<div
+							className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-1.5 py-1"
+							key={role}
+						>
+							<span className="shrink-0 px-0.5 text-[11px] text-muted-foreground/70">
+								{role}
+							</span>
+							{["", ...(pairOptions[role] ?? [])].map((value) => (
+								<button
+									aria-pressed={(activeFacetFilter[role] ?? "") === value}
+									className={cn(
+										"shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[11px] whitespace-nowrap",
+										(activeFacetFilter[role] ?? "") === value
+											? "bg-accent text-accent-foreground"
+											: "text-muted-foreground hover:text-foreground",
+									)}
+									key={value || "all"}
+									onClick={() => {
+										setFacetFilter(
+											pruneFacetFilter(facetPairs, {
+												...activeFacetFilter,
+												[role]: value,
+											}),
+										);
+										searchRef.current?.focus();
+									}}
+									tabIndex={-1}
+									type="button"
+								>
+									{value || t({ message: "All" })}
+								</button>
+							))}
+						</div>
+					))
+				: null}
 			<div
 				className="max-h-[200px] min-h-20 overflow-y-auto overscroll-contain p-1"
 				ref={listRef}

@@ -1,6 +1,6 @@
-import type { ModelProvider, UsageAgent } from "../types";
+import type { ModelProvider } from "../types";
 
-const DIRECT_PROVIDERS: Partial<Record<UsageAgent, ModelProvider>> = {
+const DIRECT_PROVIDERS: Partial<Record<string, ModelProvider>> = {
 	claude: "anthropic",
 	codex: "openai",
 	grok: "xai",
@@ -12,7 +12,7 @@ const DIRECT_PROVIDERS: Partial<Record<UsageAgent, ModelProvider>> = {
 /** Best-effort model-backend attribution. Agent identity remains authoritative;
  * this only describes who serves the selected model. */
 export function inferModelProvider(
-	agent: UsageAgent,
+	agent: string,
 	model: string,
 ): ModelProvider {
 	const direct = DIRECT_PROVIDERS[agent];

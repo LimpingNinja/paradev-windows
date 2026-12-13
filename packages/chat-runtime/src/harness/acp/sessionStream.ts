@@ -64,6 +64,7 @@ export type SessionStreamOptions = {
 		referenceId?: string,
 	) => ItemAttachment | null;
 	reportedModel?: (raw: unknown) => string | undefined;
+	toolName?: (raw: unknown) => string | undefined;
 	defaultModel?: () => string | undefined;
 	onNotify?: (level: string, text: string) => void;
 	nextStartMs: () => number;
@@ -463,6 +464,7 @@ export class SessionStream {
 			toolName:
 				update.name ??
 				claudeCode?.toolName ??
+				this.options.toolName?.(raw) ??
 				update.kind ??
 				prior?.toolName ??
 				"tool",

@@ -3,6 +3,7 @@ import { useWorkspaceClient, workspaceTrpc } from "@superset/workspace-client";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useWorkspaceTerminalSessions } from "renderer/hooks/host-service/useWorkspaceTerminalSessions";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import type { StoreApi } from "zustand/vanilla";
 import type { ConsumeSearch, PaneViewerData } from "../../types";
 import { focusChatSession } from "../../utils/focusChatSession";
@@ -37,6 +38,7 @@ export function useConsumeAutomationRunLink({
 	const consumedRef = useRef<Set<string>>(new Set());
 	const { hostUrl } = useWorkspaceClient();
 	const { transport } = useChatWiring();
+	const { byHarness } = useChatProviders(hostUrl);
 	const chatQuery = useQuery({
 		queryKey: [
 			"chat-v3",
@@ -53,7 +55,13 @@ export function useConsumeAutomationRunLink({
 			const sessions = result.live
 				? await transport.listSessions({ workspaceId, limit: 200 })
 				: [];
-			return chatSessionTarget({ result, sessions, sessionId, workspaceId });
+			return chatSessionTarget({
+				result,
+				sessions,
+				sessionId,
+				workspaceId,
+				presetFor: (harness) => byHarness(harness)?.id,
+			});
 		},
 		enabled: !!sessionId && isLayoutReady,
 		refetchOnWindowFocus: false,

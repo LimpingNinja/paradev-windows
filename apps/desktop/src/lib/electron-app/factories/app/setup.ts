@@ -7,6 +7,7 @@ import { leavesHtmlPreview } from "main/lib/html-preview-protocol";
 import { safeOpenExternal } from "main/lib/safe-url";
 import { getBuilderAppId } from "shared/app-ids";
 import { PLATFORM } from "shared/constants";
+import { IS_PROVIDER_TEST, PROVIDER_TEST_APP_ID } from "shared/provider-test";
 import { ignoreConsoleWarnings } from "../../utils/ignore-console-warnings";
 import { openInitialWindow } from "../../utils/open-initial-window";
 import { isSameAppDocument } from "../../utils/same-app-document";
@@ -95,7 +96,9 @@ PLATFORM.IS_WINDOWS &&
 	app.setAppUserModelId(
 		env.NODE_ENV === "development"
 			? process.execPath
-			: getBuilderAppId(app.getVersion()),
+			: IS_PROVIDER_TEST
+				? PROVIDER_TEST_APP_ID
+				: getBuilderAppId(app.getVersion()),
 	);
 
 app.commandLine.appendSwitch("force-color-profile", "srgb");

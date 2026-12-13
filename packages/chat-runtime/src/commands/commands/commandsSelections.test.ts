@@ -96,12 +96,17 @@ function selectionRuntime() {
 			return super.setMode(modeId);
 		}
 	}
-	const harness = () =>
+	const harness = (input: { resume?: { harnessSessionId: string } }) =>
 		new SelectableHarness({
 			start: [
 				{
 					kind: "session",
-					session: { status: "idle", modeId: "default", configOptions },
+					session: {
+						status: "idle",
+						modeId: "default",
+						configOptions,
+						harnessSessionId: input.resume?.harnessSessionId,
+					},
 				},
 			],
 			turns: [
@@ -180,10 +185,17 @@ function selectionRuntime() {
 			sessionId,
 			modeId: "plan",
 		});
-		runtime.commands.setMode({
+		await expect(
+			runtime.commands.setMode({
+				commandId: randomUUID(),
+				sessionId,
+				modeId: "refused",
+			}),
+		).rejects.toThrow("did not take that mode");
+		await runtime.commands.setMode({
 			commandId: randomUUID(),
 			sessionId,
-			modeId: "refused",
+			modeId: "plan",
 		});
 		await settled();
 	};

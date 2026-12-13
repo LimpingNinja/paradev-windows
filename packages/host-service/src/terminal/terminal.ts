@@ -41,7 +41,11 @@ import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Hono } from "hono";
 import { resolveWindowsProgram } from "../chat-v3/agentCli.ts";
 import { getSupervisor } from "../daemon/index.ts";
-import { isProcessAlive, readPtyDaemonManifest } from "../daemon/manifest.ts";
+import {
+	isForeignPtyDaemonManifest,
+	isProcessAlive,
+	readPtyDaemonManifest,
+} from "../daemon/manifest.ts";
 import type { HostDb } from "../db/index.ts";
 import { terminalSessions, workspaces } from "../db/schema.ts";
 import type { EventBus } from "../events/index.ts";
@@ -2850,7 +2854,8 @@ function reachableDaemonSocketPath(): string | null {
 	if (!organizationId) return null;
 
 	const manifest = readPtyDaemonManifest(organizationId);
-	if (!manifest || !isProcessAlive(manifest.pid)) return null;
+	if (!manifest || isForeignPtyDaemonManifest(manifest)) return null;
+	if (!isProcessAlive(manifest.pid)) return null;
 	return manifest.socketPath;
 }
 

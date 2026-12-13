@@ -47,6 +47,7 @@ export default defineConfig({
 					"worktrees",
 					"environments",
 					"sessions",
+					"subagents",
 					"agents",
 					"terminals",
 					"panes",
@@ -59,7 +60,7 @@ export default defineConfig({
 			{ title: "Pages", commands: ["pages"] },
 			{
 				title: "Plugins",
-				commands: ["plugins", "mcp", "skills"],
+				commands: ["plugins", "providers", "mcp", "skills"],
 			},
 			{
 				title: "Hosts & projects",

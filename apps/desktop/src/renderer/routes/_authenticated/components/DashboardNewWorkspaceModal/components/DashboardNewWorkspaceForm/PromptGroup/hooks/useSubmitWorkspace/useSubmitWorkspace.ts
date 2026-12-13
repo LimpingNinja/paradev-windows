@@ -50,6 +50,7 @@ export function useSubmitWorkspace(
 	hostId: string | null = null,
 	isSession = false,
 	hostLaunchesChatWithEffort = false,
+	launchHostUrl: string | null = null,
 ) {
 	const { t } = useLingui();
 	const navigate = useNavigate();
@@ -63,7 +64,7 @@ export function useSubmitWorkspace(
 	);
 	const { submit } = useWorkspaceCreates();
 	const activeOrganizationId = useActiveOrganizationId();
-	const resolveOpenAsChat = useResolveOpenAsChat();
+	const resolveOpenAsChat = useResolveOpenAsChat(launchHostUrl);
 	const { create: createCloudWorkspace } = useCreateCloudWorkspace();
 	const router = useRouter();
 

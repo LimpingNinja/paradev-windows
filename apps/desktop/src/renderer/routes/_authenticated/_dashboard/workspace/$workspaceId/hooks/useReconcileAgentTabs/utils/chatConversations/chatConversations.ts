@@ -1,6 +1,7 @@
 export interface ListedChatSession {
 	sessionId: string;
 	harness: string;
+	agentConfigId?: string | null;
 	harnessSessionId: string | null;
 	title: string | null;
 	updatedAt: number;

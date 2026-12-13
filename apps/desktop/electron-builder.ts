@@ -20,6 +20,11 @@ import { LINUX_LIBC_DEPENDS } from "./scripts/linux-libc-floor";
 import { localizeMacDisplayName } from "./scripts/localize-display-name";
 import { normalizeLinuxFileModes } from "./scripts/normalize-linux-file-modes";
 import { STABLE_APP_ID } from "./src/shared/app-ids";
+import {
+	isProviderTestBuild,
+	PROVIDER_TEST_APP_ID,
+	PROVIDER_TEST_PROTOCOL,
+} from "./src/shared/provider-test";
 
 const currentYear = new Date().getFullYear();
 const productName = pkg.productName;
@@ -28,6 +33,7 @@ const productName = pkg.productName;
 // The executable keeps this name so existing Superset.app installs stay put.
 export const legacyAppName = "Superset";
 export const displayName = process.env.DESKTOP_DISPLAY_NAME || productName;
+const providerTest = isProviderTestBuild(process.platform, displayName);
 export const toInstallerFileName = (name: string) =>
 	name.trim().replace(/\s+/g, "-");
 const macIconPath = join(pkg.resources, "build/icons/icon.icns");
@@ -58,7 +64,10 @@ const macElectronLanguages = SUPPORTED_LOCALES.flatMap((locale) => {
 });
 
 const config: Configuration = {
-	appId: STABLE_APP_ID,
+	appId: providerTest ? PROVIDER_TEST_APP_ID : STABLE_APP_ID,
+	...(providerTest && {
+		extraMetadata: { main: "./dist/main/provider-test.js" },
+	}),
 	productName: builderProductName({
 		productName,
 		legacyProductName: legacyAppName,
@@ -224,7 +233,9 @@ const config: Configuration = {
 	// Deep linking protocol
 	protocols: {
 		name: productName,
-		schemes: [...ACCEPTED_PROTOCOL_SCHEMES],
+		schemes: providerTest
+			? [PROVIDER_TEST_PROTOCOL]
+			: [...ACCEPTED_PROTOCOL_SCHEMES],
 	},
 
 	// Linux

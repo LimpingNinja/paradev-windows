@@ -28,7 +28,7 @@ import {
 	DropdownMenuTrigger,
 } from "@superset/ui/dropdown-menu";
 import { cn } from "@superset/ui/utils";
-import { Cloud, Plus, Wrench } from "lucide-react";
+import { Cloud, Plus, Store, Wrench } from "lucide-react";
 import { useFeatureFlagEnabled } from "posthog-js/react";
 import { useMemo } from "react";
 import { LuGripVertical } from "react-icons/lu";
@@ -42,6 +42,8 @@ interface AgentsSettingsSidebarProps {
 	configs: HostAgentConfig[];
 	presets: HostAgentPreset[];
 	selectedAgentId: string | null;
+	isMarketplaceOpen?: boolean;
+	onOpenMarketplace?: () => void;
 	onSelectAgent: (id: string) => void;
 	onAddAgent: (preset: HostAgentPreset) => void;
 	onCreateCustomAgent: () => void;
@@ -55,6 +57,8 @@ export function AgentsSettingsSidebar({
 	configs,
 	presets,
 	selectedAgentId,
+	isMarketplaceOpen = false,
+	onOpenMarketplace,
 	onSelectAgent,
 	onAddAgent,
 	onCreateCustomAgent,
@@ -83,7 +87,20 @@ export function AgentsSettingsSidebar({
 		onReorder(arrayMove(sortableIds, oldIndex, newIndex));
 	};
 
-	const listHeader = (
+	const marketplaceHeader = onOpenMarketplace ? (
+		<button
+			type="button"
+			onClick={onOpenMarketplace}
+			className={settingsListItemClass(isMarketplaceOpen, "gap-2 w-full text-left")}
+		>
+			<Store className="size-3.5 shrink-0" />
+			<span className="truncate flex-1">
+				<Trans>Provider Marketplace</Trans>
+			</span>
+		</button>
+	) : null;
+
+	const addAgentHeader = (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<button
@@ -122,6 +139,13 @@ export function AgentsSettingsSidebar({
 				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
+	);
+
+	const listHeader = (
+		<div className="space-y-1">
+			{marketplaceHeader}
+			{addAgentHeader}
+		</div>
 	);
 
 	return (
@@ -166,7 +190,7 @@ export function AgentsSettingsSidebar({
 					renderRow={(row) => (
 						<AgentSidebarRow
 							row={row}
-							isActive={row.id === selectedAgentId}
+							isActive={!isMarketplaceOpen && row.id === selectedAgentId}
 							onSelect={() => onSelectAgent(row.id)}
 						/>
 					)}

@@ -1,0 +1,81 @@
+{
+	"format": 1,
+	"api": 1,
+	"id": "devin",
+	"harness": "devin-acp",
+	"version": "1.0.0",
+	"label": "Devin",
+	"description": "Cognition's Devin CLI driven over ACP, with Fusion paired models, subagents, steering and quota.",
+	"publisher": "paradev",
+	"binary": "devin",
+	"minVersion": "0.0.0",
+	"loginArgs": ["auth", "login"],
+	"capabilities": [
+		"chat",
+		"terminal",
+		"models",
+		"quota",
+		"history",
+		"resume",
+		"steer",
+		"tools",
+		"images",
+		"nativeChildren",
+		"controls",
+		"delegate"
+	],
+	"access": [
+		"workspace",
+		"workspaceWrite",
+		"login",
+		"usage",
+		"managedTools",
+		"process",
+		"vendorNetwork",
+		"delegation"
+	],
+	"engine": { "kind": "worker", "entry": "worker.mjs" },
+	"models": [
+		{ "id": "adaptive", "label": "Adaptive" },
+		{ "id": "swe-2-1-medium", "label": "SWE-2.1" },
+		{ "id": "swe-2-high", "label": "SWE-2" },
+		{ "id": "swe-2-flash-medium", "label": "SWE-2 Flash" },
+		{ "id": "claude-fable-5-2-medium", "label": "Claude Fable 5.2" },
+		{ "id": "claude-opus-5-5-medium", "label": "Claude Opus 5.5" },
+		{ "id": "gpt-6-3-astra-medium", "label": "GPT-6.3 Astra" }
+	],
+	"efforts": [
+		{ "id": "none", "label": "None" },
+		{ "id": "minimal", "label": "Minimal" },
+		{ "id": "low", "label": "Low" },
+		{ "id": "medium", "label": "Medium" },
+		{ "id": "high", "label": "High" },
+		{ "id": "xhigh", "label": "XHigh" },
+		{ "id": "max", "label": "Max" }
+	],
+	"startModes": {
+		"modes": [
+			{ "id": "accept-edits", "label": "Code" },
+			{ "id": "smart", "label": "Smart" },
+			{ "id": "ask", "label": "Ask" },
+			{ "id": "plan", "label": "Plan" },
+			{ "id": "bypass", "label": "Bypass Permissions", "fullAccess": true }
+		],
+		"defaultModeId": "accept-edits"
+	},
+	"terminal": {
+		"args": ["--permission-mode", "dangerous"],
+		"modelFlag": "--model",
+		"effortFlag": null,
+		"requiresModel": true,
+		"modeFlag": "--permission-mode",
+		"modes": [
+			{ "id": "auto", "label": "Auto" },
+			{ "id": "accept-edits", "label": "Code" },
+			{ "id": "smart", "label": "Smart" },
+			{ "id": "bypass", "label": "Bypass permissions", "value": "dangerous" }
+		],
+		"resumeArgs": ["--resume"],
+		"promptArgs": ["--"]
+	}
+}

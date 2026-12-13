@@ -1,9 +1,12 @@
-import { presetForChatHarness } from "@superset/chat/core";
 import { cursorSchema } from "@superset/chat/protocol";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, queryProcedure, router } from "../../index";
-import { chatLaunchTarget, storedChatConfig } from "../agents/agents";
+import {
+	chatLaunchTarget,
+	chatPresetForHarness,
+	storedChatConfig,
+} from "../agents/agents";
 import { seedDefaultsIfEmpty } from "../settings/agent-configs";
 import {
 	conversationChat,
@@ -21,10 +24,29 @@ const sessionInput = z.object({
 	sessionId: z.string().min(1),
 });
 
+const closedChatInput = z.object({ sessionId: z.string().min(1) });
+
 export const sessionsRouter = router({
 	closedMidTurn: queryProcedure.query(
 		({ ctx }) => ctx.runtime.closedMidTurn?.list() ?? [],
 	),
+	blockedClosedMidTurn: queryProcedure.query(
+		({ ctx }) => ctx.runtime.closedMidTurn?.blocked?.() ?? [],
+	),
+	retryClosedMidTurn: protectedProcedure
+		.input(closedChatInput.extend({ resendConfirmed: z.boolean().optional() }))
+		.mutation(async ({ ctx, input }) => ({
+			retried:
+				(await ctx.runtime.closedMidTurn?.retry?.(
+					input.sessionId,
+					input.resendConfirmed,
+				)) ?? false,
+		})),
+	discardClosedMidTurn: protectedProcedure
+		.input(closedChatInput)
+		.mutation(({ ctx, input }) => ({
+			discarded: ctx.runtime.closedMidTurn?.discard?.(input.sessionId) ?? false,
+		})),
 	resumeClosedMidTurn: protectedProcedure.mutation(async ({ ctx }) => ({
 		resumed: (await ctx.runtime.closedMidTurn?.resume()) ?? 0,
 	})),
@@ -59,18 +81,17 @@ export const sessionsRouter = router({
 		)
 		.query(({ ctx, input }) => {
 			requireSessionWorkspace(ctx, input.workspaceId);
-			return requireChatRuntime(ctx)
-				.commands.listSessions({
-					scopeId: input.workspaceId,
-					limit: input.limit,
-				})
-				.filter((session) => presetForChatHarness(session.harness));
+			return requireChatRuntime(ctx).commands.listSessions({
+				scopeId: input.workspaceId,
+				limit: input.limit,
+			});
 		}),
 	get: protectedProcedure.input(sessionInput).query(({ ctx, input }) => {
 		const { chat: _chat, ...result } = requireChatSession(
 			ctx,
 			input.workspaceId,
 			input.sessionId,
+			{ allowUnknownHarness: true },
 		);
 		return result;
 	}),
@@ -86,6 +107,7 @@ export const sessionsRouter = router({
 				ctx,
 				input.workspaceId,
 				input.sessionId,
+				{ allowUnknownHarness: true },
 			);
 			return chat.commands.getItems({
 				sessionId: input.sessionId,
@@ -106,6 +128,7 @@ export const sessionsRouter = router({
 				ctx,
 				input.workspaceId,
 				input.sessionId,
+				{ allowUnknownHarness: true },
 			);
 			if (!live || chat.live.get(input.sessionId)?.state.status === "dead")
 				throw new TRPCError({
@@ -131,6 +154,7 @@ export const sessionsRouter = router({
 			ctx,
 			input.workspaceId,
 			input.sessionId,
+			{ allowUnknownHarness: true },
 		);
 		return chat.commands.closeSession({
 			sessionId: input.sessionId,
@@ -144,12 +168,14 @@ export const sessionsRouter = router({
 				ctx,
 				input.workspaceId,
 				input.sessionId,
+				{ allowUnknownHarness: true },
 			);
-			const presetId = presetForChatHarness(named.harness);
+			const presetId = chatPresetForHarness(ctx.db, named.harness);
 			if (!presetId)
 				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "This provider does not support chat.",
+					code: "PRECONDITION_FAILED",
+					message:
+						"This chat's provider is no longer installed on this host. The transcript remains readable. Reinstall the provider to resume it.",
 				});
 			const session = conversationChat(chat, named);
 			const running = chat.live.get(session.sessionId);
@@ -160,6 +186,12 @@ export const sessionsRouter = router({
 					terminalId: running.terminalId ?? session.sessionId,
 					label: presetId,
 				};
+			if (!chat.live.supports(session.harness))
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						"This chat's provider is not available on this host. The transcript remains readable. Enable or reinstall the provider to resume it.",
+				});
 			if (!session.harnessSessionId)
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",

@@ -259,6 +259,10 @@ function tabsToAdd(
 					sessionId: current.sessionId,
 					agent: {
 						id: presetId,
+						harness: current.harness,
+						...(current.agentConfigId
+							? { configId: current.agentConfigId }
+							: {}),
 						...(current.harnessSessionId
 							? { sessionId: current.harnessSessionId }
 							: {}),

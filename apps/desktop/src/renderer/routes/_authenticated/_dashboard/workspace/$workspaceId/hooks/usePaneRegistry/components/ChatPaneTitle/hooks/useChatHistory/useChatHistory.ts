@@ -4,6 +4,7 @@ import type { WorkspaceStore } from "@superset/panes";
 import { isMissingProcedureError } from "@superset/shared/missing-procedure-error";
 import { useWorkspaceClient } from "@superset/workspace-client";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { cloudTrpc } from "renderer/lib/cloud-trpc";
 import type {
 	ChatPaneData,
@@ -33,7 +34,15 @@ export function useChatHistory({
 	const staleTime = recentOnly ? 30_000 : 0;
 	const { hostUrl } = useWorkspaceClient();
 	const { transport } = useChatWiring();
-	const harness = acpHarnessForPreset(current.agent?.id);
+	const chatProviders = useChatProviders(hostUrl);
+	// The saved journal is listed for the pane's harness even when its
+	// provider is not ready; only native discovery needs a running provider.
+	const harness =
+		chatProviders.providers.find((entry) => entry.id === current.agent?.id)
+			?.harness ??
+		current.agent?.harness ??
+		acpHarnessForPreset(current.agent?.id);
+	const providerReady = Boolean(chatProviders.byPreset(current.agent?.id));
 	const saved = useQuery({
 		queryKey: ["chat-v3", hostUrl, "history", workspaceId],
 		queryFn: () => transport.listSessions({ workspaceId, limit: 200 }),
@@ -42,12 +51,22 @@ export function useChatHistory({
 		refetchOnWindowFocus: false,
 	});
 	const native = useInfiniteQuery({
-		queryKey: ["chat-v3", hostUrl, "discoverSessions", workspaceId, harness],
+		queryKey: [
+			"chat-v3",
+			hostUrl,
+			"discoverSessions",
+			workspaceId,
+			harness,
+			current.agent?.configId,
+		],
 		queryFn: ({ pageParam }) =>
 			transport
 				.discoverSessions({
 					workspaceId,
 					harness: harness ?? "",
+					...(current.agent?.configId
+						? { agentConfigId: current.agent.configId }
+						: {}),
 					...(pageParam ? { cursor: pageParam } : {}),
 				})
 				.catch((error: unknown): DiscoverSessionsResult => {
@@ -56,7 +75,7 @@ export function useChatHistory({
 				}),
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (page) => page.nextCursor,
-		enabled: enabled && !!harness,
+		enabled: enabled && !!harness && providerReady,
 		staleTime,
 		retry: false,
 		refetchOnWindowFocus: false,
@@ -73,12 +92,22 @@ export function useChatHistory({
 		saved.data ?? [],
 		native.data?.pages.flatMap((page) => page.sessions) ?? [],
 		harness ?? "",
+		{
+			presetId: chatProviders.byHarness(harness)?.id ?? current.agent?.id,
+			...(current.agent?.configId
+				? { agentConfigId: current.agent.configId }
+				: {}),
+		},
 	);
 	const isCurrent = (entry: HistoryEntry) =>
 		(entry.sessionId !== null && entry.sessionId === current.sessionId) ||
 		(entry.presetId === current.agent?.id &&
 			entry.harnessSessionId !== undefined &&
-			entry.harnessSessionId === current.agent?.sessionId);
+			entry.harnessSessionId === current.agent?.sessionId &&
+			// Two profiles can hold the same native id; only the bound one is this chat.
+			(!entry.agentConfigId ||
+				!current.agent?.configId ||
+				entry.agentConfigId === current.agent.configId));
 	const openEntry = (entry: HistoryEntry) =>
 		focusChatSession({ store, linkedStores, session: entry });
 	const openAgentSession = (session: {

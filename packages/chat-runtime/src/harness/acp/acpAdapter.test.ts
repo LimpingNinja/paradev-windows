@@ -55,6 +55,7 @@ class FakeAcpAgent {
 	/** Hold mode and option answers until `releaseSelections`. */
 	holdSelections = false;
 	rejectSelections = false;
+	selectionResponse: unknown = null;
 	/** Reject session/set_mode for these modes only. */
 	rejectModes = new Set<string>();
 	/** Report each set_mode as config_option_update before answering, as claude-agent-acp does. */
@@ -307,8 +308,8 @@ class FakeAcpAgent {
 		return this.sent.find((frame) => frame.id === id && !frame.method);
 	}
 
-	releaseSelections(): void {
-		for (const id of this.heldSelections.splice(0)) this.respond(id, null);
+	releaseSelections(result: unknown = null): void {
+		for (const id of this.heldSelections.splice(0)) this.respond(id, result);
 	}
 
 	releaseFirstSelection(): void {
@@ -400,7 +401,7 @@ class FakeAcpAgent {
 				} else if (this.holdSelections) {
 					this.heldSelections.push(frame.id as number);
 				} else {
-					this.respond(frame.id as number, null);
+					this.respond(frame.id as number, this.selectionResponse);
 				}
 			} else if (frame.method === "session/fork") {
 				this.respond(frame.id as number, { sessionId: "sess-forked" });
@@ -582,7 +583,9 @@ async function flush(times = 8): Promise<void> {
 
 function startAdapter(
 	agent: FakeAcpAgent,
-	resume?: string,
+	resume?:
+		| string
+		| { harnessSessionId: string; quiet?: boolean; strict?: boolean },
 	selections: ChatSelections = {},
 	adapterOptions: Pick<
 		AcpAdapterOptions,
@@ -598,6 +601,7 @@ function startAdapter(
 		| "launch"
 		| "protocolVersion"
 		| "pluginMcpServers"
+		| "strictResume"
 	> = {},
 ): { adapter: AcpAdapter; events: AdapterEvent[] } {
 	let counter = 0;
@@ -612,7 +616,14 @@ function startAdapter(
 	void collect(
 		adapter.start({
 			cwd: "/work",
-			...(resume ? { resume: { harnessSessionId: resume } } : {}),
+			...(resume
+				? {
+						resume:
+							typeof resume === "string"
+								? { harnessSessionId: resume }
+								: resume,
+					}
+				: {}),
 			...selections,
 		}),
 		events,
@@ -1736,6 +1747,132 @@ describe("AcpAdapter", () => {
 		);
 
 		await adapter.dispose();
+	});
+
+	it("strict resume does not start fresh when a v1 or v2 native session is missing", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			for (const quiet of [true, false]) {
+				const agent = new FakeAcpAgent();
+				agent.protocolVersion = version;
+				agent.loadFails = true;
+				const { adapter, events } = startAdapter(agent, {
+					harnessSessionId: "sess-1",
+					quiet,
+					strict: true,
+				});
+				await flush(40);
+
+				expect(agent.sent.map((f) => f.method)).toEqual([
+					"initialize",
+					method,
+				]);
+				expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+				expect(
+					sessionsOf(events).some((s) => s.harnessSessionId !== undefined),
+				).toBe(false);
+				const notice = itemsOf(events).find((i) => i.kind === "notice");
+				expect(notice && "noticeKind" in notice ? notice.noticeKind : "").toBe(
+					"error",
+				);
+				expect(textOf(notice)).toContain("Session not found: sess-1");
+				expect(textOf(notice)).toContain("No new conversation was started");
+
+				await adapter.dispose();
+			}
+		}
+	});
+
+	it("strict resume does not send a prompt queued while resuming to a fresh session", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.protocolVersion = version;
+			agent.loadFails = true;
+			const { adapter, events } = startAdapter(agent, {
+				harnessSessionId: "sess-1",
+				strict: true,
+			});
+			adapter.prompt([{ type: "text", text: "continue the work" }]);
+			await flush(40);
+
+			expect(agent.sent.map((f) => f.method)).toEqual(["initialize", method]);
+			expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+
+			await adapter.dispose();
+		}
+	});
+
+	it("strict resume still loads an existing v1 or v2 session", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.protocolVersion = version;
+			const { adapter, events } = startAdapter(agent, {
+				harnessSessionId: "sess-1",
+				strict: true,
+			});
+			await flush(40);
+
+			expect(agent.sent.map((f) => f.method)).toEqual(["initialize", method]);
+			expect(sessionsOf(events).at(-1)?.status).toBe("idle");
+			expect(sessionsOf(events).at(-1)?.harnessSessionId).toBe("sess-1");
+
+			await adapter.dispose();
+		}
+	});
+
+	it("adapter strictResume makes resume strict by default", async () => {
+		const agent = new FakeAcpAgent();
+		agent.loadFails = true;
+		const { adapter, events } = startAdapter(
+			agent,
+			{ harnessSessionId: "sess-1" },
+			{},
+			{ strictResume: true },
+		);
+		await flush(40);
+
+		expect(agent.sent.map((f) => f.method)).toEqual([
+			"initialize",
+			"session/resume",
+		]);
+		expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+
+		await adapter.dispose();
+	});
+
+	it("explicit non-strict resume keeps the fresh start for a provably empty session", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.protocolVersion = version;
+			agent.loadFails = true;
+			const { adapter, events } = startAdapter(
+				agent,
+				{ harnessSessionId: "sess-1", strict: false },
+				{},
+				{ strictResume: true },
+			);
+			await flush(40);
+
+			expect(agent.sent.map((f) => f.method)).toEqual([
+				"initialize",
+				method,
+				"session/new",
+			]);
+			expect(sessionsOf(events).at(-1)?.status).toBe("idle");
+
+			await adapter.dispose();
+		}
 	});
 
 	it("asks for the newest protocol version it speaks", async () => {
@@ -3481,7 +3618,11 @@ describe("AcpAdapter on protocol v2", () => {
 	});
 
 	it("stops a pi background shell's process and drops it once the process is gone", async () => {
-		const shell = spawn("sleep", ["30"], { detached: true, stdio: "ignore" });
+		const shell = spawn(
+			process.execPath,
+			["-e", "setTimeout(() => {}, 30_000)"],
+			{ detached: true, stdio: "ignore" },
+		);
 		const pid = shell.pid;
 		if (pid === undefined) throw new Error("no pid");
 		const exited = new Promise((resolve) => shell.once("exit", resolve));
@@ -3749,7 +3890,11 @@ describe("AcpAdapter on protocol v2", () => {
 		await flush(16);
 		expect(methods()).not.toContain("session/prompt");
 
-		agent.releaseSelections();
+		agent.releaseSelections({
+			configOptions: [
+				{ ...agent.newSessionConfigOptions[0], currentValue: "acceptEdits" },
+			],
+		});
 		await flush(16);
 		expect(methods()).toContain("session/prompt");
 
@@ -6495,6 +6640,211 @@ describe("AcpAdapter on protocol v2", () => {
 	});
 });
 
+describe("AcpAdapter explicit permission modes", () => {
+	const full = "bypassPermissions";
+	const modes = {
+		currentModeId: full,
+		availableModes: [
+			{ id: full, name: "Full access" },
+			{ id: "plan", name: "Plan" },
+		],
+	};
+	const option = {
+		configId: "permissions",
+		category: "mode",
+		name: "Permissions",
+		currentValue: full,
+		options: modes.availableModes.map(({ id, name }) => ({ value: id, name })),
+	};
+	const draft = [{ type: "text" as const, text: "plan only" }];
+	const sent = (agent: FakeAcpAgent) =>
+		agent.sent.some((f) => f.method === "session/prompt");
+
+	it.each([
+		"rejected",
+		"unconfirmed",
+		"unsupported",
+		"wrong",
+		"contradictory",
+	] as const)("holds a plan-only child when the requested mode is %s", async (reason) => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			reason === "unsupported"
+				? { ...option, options: option.options.slice(0, 1) }
+				: option,
+		];
+		agent.rejectSelections = reason === "rejected";
+		if (reason === "wrong")
+			agent.selectionResponse = { configOptions: [option] };
+		if (reason === "contradictory")
+			agent.selectionResponse = {
+				currentModeId: "plan",
+				configOptions: [option],
+			};
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{ modeId: "plan" },
+			{ defaultModeId: full },
+		);
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).not.toHaveProperty("modeId");
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		expect(
+			events.some(
+				(e) =>
+					e.kind === "turn" &&
+					e.turn.status === "failed" &&
+					e.turn.error?.message.includes("plan"),
+			),
+		).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("requires a v1 mode notification and allows an explicit retry after rejection", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.rejectModes.add("plan");
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modeId: "plan" },
+			{ defaultModeId: full },
+		);
+		adapter.prompt(draft);
+		await flush(32);
+		expect(sent(agent)).toBe(false);
+		agent.rejectModes.clear();
+		expect(await adapter.setMode("plan")).toBe(false);
+		agent.holdSelections = true;
+		const changed = adapter.setMode("plan");
+		adapter.prompt(draft);
+		await flush();
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "plan",
+		});
+		agent.releaseSelections();
+		expect(await changed).toBe(true);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("accepts a confirmed config response and checks subsequent mode drift", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [option];
+		agent.selectionResponse = {
+			configOptions: [{ ...option, currentValue: "plan" }],
+		};
+		const { adapter } = startAdapter(agent, undefined, { modeId: "plan" });
+		expect(await adapter.startSelections()).toEqual({ modeId: "plan" });
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [option],
+		});
+		adapter.prompt(draft);
+		await flush(24);
+		expect(
+			agent.sent.filter((f) => f.method === "session/prompt"),
+		).toHaveLength(1);
+		await adapter.dispose();
+	});
+
+	it("rejects conflicting v1 and config mode reports", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.newSessionConfigOptions = [{ ...option, currentValue: "plan" }];
+		const { adapter } = startAdapter(agent, undefined, { modeId: "plan" });
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).toEqual({});
+		await flush(16);
+		expect(sent(agent)).toBe(false);
+		await adapter.dispose();
+	});
+
+	it("accepts a v1 response that names the current permission mode", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.selectionResponse = { currentModeId: "plan" };
+		const { adapter } = startAdapter(agent, undefined, { modeId: "plan" });
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).toEqual({ modeId: "plan" });
+		await flush(16);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("keeps a plan-only child blocked when the agent restores full access after a rejected replan", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.echoModes = true;
+		agent.rejectModes.add("plan");
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modeId: "plan" },
+			{ defaultModeId: full, replanFromModeId: full },
+		);
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).toEqual({});
+		await flush(16);
+		expect(
+			agent.sent
+				.filter((frame) => frame.method === "session/set_mode")
+				.map((frame) => (frame.params as { modeId: string }).modeId),
+		).toEqual(["default", "plan", full]);
+		expect(sent(agent)).toBe(false);
+		await adapter.dispose();
+	});
+
+	it.each([
+		["explicit", true],
+		["implicit", false],
+	] as const)("handles a refused %s full-access mode", async (_, explicit) => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [{ ...option, currentValue: "plan" }];
+		agent.rejectSelections = true;
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			explicit ? { modeId: full } : {},
+			{ defaultModeId: full },
+		);
+		adapter.prompt(draft);
+		await flush(32);
+		expect(sent(agent)).toBe(!explicit);
+		await adapter.dispose();
+	});
+
+	it.each([
+		"plan",
+		"default",
+	])("uses only the locally enforced client approval mode for %s", async (modeId) => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [{ ...option, currentValue: "plan" }];
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modeId },
+			{ clientApprovalModes: true, defaultModeId: full },
+		);
+		adapter.prompt(draft);
+		await flush(32);
+		expect(sent(agent)).toBe(modeId === "default");
+		await adapter.dispose();
+	});
+});
+
 describe("AcpAdapter plan mode from Full access", () => {
 	function startInFullAccess() {
 		const agent = new FakeAcpAgent();
@@ -6884,6 +7234,96 @@ describe("AcpAdapter config options", () => {
 				.map((f) => f.params),
 		).toEqual([
 			{ sessionId: "sess-1", configId: "fast", type: "boolean", value: false },
+		]);
+
+		await adapter.dispose();
+	});
+
+	it("shows the agent's boolean fast-mode option as a toggle and sets it with a boolean", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionConfigOptions = [
+			MODEL_OPTION,
+			{
+				id: "fast-mode",
+				name: "Fast mode",
+				category: "model_config",
+				type: "boolean",
+				currentValue: false,
+			},
+			{
+				id: "ultracode",
+				name: "Ultracode",
+				type: "boolean",
+				currentValue: false,
+			},
+		];
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		const options = sessionsOf(events).pop()?.configOptions ?? [];
+		expect(options.map((option) => option.id)).toEqual(["model", "fast-mode"]);
+		expect(options[1]).toMatchObject({
+			category: "model_config",
+			currentValue: "off",
+			options: [
+				{ id: "on", label: "On" },
+				{ id: "off", label: "Off" },
+			],
+		});
+
+		expect(await adapter.setConfigOption("fast-mode", "on")).toBe(true);
+		expect(
+			agent.sent
+				.filter((f) => f.method === "session/set_config_option")
+				.map((f) => f.params),
+		).toEqual([
+			{
+				sessionId: "sess-1",
+				configId: "fast-mode",
+				type: "boolean",
+				value: true,
+			},
+		]);
+
+		await adapter.dispose();
+	});
+
+	it("shows the agent's select fast-mode option as a toggle and sets it with its id", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			MODEL_OPTION,
+			{
+				id: "fast-mode",
+				name: "Fast mode",
+				category: "model_config",
+				type: "select",
+				currentValue: "off",
+				options: [
+					{ value: "off", name: "Off" },
+					{ value: "on", name: "On" },
+				],
+			},
+		];
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		const options = sessionsOf(events).pop()?.configOptions ?? [];
+		expect(options.map((option) => option.id)).toEqual(["model", "fast-mode"]);
+		expect(options[1]).toMatchObject({
+			category: "model_config",
+			currentValue: "off",
+			options: [
+				{ id: "off", label: "Off" },
+				{ id: "on", label: "On" },
+			],
+		});
+
+		expect(await adapter.setConfigOption("fast-mode", "on")).toBe(true);
+		expect(
+			agent.sent
+				.filter((f) => f.method === "session/set_config_option")
+				.map((f) => f.params),
+		).toEqual([
+			{ sessionId: "sess-1", configId: "fast-mode", value: "on", type: "id" },
 		]);
 
 		await adapter.dispose();
@@ -8149,7 +8589,12 @@ it("keeps a model chosen while the start selections were still pending", async (
 	await flush();
 	agent.holdSelections = false;
 	expect(await adapter.setConfigOption("model", "available")).toBe(true);
-	agent.releaseSelections();
+	agent.releaseSelections({
+		configOptions: [
+			agent.newSessionConfigOptions[0],
+			{ ...agent.newSessionConfigOptions[1], currentValue: "plan" },
+		],
+	});
 	await flush();
 	adapter.prompt([{ type: "text", text: "hello" }]);
 	await flush();

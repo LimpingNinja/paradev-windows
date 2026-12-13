@@ -311,7 +311,10 @@ describe("resuming chats after a restart", () => {
 				resume: { harnessSessionId },
 			});
 
-		expect(started[0]?.resume).toEqual({ harnessSessionId: "agent-1" });
+		expect(started[0]?.resume).toEqual({
+			harnessSessionId: "agent-1",
+			strict: true,
+		});
 		await waitFor(
 			() => runtime.live.get(resumed.sessionId)?.turn?.status === "running",
 		);

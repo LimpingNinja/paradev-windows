@@ -1,0 +1,16 @@
+{
+	"name": "@paradev/provider-example",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "bun run ../build.ts example",
+		"test": "bun test --pass-with-no-tests",
+		"typecheck": "tsc --noEmit --emitDeclarationOnly false"
+	},
+	"devDependencies": {
+		"@types/bun": "1.4.3",
+		"@types/node": "24.12.0",
+		"typescript": "7.0.2"
+	}
+}

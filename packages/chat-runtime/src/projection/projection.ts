@@ -162,6 +162,26 @@ export class ChatSessionStore {
 		);
 	}
 
+	/** Every chat in a scope that ran this agent session, newest first. */
+	listByHarnessSession(
+		scopeId: string,
+		harness: string,
+		harnessSessionId: string,
+	): ChatSessionRow[] {
+		return this.db
+			.select()
+			.from(chatSessionsLocal)
+			.where(
+				and(
+					eq(chatSessionsLocal.scopeId, scopeId),
+					eq(chatSessionsLocal.harness, harness),
+					eq(chatSessionsLocal.harnessSessionId, harnessSessionId),
+				),
+			)
+			.orderBy(desc(chatSessionsLocal.updatedAt))
+			.all();
+	}
+
 	/** The latest open chat in a scope launched for this terminal id. */
 	findByLaunchTerminal(
 		scopeId: string,

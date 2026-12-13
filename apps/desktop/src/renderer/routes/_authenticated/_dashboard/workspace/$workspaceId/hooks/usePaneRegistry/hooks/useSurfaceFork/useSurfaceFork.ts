@@ -7,6 +7,8 @@ import { toast } from "@superset/ui/sonner";
 import { useWorkspaceClient } from "@superset/workspace-client";
 import { useCallback } from "react";
 import { useHostServiceInfo } from "renderer/hooks/host-service/useHostServiceInfo";
+import { useAgentConfigs } from "renderer/hooks/useAgentConfigs";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import type { ChatPaneData, PaneViewerData } from "../../../../types";
 import { ignoreChatTerminal } from "../../../../utils/closedChatSessions";
 import type { CreateNewAgentSession } from "../../../useAgentSessionLauncher";
@@ -36,6 +38,8 @@ export function useSurfaceFork(
 	const { transport } = useChatWiring();
 	const { hostUrl } = useWorkspaceClient();
 	const hostInfo = useHostServiceInfo(hostUrl);
+	const chatProviders = useChatProviders(hostUrl);
+	const { data: agentConfigs } = useAgentConfigs(hostUrl);
 
 	const hasMessages = useCallback(
 		(sessionId: string) => chatHasMessages(transport, sessionId),
@@ -48,14 +52,24 @@ export function useSurfaceFork(
 			harnessSessionId: string,
 			terminalId: string,
 		): Promise<ChatFork> => {
-			const harness = acpHarnessForPreset(presetId);
+			const provider = chatProviders.byPreset(presetId);
+			const harness =
+				provider?.harness ??
+				(chatProviders.revision === ""
+					? acpHarnessForPreset(presetId)
+					: undefined);
 			if (!harness) return { status: "unsupported" };
 			// The host forks only a live chat, so the terminal's session is first
 			// loaded into a hidden one. It needs its own terminal id: the CLI's would
 			// rebind that terminal's agent.
 			const loaderTerminalId = crypto.randomUUID();
 			ignoreChatTerminal(loaderTerminalId);
-			const defaultModeId = acpStartModes(presetId)?.defaultModeId;
+			const agentConfigId = agentConfigs?.find(
+				(entry) => entry.presetId === presetId,
+			)?.id;
+			const defaultModeId =
+				provider?.startModes?.defaultModeId ??
+				acpStartModes(presetId)?.defaultModeId;
 			const modeId =
 				readSavedChatMode(presetId) ??
 				(hostRemembersChatSelections(hostInfo.data?.version)
@@ -65,6 +79,7 @@ export function useSurfaceFork(
 				commandId: crypto.randomUUID(),
 				workspaceId,
 				harness,
+				...(agentConfigId ? { agentConfigId } : {}),
 				terminalId: loaderTerminalId,
 				...(modeId ? { modeId } : {}),
 				...(defaultModeId ? { fallbackModeId: defaultModeId } : {}),
@@ -94,7 +109,14 @@ export function useSurfaceFork(
 					.catch(() => undefined);
 			}
 		},
-		[transport, workspaceId, hasMessages, hostInfo.data?.version],
+		[
+			transport,
+			workspaceId,
+			hasMessages,
+			hostInfo.data?.version,
+			chatProviders,
+			agentConfigs,
+		],
 	);
 
 	return useCallback<ForkIntoOtherSurface>(
@@ -139,6 +161,10 @@ export function useSurfaceFork(
 					return;
 				}
 				toast.dismiss(toastId);
+				const forkHarness = chatProviders.byPreset(source.presetId)?.harness;
+				const forkConfigId = agentConfigs?.find(
+					(entry) => entry.presetId === source.presetId,
+				)?.id;
 				ctx.store.getState().addTab({
 					panes: [
 						{
@@ -149,7 +175,11 @@ export function useSurfaceFork(
 							data: {
 								terminalId,
 								sessionId: forked.sessionId,
-								agent: { id: source.presetId },
+								agent: {
+									id: source.presetId,
+									...(forkHarness ? { harness: forkHarness } : {}),
+									...(forkConfigId ? { configId: forkConfigId } : {}),
+								},
 							} satisfies ChatPaneData,
 						},
 					],
@@ -161,6 +191,13 @@ export function useSurfaceFork(
 				});
 			}
 		},
-		[forkIntoChat, hasMessages, createNewAgentSession, t],
+		[
+			forkIntoChat,
+			hasMessages,
+			createNewAgentSession,
+			t,
+			chatProviders,
+			agentConfigs,
+		],
 	);
 }

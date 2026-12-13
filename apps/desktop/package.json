@@ -63,6 +63,7 @@
 		"node-addon-api": "7.1.1",
 		"node-pty": "1.2.0-beta.14",
 		"pi-acp": "0.0.34",
+		"supports-color": "8.1.1",
 		"utf-8-validate": "6.0.6",
 		"ws": "8.23.0"
 	},

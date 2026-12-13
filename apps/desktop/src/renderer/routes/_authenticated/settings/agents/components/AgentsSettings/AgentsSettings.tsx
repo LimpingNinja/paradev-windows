@@ -15,6 +15,7 @@ import {
 	V2_AGENT_CONFIGS_QUERY_KEY as QUERY_KEY,
 	useAgentConfigs,
 } from "renderer/hooks/useAgentConfigs";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { useIsAgentPresetEnabled } from "renderer/hooks/useIsAgentPresetEnabled";
 import {
 	findLinkedAgent,
@@ -38,6 +39,10 @@ import {
 	type CreateCustomAgentInput,
 	NewCustomAgentDetail,
 } from "./components/NewCustomAgentDetail";
+import {
+	type ProviderManageInput,
+	ProviderMarketplace,
+} from "./components/ProviderMarketplace";
 import { agentNamedBy } from "./utils/agentNamedBy";
 
 const KNOWN_PRESETS: HostAgentPreset[] = HOST_AGENT_PRESETS.map((preset) => ({
@@ -93,6 +98,7 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 	const navigate = useNavigate();
 
 	const configsQuery = useAgentConfigs(activeHostUrl);
+	const chatProviders = useChatProviders(activeHostUrl);
 	const isAgentPresetEnabled = useIsAgentPresetEnabled();
 	const queryKey = [...QUERY_KEY, activeHostUrl] as const;
 	const queryFamily = { queryKey: QUERY_KEY };
@@ -134,6 +140,39 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 
 	const setupAgentMutation = electronTrpc.settings.setupAgent.useMutation();
 	const collections = useCollections();
+
+	const providerManageMutation = useMutation({
+		mutationFn: (input: ProviderManageInput) => {
+			if (!activeHostUrl) {
+				throw new Error(
+					getHostServiceUnavailableMessage(hostService, {
+						action: "loadAgentSettings",
+					}),
+				);
+			}
+			return getHostServiceClientByUrl(activeHostUrl).providers.manage.mutate(
+				input,
+			);
+		},
+		onSuccess: () => {
+			chatProviders.refresh();
+			invalidate();
+			toast.success(
+				t({
+					message: "Provider updated",
+				}),
+			);
+		},
+		onError: (err) =>
+			toast.error(
+				errorMessage(
+					err,
+					t({
+						message: "Failed to update provider",
+					}),
+				),
+			),
+	});
 
 	const addMutation = useMutation({
 		mutationFn: async (preset: HostAgentPreset) => {
@@ -304,8 +343,9 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 
 	const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 	const [isCreating, setIsCreating] = useState(false);
+	const [isMarketplaceOpen, setIsMarketplaceOpen] = useState(false);
 	const detailRef = useScrollReset<HTMLDivElement>(
-		isCreating ? "new" : selectedAgentId,
+		isMarketplaceOpen ? "marketplace" : isCreating ? "new" : selectedAgentId,
 	);
 	const consumedInitialAgentIdRef = useRef<string | null>(null);
 	const searchQuery = useSettingsSearchQuery();
@@ -349,6 +389,12 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 	}, [configs, selectedAgentId, initialAgentId, searchQuery]);
 
 	const selectedAgent = configs.find((c) => c.id === selectedAgentId) ?? null;
+	const providerSnapshotState =
+		chatProviders.revision === ""
+			? "unknown"
+			: chatProviders.revision === "legacy"
+				? "legacy"
+				: "loaded";
 
 	if (configsQuery.isError) {
 		return (
@@ -372,8 +418,14 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 					configs={configs}
 					presets={addablePresets}
 					selectedAgentId={selectedAgentId}
+					isMarketplaceOpen={isMarketplaceOpen}
+					onOpenMarketplace={() => {
+						setIsMarketplaceOpen(true);
+						setIsCreating(false);
+					}}
 					onSelectAgent={(id) => {
 						setSelectedAgentId(id);
+						setIsMarketplaceOpen(false);
 						setIsCreating(false);
 						void navigate({
 							to: "/settings/agents/$agentId",
@@ -381,7 +433,10 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 						});
 					}}
 					onAddAgent={(preset) => addMutation.mutate(preset)}
-					onCreateCustomAgent={() => setIsCreating(true)}
+					onCreateCustomAgent={() => {
+						setIsMarketplaceOpen(false);
+						setIsCreating(true);
+					}}
 					onReorder={(ids) => reorderMutation.mutate(ids)}
 					onResetToDefaults={() => resetMutation.mutate()}
 					isAdding={addMutation.isPending}
@@ -389,7 +444,79 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 				/>
 			)}
 			<div ref={detailRef} className="flex-1 overflow-y-auto">
-				{isCreating ? (
+				{isMarketplaceOpen ? (
+					<ProviderMarketplace
+						providers={chatProviders.providers}
+						canManage={chatProviders.canManage}
+						hostUrl={activeHostUrl}
+						unavailableMessage={
+							!activeHostUrl
+								? hostServiceUnavailableMessage
+								: chatProviders.revision === "legacy"
+									? t({
+											message:
+												"This host does not support downloadable providers yet. Update the host to use the Provider Marketplace.",
+										})
+									: null
+						}
+						onPreviewCatalog={async ({ url }) => {
+							if (!activeHostUrl) {
+								throw new Error(
+									getHostServiceUnavailableMessage(hostService, {
+										action: "loadAgentSettings",
+									}),
+								);
+							}
+							return getHostServiceClientByUrl(
+								activeHostUrl,
+							).providers.previewCatalog.mutate({ url });
+						}}
+						onStageProvider={async (input) => {
+							if (!activeHostUrl) {
+								throw new Error(
+									getHostServiceUnavailableMessage(hostService, {
+										action: "loadAgentSettings",
+									}),
+								);
+							}
+							return getHostServiceClientByUrl(
+								activeHostUrl,
+							).providers.stage.mutate(input);
+						}}
+						onPreviewPack={async (input) => {
+							if (!activeHostUrl) {
+								throw new Error(
+									getHostServiceUnavailableMessage(hostService, {
+										action: "loadAgentSettings",
+									}),
+								);
+							}
+							return getHostServiceClientByUrl(
+								activeHostUrl,
+							).providers.previewPack.mutate(input);
+						}}
+						onStagePack={async (input) => {
+							if (!activeHostUrl) {
+								throw new Error(
+									getHostServiceUnavailableMessage(hostService, {
+										action: "loadAgentSettings",
+									}),
+								);
+							}
+							return getHostServiceClientByUrl(
+								activeHostUrl,
+							).providers.stagePack.mutate(input);
+						}}
+						pendingKey={
+							providerManageMutation.isPending &&
+							providerManageMutation.variables
+								? `${providerManageMutation.variables.id}:${providerManageMutation.variables.action}`
+								: null
+						}
+						onManage={(input) => providerManageMutation.mutate(input)}
+						onRefresh={() => chatProviders.refresh()}
+					/>
+				) : isCreating ? (
 					<NewCustomAgentDetail
 						onCreate={(input) => addCustomMutation.mutate(input)}
 						onCancel={() => setIsCreating(false)}
@@ -415,6 +542,9 @@ export function AgentsSettings({ initialAgentId }: AgentsSettingsProps = {}) {
 							void navigate({ to: "/settings/agents" });
 							invalidate();
 						}}
+						providers={chatProviders.providers}
+						providerSnapshotState={providerSnapshotState}
+						onOpenMarketplace={() => setIsMarketplaceOpen(true)}
 					/>
 				) : (
 					<EmptyState />

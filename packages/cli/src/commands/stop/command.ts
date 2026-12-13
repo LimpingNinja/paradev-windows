@@ -1,6 +1,10 @@
 import { boolean, CLIError, string } from "@superset/cli-framework";
 import { command } from "../../lib/command";
-import { readManifest, removeManifestIfOwnedBy } from "../../lib/host/manifest";
+import {
+	isForeignManifest,
+	readManifest,
+	removeManifestIfOwnedBy,
+} from "../../lib/host/manifest";
 import { stopTerminalDaemon } from "../../lib/host/terminal-daemon";
 import { terminateProcess } from "../../lib/host/terminate";
 import { resolveOrganizationFromContext } from "../../lib/resolve-org";
@@ -48,7 +52,7 @@ export default command({
 			}
 		};
 		const stopHost = async () => {
-			if (!manifest) return;
+			if (!manifest || isForeignManifest(manifest)) return;
 			try {
 				await terminateProcess(manifest.pid);
 			} catch (error) {

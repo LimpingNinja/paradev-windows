@@ -9,6 +9,7 @@ import { defineConfig } from "electron-vite";
 import injectProcessEnvPlugin from "rollup-plugin-inject-process-env";
 import { resources, version } from "./package.json";
 import { mainExternalizedDependencies } from "./runtime-dependencies";
+import { isProviderTestBuild } from "./src/shared/provider-test";
 import {
 	copyResourcesPlugin,
 	defineEnv,
@@ -52,6 +53,10 @@ const hostServiceSentryPlugin = process.env.SENTRY_AUTH_TOKEN
 	: null;
 
 const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "paradev.com";
+const providerTest = isProviderTestBuild(
+	process.platform,
+	process.env.DESKTOP_DISPLAY_NAME,
+);
 
 export default defineConfig({
 	main: {
@@ -128,6 +133,9 @@ export default defineConfig({
 			rollupOptions: {
 				input: {
 					index: resolve("src/main/index.ts"),
+					...(providerTest && {
+						"provider-test": resolve("src/main/provider-test/index.ts"),
+					}),
 					// Terminal host daemon process - runs separately for terminal persistence
 					"terminal-host": resolve("src/main/terminal-host/index.ts"),
 					// PTY subprocess - spawned by terminal-host for each terminal

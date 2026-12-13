@@ -70,6 +70,7 @@ import { elementsForChips } from "../../utils/messageElements";
 import { AccountLimitNotice } from "./components/AccountLimitNotice";
 import { ContextWindowRing } from "./components/ContextWindowRing";
 import { PdevUsage } from "./components/PdevUsage";
+import { SessionConfigOptions } from "./components/SessionConfigOptions";
 import { FILE_SEARCH_LIMIT } from "./constants";
 import { useAppCommands } from "./hooks/useAppCommands";
 import {
@@ -117,6 +118,7 @@ export type ComposerProps = {
 	agentSwitcher?: AgentSwitcher;
 	modes?: SessionMode[];
 	currentModeId?: string;
+	modeUnconfirmed?: boolean;
 	onSetMode?: (modeId: string) => void;
 	onSend: (
 		content: UserContent[],
@@ -197,6 +199,7 @@ export const Composer = memo(function Composer({
 	configOptions,
 	escapeGoesBack = false,
 	currentModeId,
+	modeUnconfirmed = false,
 	modes,
 	onSetConfigOption,
 	onModelPickerOpenChange,
@@ -687,6 +690,10 @@ export const Composer = memo(function Composer({
 			const typed = runTyped(text, files.length > 0 || quotes.length > 0);
 			if (typed === "ran") return;
 			if (typed === "kept") return false;
+			if (modeUnconfirmed && !target) {
+				toast.error(t({ message: "Could not change the mode" }));
+				return false;
+			}
 			const name = LEADING_COMMAND.exec(text.trim())?.[1];
 			if (
 				name &&
@@ -708,7 +715,7 @@ export const Composer = memo(function Composer({
 			}
 			return send(text, files, mentions, quotes, steer, draft);
 		},
-		[availableCommands, blocked, runTyped, send, t, target],
+		[availableCommands, blocked, modeUnconfirmed, runTyped, send, t, target],
 	);
 
 	return (
@@ -774,6 +781,7 @@ export const Composer = memo(function Composer({
 						) : modes && onSetMode ? (
 							<ModePicker
 								currentModeId={currentModeId}
+								modeUnconfirmed={modeUnconfirmed}
 								iconOnly={footerTier >= 2}
 								modes={modes}
 								onSelect={onSetMode}
@@ -808,6 +816,11 @@ export const Composer = memo(function Composer({
 										open={modelPickerOpen}
 									/>
 								)}
+								<SessionConfigOptions
+									configOptions={configOptions}
+									disabled={blocked}
+									onSetConfigOption={onSetConfigOption}
+								/>
 							</>
 						)
 					}

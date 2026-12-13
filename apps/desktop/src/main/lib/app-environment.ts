@@ -1,9 +1,32 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { moveLegacyAppHome } from "@superset/agent-setup/legacy-home-move";
 import { resolveUserHomeDir } from "@superset/agent-setup/paths";
 import { publicEnvPair, readPublicEnv } from "@superset/shared/public-env";
 import { getWorkspaceName } from "shared/env.shared";
+import { IS_PROVIDER_TEST } from "shared/provider-test";
+
+/**
+ * The app home a Provider-Test process must use when it was launched
+ * without the launcher's env (a browser protocol callback, a direct EXE
+ * launch). The packaged entry normally sets this first; resolving it
+ * here too means no entry path can fall through to the real profile.
+ */
+export function providerTestHomeDir(
+	env: NodeJS.ProcessEnv,
+	isProviderTest: boolean,
+): string | undefined {
+	if (!isProviderTest) return undefined;
+	if (readPublicEnv("HOME_DIR", env)?.trim()) return undefined;
+	const localAppData = env.LOCALAPPDATA;
+	if (!localAppData || !isAbsolute(localAppData)) return undefined;
+	return join(localAppData, "ParadevProviderTest", "home");
+}
+
+const providerTestHome = providerTestHomeDir(process.env, IS_PROVIDER_TEST);
+if (providerTestHome) {
+	Object.assign(process.env, publicEnvPair("HOME_DIR", providerTestHome));
+}
 
 const workspace = getWorkspaceName();
 if (workspace && !readPublicEnv("HOME_DIR")?.trim()) {

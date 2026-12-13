@@ -17,6 +17,10 @@ import { collectOpencodeEntries } from "./opencode";
 import type { UsageLogEntry } from "./parse";
 import { parseClaudeLogFile, parseCodexLogFile } from "./parse";
 import { collectPiEntries } from "./pi";
+import {
+	collectProviderHistoryEntries,
+	usageEntryKey,
+} from "./provider-history";
 
 export interface CollectedUsage {
 	entries: UsageLogEntry[];
@@ -30,6 +34,13 @@ export interface CollectUsageOptions {
 	/** Known workspace/project roots — cursor's only way to attribute a cwd
 	 * (its chat dirs are keyed by md5 of the launch cwd). */
 	cwdCandidates?: readonly string[];
+	/** Local history only. Provider entries must never reach the
+	 * leaderboard payload, so this stays off unless the caller opts in. */
+	includeProviders?: boolean;
+	/** App home that holds the provider store. The usage worker runs
+	 * outside the main host, so the caller should pass the resolved home
+	 * instead of relying on the worker thread's environment. */
+	providerHome?: string;
 }
 
 export async function collectUsageEntries(
@@ -38,6 +49,12 @@ export async function collectUsageEntries(
 	options: CollectUsageOptions = {},
 ): Promise<CollectedUsage> {
 	const home = homedir();
+	const providerHistory = options.includeProviders
+		? collectProviderHistoryEntries(
+				{ days, cutoffMs },
+				{ home: options.providerHome },
+			).catch(() => null)
+		: null;
 
 	// Same homes the quota discovery covers: the default locations, any
 	// CLAUDE_CONFIG_DIR entries (comma-list), and auto-discovered profile /
@@ -114,6 +131,9 @@ export async function collectUsageEntries(
 		await parseCodexLogFile(file, cutoffMs, entries, sessionLabels);
 	}
 
+	const providers = providerHistory ? await providerHistory : null;
+	const liveBuiltinAgents = providers?.liveBuiltinAgents ?? new Set<string>();
+
 	// The remaining agents are independent of each other and of the two
 	// above; each contributes into its own array so concurrent pushes can't
 	// interleave, and one agent's failure never takes down the rest.
@@ -142,18 +162,28 @@ export async function collectUsageEntries(
 				collectPiEntries("omp", days, cutoffMs, out, sessionLabels),
 		},
 		{ run: (out: UsageLogEntry[]) => collectFxEntries(cutoffMs, out) },
-		{
-			run: (out: UsageLogEntry[]) =>
-				collectMuseEntries(days, cutoffMs, out, sessionLabels),
-		},
+		...(liveBuiltinAgents.has("muse")
+			? []
+			: [
+					{
+						run: (out: UsageLogEntry[]) =>
+							collectMuseEntries(days, cutoffMs, out, sessionLabels),
+					},
+				]),
 		{
 			run: (out: UsageLogEntry[]) =>
 				Promise.resolve(collectCopilotEntries(cutoffMs, out, sessionLabels)),
 		},
-		{
-			run: (out: UsageLogEntry[]) =>
-				Promise.resolve(collectDevinEntries(cutoffMs, out, sessionLabels)),
-		},
+		...(liveBuiltinAgents.has("devin")
+			? []
+			: [
+					{
+						run: (out: UsageLogEntry[]) =>
+							Promise.resolve(
+								collectDevinEntries(cutoffMs, out, sessionLabels),
+							),
+					},
+				]),
 		...hermesHomes().map((hermesHome) => ({
 			run: (out: UsageLogEntry[]) =>
 				Promise.resolve(
@@ -188,6 +218,22 @@ export async function collectUsageEntries(
 			entries.push(entry);
 		}
 	}
+
+	if (providers && providers.entries.length > 0) {
+		const seen = new Set(entries.map(usageEntryKey));
+		for (const entry of providers.entries) {
+			const key = usageEntryKey(entry);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			entries.push(entry);
+		}
+		for (const [sessionId, label] of providers.sessionLabels) {
+			if (!sessionLabels.has(sessionId)) {
+				sessionLabels.set(sessionId, label);
+			}
+		}
+	}
+	extraScannedFiles += providers?.scannedProviders ?? 0;
 
 	return {
 		entries,

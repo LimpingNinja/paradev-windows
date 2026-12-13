@@ -1,4 +1,5 @@
 import type { UsageAgent } from "../types";
+import { isBuiltinUsageAgent } from "../types";
 import { collectUsageEntries } from "./entries";
 import { type FactoryDay, groupFactoryDays } from "./factory-days";
 import type { UsageLogEntry } from "./parse";
@@ -52,6 +53,7 @@ export function groupEntriesByDay(entries: UsageLogEntry[]): LeaderboardDay[] {
 	const buckets = new Map<string, Bucket>();
 
 	for (const entry of entries) {
+		if (!isBuiltinUsageAgent(entry.agent)) continue;
 		const day = utcDayKey(entry.timestampMs);
 		const key = `${day}|${entry.agent}|${entry.model}`;
 
@@ -112,11 +114,14 @@ export async function computeLeaderboardPayload(
 		days,
 		utcMidnightCutoff(days, now),
 	);
+	const builtinEntries = entries.filter((entry) =>
+		isBuiltinUsageAgent(entry.agent),
+	);
 
 	return {
 		payloadVersion: 2,
 		pricingTableUpdated: PRICING_TABLE_UPDATED,
-		days: groupEntriesByDay(entries),
-		factoryDays: groupFactoryDays(entries, agentPrsByDay),
+		days: groupEntriesByDay(builtinEntries),
+		factoryDays: groupFactoryDays(builtinEntries, agentPrsByDay),
 	};
 }

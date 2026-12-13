@@ -1,5 +1,10 @@
-import { cliChatProviders } from "@superset/chat/core";
+import {
+	chatHarnessForPreset,
+	cliChatProviders,
+	presetForAnyHarness,
+} from "@superset/chat/core";
 import { resolveAgentLaunchPresetId } from "@superset/shared/agent-models";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { asc, eq } from "drizzle-orm";
 import type { HostDb } from "../db";
 import { hostAgentConfigs } from "../db/schema";
@@ -105,6 +110,84 @@ export function agentLaunchEnv(
 	config: Pick<ResolvedHostAgentConfig, "presetId" | "env">,
 ): Record<string, string> {
 	return { ...resolveDefaultAccountEnv(db, config.presetId), ...config.env };
+}
+
+type ChatConfigIdentity = Pick<
+	ResolvedHostAgentConfig,
+	"presetId" | "command"
+>;
+
+export function readyProviderForPreset(
+	providers: readonly ProviderDescriptor[] | undefined,
+	presetId: string,
+): ProviderDescriptor | undefined {
+	return providers?.find(
+		(provider) => provider.id === presetId && provider.state === "ready",
+	);
+}
+
+export function providerForPresetIn(
+	providers: readonly ProviderDescriptor[] | undefined,
+	presetId: string,
+): ProviderDescriptor | undefined {
+	return providers?.find(
+		(provider) => provider.id === presetId && provider.source !== "catalog",
+	);
+}
+
+export function providerForHarnessIn(
+	providers: readonly ProviderDescriptor[] | undefined,
+	harness: string,
+): ProviderDescriptor | undefined {
+	return providers?.find(
+		(provider) =>
+			provider.harness === harness && provider.source !== "catalog",
+	);
+}
+
+export function chatPresetIdForConfig(
+	config: ChatConfigIdentity,
+	providers?: readonly ProviderDescriptor[],
+): string | undefined {
+	const explicit = readyProviderForPreset(providers, config.presetId);
+	if (explicit?.capabilities.includes("chat")) return explicit.id;
+	const legacy = chatLaunchPresetId(config);
+	return chatHarnessForPreset(legacy) ? legacy : undefined;
+}
+
+export function chatHarnessForConfig(
+	config: ChatConfigIdentity,
+	providers?: readonly ProviderDescriptor[],
+): string | undefined {
+	const explicit = readyProviderForPreset(providers, config.presetId);
+	if (explicit?.capabilities.includes("chat")) return explicit.harness;
+	return chatHarnessForPreset(chatLaunchPresetId(config));
+}
+
+export function storedChatHarnessForConfig(
+	config: ChatConfigIdentity,
+	providers?: readonly ProviderDescriptor[],
+): string | undefined {
+	const explicit = providerForPresetIn(providers, config.presetId);
+	if (explicit?.capabilities.includes("chat")) return explicit.harness;
+	return chatHarnessForPreset(chatLaunchPresetId(config));
+}
+
+export function presetIdForChatHarness(
+	harness: string,
+	providers?: readonly ProviderDescriptor[],
+): string | undefined {
+	return providerForHarnessIn(providers, harness)?.id ??
+		presetForAnyHarness(harness);
+}
+
+export function configMatchesChatPreset(
+	config: ChatConfigIdentity,
+	presetId: string,
+	providers?: readonly ProviderDescriptor[],
+): boolean {
+	if (config.presetId === presetId) return true;
+	return chatPresetIdForConfig(config, providers) === presetId;
 }
 
 export function chatLaunchPresetId(

@@ -12,7 +12,7 @@ import {
 import { QuotaWindowRow } from "renderer/components/QuotaWindowRow";
 import type { CliUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
 import { CLI_QUOTA_LABELS } from "renderer/utils/usage/cliQuotaProviders";
-import { QUOTA_AGENT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
+import { quotaAgentLabel } from "renderer/utils/usage/quotaAgentLabels";
 import {
 	type QuotaMeterTone,
 	quotaMeterTone,
@@ -36,18 +36,21 @@ const RING_STROKE_CLASS: Record<QuotaMeterTone, string> = {
 
 export function RailUsageRing({
 	entry,
+	label: labelOverride,
 	onOpen,
 }: {
 	entry:
 		| RailUsageEntry
 		| { account: CliUsageAccount; rings: CliUsageAccount["windows"] };
+	label?: string;
 	onOpen: () => void;
 }) {
 	const { t } = useLingui();
 	const isDark = useIsDarkTheme();
 	const { account, rings } = entry;
 	const label =
-		QUOTA_AGENT_LABELS[account.agent as keyof typeof QUOTA_AGENT_LABELS] ??
+		labelOverride ??
+		quotaAgentLabel(account.agent) ??
 		CLI_QUOTA_LABELS[account.agent] ??
 		account.agent;
 	const accountName =

@@ -1009,6 +1009,7 @@ export function usePaneRegistry({
 					renderPane: (ctx: RendererContext<PaneViewerData>) => (
 						<ChatPane
 							ctx={ctx}
+							linkedStores={linkedStores}
 							onOpenDiff={onOpenDiff}
 							onOpenFile={onOpenFile}
 							onRevealPath={onRevealPath}

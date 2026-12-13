@@ -26,3 +26,31 @@ export function isCliQuotaAgent(
 ): boolean {
 	return cliQuotaProvider(agent, providers) !== undefined;
 }
+
+export type QuotaDescriptor = {
+	id: string;
+	harness: string;
+	label: string;
+	capabilities: readonly string[];
+	state: string;
+	signInCommand?: string;
+};
+
+export function dynamicCliQuotaProviders(
+	descriptors: readonly QuotaDescriptor[],
+	base: readonly CliQuotaProvider[] = CLI_QUOTA_PROVIDERS,
+): CliQuotaProvider[] {
+	const merged = [...base];
+	for (const descriptor of descriptors) {
+		if (!descriptor.capabilities.includes("quota")) continue;
+		for (const agent of [descriptor.id, descriptor.harness]) {
+			if (agent && !merged.some((provider) => provider.agent === agent))
+				merged.push({
+					agent,
+					label: descriptor.label,
+					signInCommand: descriptor.signInCommand,
+				});
+		}
+	}
+	return merged;
+}

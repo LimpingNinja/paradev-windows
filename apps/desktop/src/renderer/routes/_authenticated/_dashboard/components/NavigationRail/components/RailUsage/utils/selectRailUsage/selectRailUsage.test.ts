@@ -86,6 +86,29 @@ describe("selectRailUsage", () => {
 		]);
 	});
 
+	it("shows unknown provider logins after the known order", () => {
+		const entries = selectRailUsage([
+			account({ agent: "acme", accountKey: "acme-1" }),
+			account({}),
+		]);
+		expect(entries.map((entry) => entry.account.agent)).toEqual([
+			"claude",
+			"acme",
+		]);
+	});
+
+	it("honours a dynamic descriptor order", () => {
+		const entries = selectRailUsage(
+			[account({ agent: "acme" }), account({})],
+			null,
+			["acme", "claude"],
+		);
+		expect(entries.map((entry) => entry.account.agent)).toEqual([
+			"acme",
+			"claude",
+		]);
+	});
+
 	it("shows pdev after the other logins, and not when it has no limit", () => {
 		const pdev = {
 			agent: "pdev" as const,

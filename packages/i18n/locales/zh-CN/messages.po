@@ -140,6 +140,10 @@ msgstr "{0, plural, other {已关闭 # 个聊天}}"
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, other {# 个聊天未能移动。打开后重试。}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, other {# 个聊天需要处理}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {已附上#条评论} other {已附上#条评论}}"
@@ -523,9 +527,17 @@ msgstr "{0}运行的主机服务是{1} — 此应用需要{2}或更新版本。�
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} 已在本机设置，但未在你的账户中设置"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} 已暂存到此主机，但尚未运行。请在提供方市场中批准它以安装。安装后，其配额、模型和权限详情将显示在此处。"
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0} 正在处理"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0}目前在此主机上不可用"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -565,6 +577,10 @@ msgstr "自有账户 {0}，公司密钥 {1}，Paradev 支付 {2}"
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "{0}选项"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} 或更新版本"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1166,6 +1182,9 @@ msgstr "{kindLabel}主题"
 msgid "{label} access to {pluginName}"
 msgstr "{label} 对 {pluginName} 的访问权限"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label} 目前无法在此主机上使用。此聊天仍可阅读，新消息会等待它恢复。"
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "{label} 已用配额：{summary}。打开用量设置"
 
@@ -1601,6 +1620,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor} 当前正在限制下载。请稍等片刻后重试。"
+
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, other {# 条提示词已保存并在等待。}}"
 
 msgid "{waiting} Waiting"
 msgstr "{waiting}人等待"
@@ -2052,8 +2074,14 @@ msgstr "你添加的人的访问权限"
 msgid "Access for this person"
 msgstr "此人的访问权限"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "访问权限限制了主机传递给提供方的内容。Worker 是此主机上受信任的代码，因此这不是操作系统沙箱。"
+
 msgid "Access the page debugger backend"
 msgstr "访问网页调试程序后端"
+
+msgid "Access this provider declares"
+msgstr "此提供方声明的访问权限"
 
 msgid "Access your email address"
 msgstr "访问你的邮箱地址"
@@ -2250,6 +2278,9 @@ msgstr "添加附件"
 msgid "Add back"
 msgstr "加回"
 
+msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
+msgstr "将聊天提供方添加到运行智能体的主机。每次安装都需要在该主机上获得你的批准。"
+
 msgid "Add command"
 msgstr "添加命令"
 
@@ -2328,6 +2359,9 @@ msgstr "从文件夹添加项目..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "添加提示词，例如：在$sentry中查找崩溃"
+
+msgid "Add providers from a catalog"
+msgstr "从目录添加提供方"
 
 msgid "Add rate limits to the public API"
 msgstr "为公共 API 添加速率限制"
@@ -3647,6 +3681,9 @@ msgstr "可在云工作区中使用"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "可用的插件会显示在各角色的插件页面上。已安装的插件会为该角色的所有人安装，他们可以停用但不能移除。"
 
+msgid "Available to install"
+msgstr "可安装"
+
 msgid "Available when the agent is idle."
 msgstr "智能体空闲时可用。"
 
@@ -3685,6 +3722,9 @@ msgstr "返回"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "返回"
+
+msgid "Back to {parent}"
+msgstr "返回 {parent}"
 
 msgid "Back to {parentTitle}"
 msgstr "返回 {parentTitle}"
@@ -4066,8 +4106,14 @@ msgstr "做了插件？在这里提交。"
 msgid "Built in Paradev"
 msgstr "在 Paradev 中构建"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "内置于 Paradev。在智能体列表中管理其配置文件。"
+
 msgid "Built to be driven by agents"
 msgstr "为智能体驱动而生"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "内置和已安装的提供方会显示在这里。如果此主机尚不提供可下载的提供方，你列表中的现有智能体仍可照常工作。"
 
 msgid "builtin"
 msgstr "内置"
@@ -4347,6 +4393,9 @@ msgstr "招聘"
 
 msgid "Carousel"
 msgstr "轮播"
+
+msgid "Catalog expires:"
+msgstr "目录过期时间:"
 
 msgid "Category"
 msgstr "分类"
@@ -4703,6 +4752,15 @@ msgstr "选择一个项目以搜索其议题"
 
 msgid "Choose a project to search its pull requests"
 msgstr "选择一个项目以搜索其拉取请求"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "从这台计算机上选择一个提供方包文件。无需网络。主机会验证该包并准确显示将暂存的内容，而且在它运行前仍须经你批准其访问权限。"
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "选择一个文件名以 .pack.json 结尾的提供方包文件。"
+
+msgid "Choose a provider pack file."
+msgstr "选择一个提供方包文件。"
 
 msgid "Choose a section."
 msgstr "选择一个分区。"
@@ -5857,6 +5915,7 @@ msgid "Continue update"
 msgstr "继续更新"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "使用{0}继续"
 
@@ -6857,6 +6916,9 @@ msgstr "无法取消暂存文件"
 msgid "Couldn't update pull request"
 msgstr "无法更新拉取请求"
 
+msgid "Couldn't update that setting"
+msgstr "无法更新该设置"
+
 msgid "Couldn't update the Chat setting"
 msgstr "无法更新聊天设置"
 
@@ -7232,6 +7294,9 @@ msgstr "当前"
 
 msgid "Current access"
 msgstr "当前访问权限"
+
+msgid "Current host"
+msgstr "当前主机"
 
 msgid "Current level"
 msgstr "当前等级"
@@ -7895,6 +7960,9 @@ msgstr "在新标签页看差异"
 msgid "Diff opens when the workspace wakes up"
 msgstr "工作区唤醒后将打开差异"
 
+msgid "Digest"
+msgstr "摘要"
+
 msgid "Digital Product Designer"
 msgstr "数字产品设计师"
 
@@ -7918,6 +7986,9 @@ msgstr "已停用"
 
 msgid "Disabled in agent config"
 msgstr "已在智能体配置中停用"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "已在此主机上禁用。现有聊天仍可阅读，但在你启用它之前，无法使用此提供方开始新聊天。"
 
 msgid "Disabled toggle"
 msgstr "禁用的切换控件"
@@ -7955,6 +8026,9 @@ msgstr "放弃对“{discardBasename}”的更改？"
 
 msgid "Discard changes?"
 msgstr "放弃更改？"
+
+msgid "Discard chat"
+msgstr "放弃聊天"
 
 msgid "Discard recording"
 msgstr "放弃录音"
@@ -8573,8 +8647,14 @@ msgstr "正在结束通话"
 msgid "Ensure no regression"
 msgstr "确保没有回归"
 
+msgid "Enter a catalog address."
+msgstr "输入目录地址。"
+
 msgid "Enter a command."
 msgstr "请输入命令。"
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "输入完整的目录地址，例如 https://example.com/catalog.json。"
 
 msgid "Enter a full email address"
 msgstr "请输入完整的邮箱地址"
@@ -8590,6 +8670,9 @@ msgstr "请输入{hostName}上的路径"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "请输入 1 到 65535 之间的端口。"
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "输入已签名的 HTTPS 目录地址，查看其中已验证的提供方。查看目录不会安装任何内容，也不意味着信任其发布者。暂存只是将已验证的包下载到此主机，并且在它运行前仍须经你批准其访问权限。"
 
 msgid "Enter a URL into the search bar above."
 msgstr "在上方的搜索栏中输入URL。"
@@ -9356,6 +9439,9 @@ msgstr "更新logo失败"
 
 msgid "Failed to update name"
 msgstr "更新姓名失败"
+
+msgid "Failed to update provider"
+msgstr "更新提供方失败"
 
 msgid "Failed to update role"
 msgstr "更新角色失败"
@@ -10725,6 +10811,9 @@ msgstr "我可以在咖啡馆喝咖啡，工作也一直在推进。"
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "我带着一个想法开始晨间散步，结束时就有了一个拉取请求。"
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "我信任此发布者，并理解此提供方将凭借上述访问权限在此主机上运行代码。"
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "我在{company}排行榜上排第{rank}名，智能体用量{tokens}个token。"
 
@@ -10860,6 +10949,9 @@ msgstr "从文件导入"
 
 msgid "Import from v1"
 msgstr "从v1导入"
+
+msgid "Import provider package"
+msgstr "导入提供方包"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "导入会在当前提交上为工作树创建一个新分支，使其可以迁移。你的文件不会改变。"
@@ -11073,12 +11165,18 @@ msgstr "来自Paradev团队的洞见，关于并行编码智能体与开发者�
 msgid "Inspect branches and run SQL"
 msgstr "查看分支并运行 SQL"
 
+msgid "Inspect catalog"
+msgstr "查看目录"
+
 msgid "Inspect tables and apply migrations"
 msgstr "查看表并应用迁移"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "正在检查{0}"
+
+msgid "Inspecting..."
+msgstr "查看中..."
 
 msgid "Install"
 msgstr "安装"
@@ -11155,6 +11253,10 @@ msgstr "安装更新。会话会继续运行"
 msgid "Install them in any coding agent:"
 msgstr "在任意编程智能体中安装："
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "安装版本 {0}"
+
 msgid "Install with winget"
 msgstr "使用 winget 安装"
 
@@ -11191,6 +11293,9 @@ msgstr "已通过其他方式安装？请点击重新检查。"
 
 msgid "Installed on {appAccountLogin}"
 msgstr "已安装在 {appAccountLogin}"
+
+msgid "Installed or custom provider profile"
+msgstr "已安装或自定义提供方配置文件"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11609,6 +11714,9 @@ msgstr "继续等待"
 
 msgid "Keep working"
 msgstr "继续工作"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "让聊天保持暂停可保存其排队的提示词，这样下次打开 Paradev 时可以再次提供。"
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "已保留新文件，它在创建后发生了更改"
@@ -12977,6 +13085,9 @@ msgstr "模型"
 msgid "Models used"
 msgstr "使用的模型"
 
+msgid "Models:"
+msgstr "模型:"
+
 msgid "Moderate reasoning effort"
 msgstr "适中的推理投入"
 
@@ -13551,7 +13662,7 @@ msgstr "夜间审计"
 msgid "No"
 msgstr "否"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "此主机上没有{0}登录。登录后用量会显示在这里。"
 
@@ -13810,6 +13921,9 @@ msgstr "无历史记录"
 msgid "No history yet"
 msgstr "暂无历史"
 
+msgid "No host connected"
+msgstr "未连接主机"
+
 msgid "No host is available for this port"
 msgstr "此端口没有可用的主机"
 
@@ -13824,6 +13938,9 @@ msgstr "无图标"
 
 msgid "No icons match."
 msgstr "没有匹配的图标。"
+
+msgid "No install action is available for this provider on this host."
+msgstr "此主机上没有可用于此提供方的安装操作。"
 
 msgid "No installed agent can be opened as a chat"
 msgstr "没有已安装的智能体可以作为聊天打开"
@@ -14063,8 +14180,17 @@ msgstr "过去 30 天内没有删除任何项目。"
 msgid "No projects yet."
 msgstr "暂无项目。"
 
+msgid "No prompts are waiting."
+msgstr "没有正在等待的提示词。"
+
 msgid "No prompts found."
 msgstr "未找到提示词。"
+
+msgid "No providers match \"{query}\"."
+msgstr "没有提供方与\"{query}\"匹配。"
+
+msgid "No providers on this host yet"
+msgstr "此主机上尚无提供方"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "暂无公开的智能体配置。此页面已为将来的智能体配置列表准备就绪。"
@@ -14388,6 +14514,9 @@ msgstr "你还没有审查"
 msgid "Not sent"
 msgstr "未发送"
 
+msgid "Not set"
+msgstr "未设置"
+
 msgid "not set up"
 msgstr "未设置"
 
@@ -14457,6 +14586,12 @@ msgstr "暂无可打开的内容。请先发送一条消息。"
 
 msgid "Nothing was missed"
 msgstr "没有错过的运行"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "没有任何内容被暂存，且未信任其发布者。"
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "没有任何内容被暂存，且未信任此发布者。"
 
 msgid "Nothing yet."
 msgstr "暂无内容。"
@@ -14589,6 +14724,9 @@ msgstr "收到审查请求时"
 msgid "on the board"
 msgstr "在榜上"
 
+msgid "On this host"
+msgstr "在此主机上"
+
 msgid "On this pace"
 msgstr "按此速度"
 
@@ -14669,6 +14807,12 @@ msgstr "当前在线"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "只有 {organizationName} 的管理员可以邀请新成员"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "只有此主机上的本地管理用户才能从目录添加提供方。你仍可查看下方的提供方。"
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "只有此主机上的本地管理用户才能导入提供方包。你仍可查看下方的提供方。"
 
 msgid "Only an organization owner can change the plan."
 msgstr "只有组织所有者才能更改方案。"
@@ -14850,6 +14994,9 @@ msgstr "打开{displayName}"
 
 msgid "Open {filePath}"
 msgstr "打开{filePath}"
+
+msgid "Open {name}"
+msgstr "打开 {name}"
 
 msgid "Open {parentLabel}"
 msgstr "打开 {parentLabel}"
@@ -15154,6 +15301,9 @@ msgstr "打开项目"
 
 msgid "Open Projects"
 msgstr "打开项目"
+
+msgid "Open Provider Marketplace"
+msgstr "打开提供方市场"
 
 msgid "Open pull request"
 msgstr "打开拉取请求"
@@ -15571,6 +15721,9 @@ msgstr "持有所有PTY会话，并在应用重启后继续存活。"
 msgid "Package"
 msgstr "包裹"
 
+msgid "Package digest"
+msgstr "包摘要"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · 组件清单"
 
@@ -15712,6 +15865,9 @@ msgstr "Paradev 无法迁移你的部分 v1 项目或工作区。打开导入器
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradev无法完成登录。请重试。"
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradev 无法确认最后一条提示词是否已送达智能体。"
+
 msgid "Paradev CPU"
 msgstr "Paradev CPU"
 
@@ -15726,6 +15882,9 @@ msgstr "Paradev设计系统"
 
 msgid "Paradev desktop app"
 msgstr "Paradev 桌面应用"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradev 并不提供此智能体，因此它没有内置默认值。此配置文件由此主机存储，你可以在此处编辑其启动设置。"
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev 没有读取“{name}”的权限。"
@@ -15894,6 +16053,9 @@ msgstr "每位开发者的并行会话数每七个月翻倍，在 2026 年 8 月
 
 msgid "Parameters"
 msgstr "参数"
+
+msgid "Parent chat"
+msgstr "父级聊天"
 
 msgid "Parent directory"
 msgstr "父目录"
@@ -16739,6 +16901,24 @@ msgstr "属性"
 msgid "Provide either id or slug"
 msgstr "请提供id或slug"
 
+msgid "Provider"
+msgstr "提供方"
+
+msgid "Provider Marketplace"
+msgstr "提供方市场"
+
+msgid "Provider Marketplace is not available on this host yet"
+msgstr "提供方市场在此主机上尚不可用"
+
+msgid "Provider not installed on this host"
+msgstr "此主机上未安装提供方"
+
+msgid "Provider package file (.pack.json)"
+msgstr "提供方包文件 (.pack.json)"
+
+msgid "Provider updated"
+msgstr "提供方已更新"
+
 msgctxt "cloud workspace status"
 msgid "Provisioning"
 msgstr "正在准备"
@@ -16780,6 +16960,9 @@ msgstr "已发布页面"
 
 msgid "Published version 1."
 msgstr "已发布版本 1。"
+
+msgid "Publisher"
+msgstr "发布者"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "会公开你的token数量和模型名称，绝不会公开仓库名、文件路径或提示词。你可以随时退出，退出会删除你发布过的所有内容。"
@@ -17438,6 +17621,10 @@ msgstr "在该智能体的全局配置中注册生命周期钩子，以便Parade
 msgid "Reinstall {name}"
 msgstr "重新安装 {name}"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "重新安装版本 {0}"
+
 msgid "Related comparisons"
 msgstr "相关对比"
 
@@ -17921,6 +18108,9 @@ msgstr "必填"
 
 msgid "Required"
 msgstr "必填"
+
+msgid "Required program"
+msgstr "所需的程序"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "所需版本：{minimumVersion}+"
@@ -18436,6 +18626,10 @@ msgstr "角色已更新"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "把智能体会话回滚到任意检查点，对话和文件改动一起回退。"
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "回滚到 {0}"
 
 msgid "Rotate"
 msgstr "旋转"
@@ -19017,6 +19211,12 @@ msgstr "搜索项目..."
 msgid "Search projects…"
 msgstr "搜索项目…"
 
+msgid "Search providers"
+msgstr "搜索提供方"
+
+msgid "Search providers..."
+msgstr "搜索提供方..."
+
 msgid "Search pull requests"
 msgstr "搜索拉取请求"
 
@@ -19366,6 +19566,12 @@ msgstr "自托管"
 msgid "Send"
 msgstr "发送"
 
+msgid "Send again"
+msgstr "再次发送"
+
+msgid "Send again…"
+msgstr "再次发送…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "发送加入{organizationName}的邀请。48小时后过期。"
 
@@ -19428,6 +19634,9 @@ msgstr "正在发送消息"
 
 msgid "Sending a message to {what}"
 msgstr "正在向 {what} 发送消息"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "再次发送可能会让同一条提示词运行两次，因为 Paradev 无法判断第一次发送是否已送达。"
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20024,6 +20233,9 @@ msgstr "请重新登录以使用语音输入"
 msgid "Sign in as Local Admin (dev)"
 msgstr "以本地管理员身份登录（开发）"
 
+msgid "Sign in on that machine with"
+msgstr "在那台机器上用此命令登录："
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "登录一次，Paradev 会保持连接。"
 
@@ -20146,6 +20358,9 @@ msgstr "注册完成率"
 
 msgid "Sign-up steps"
 msgstr "注册步骤"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "已签名的目录地址 (HTTPS)"
 
 msgid "signed in"
 msgstr "已登录"
@@ -20364,6 +20579,9 @@ msgstr "SOC 2 Type II报告"
 
 msgid "Some chat history could not be loaded."
 msgstr "部分聊天历史无法加载。"
+
+msgid "Some chats could not resume"
+msgstr "某些聊天无法恢复"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "部分文件的类型不被允许，未添加。"
@@ -20605,14 +20823,39 @@ msgstr "堆叠"
 msgid "Staff Software Engineer, Vori"
 msgstr "Staff 软件工程师，Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "暂存 {0} 版本 {1}"
+
 msgid "Stage all"
 msgstr "全部暂存"
 
 msgid "Stage file"
 msgstr "暂存文件"
 
+msgid "Stage this pack"
+msgstr "暂存此包"
+
+msgid "Stage this version"
+msgstr "暂存此版本"
+
 msgid "Staged"
 msgstr "已暂存"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "已暂存到此主机。它尚未激活，请在下方找到它并批准其访问权限以安装。"
+
+msgid "Staged versions on this host"
+msgstr "已在此主机暂存的版本"
+
+msgid "Staged, not installed yet"
+msgstr "已暂存，尚未安装"
+
+msgid "Staging..."
+msgstr "暂存中..."
 
 msgid "Standard action strip for pane headers"
 msgstr "面板标题栏的标准操作条"
@@ -20966,6 +21209,9 @@ msgstr "结构化进度：思维链、任务、计划"
 
 msgid "Subagent"
 msgstr "子智能体"
+
+msgid "Subagent chat"
+msgstr "子智能体聊天"
 
 msgid "Subagents"
 msgstr "子智能体"
@@ -21335,6 +21581,9 @@ msgstr "目标日期"
 msgid "Target host is offline"
 msgstr "目标主机已离线"
 
+msgid "Target version"
+msgstr "目标版本"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostId与该工作区的主机不匹配"
 
@@ -21451,6 +21700,9 @@ msgstr "终端"
 
 msgid "Terminal"
 msgstr "终端"
+
+msgid "Terminal agent"
+msgstr "终端智能体"
 
 msgid "Terminal agent launch configuration"
 msgstr "终端智能体启动配置"
@@ -21591,8 +21843,14 @@ msgstr "该插件来源不存在"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "这次运行会被错过，且不会重试。之后可用“立即运行”启动它。"
 
+msgid "That setting was not applied"
+msgstr "该设置未应用"
+
 msgid "The 2026 bet"
 msgstr "2026年的赌注"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "此聊天使用的账户或智能体配置文件已不可用。请将其恢复或重新登录，然后重试。"
 
 msgid "the active organization"
 msgstr "当前组织"
@@ -21617,6 +21875,9 @@ msgstr "智能体复制该对话，分支在新标签页中打开"
 
 msgid "The agent crashed"
 msgstr "智能体崩溃了"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "此聊天的智能体在此主机上不可用。请安装或重新启用其提供方，然后重试。"
 
 msgid "The agent is signed out"
 msgstr "智能体已退出登录"
@@ -21686,6 +21947,9 @@ msgstr "变更立即生效。您只需支付本期剩余时间的差价。"
 
 msgid "The chat gets a reminder then"
 msgstr "聊天会在那时收到提醒"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "此智能体的聊天提供方未安装在此主机上，因此其配额、模型和权限详情未显示。此配置文件及其现有聊天仍保留在此处，你仍可编辑其启动设置。"
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "聊天保持不变。自本轮以来被任何人编辑过的文件将保持不动并列出。"
@@ -21831,6 +22095,9 @@ msgstr "支持我们团队的基金和天使投资人。"
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "主机以 {0} 而非 {targetVersion} 恢复。"
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "主机会在显示任何条目之前检查目录签名。未受信任的发布者会被拒绝，且永远不会从此屏幕获得信任。"
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "主机未在十五分钟内恢复。"
@@ -22008,6 +22275,9 @@ msgstr "恢复期已结束。请联系support@paradev.com。"
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "远程分支已分叉。请先拉取再继续。"
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "无法确认重新打开的窗格就是此聊天。请打开聊天，然后重试。"
+
 msgid "The request failed."
 msgstr "请求失败。"
 
@@ -22149,11 +22419,17 @@ msgstr "磁盘空间不足，无法安装 {name}。请释放一些空间后重�
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "它们通过基础分支相连，因此每一个都会合并到它下面的那一个。GitHub 堆栈可一步合并全部。"
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Paradev 关闭时这些聊天尚未结束，且需要修复问题才能继续。"
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "这些文件夹中仍有你的文件，但没有自动迁移到新版 Paradev。"
 
 msgid "These ports are still in use"
 msgstr "这些端口仍在使用中"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "这些版本已经下载并通过验证，但在你批准它们访问之前，不会运行。"
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "它们使用你已有的订阅和密钥运行。"
@@ -22200,6 +22476,9 @@ msgstr "所选设备上已不存在这个智能体（它的智能体可能被重
 msgid "This agent only shows chats saved in Paradev."
 msgstr "此智能体仅显示保存在 Paradev 中的聊天。"
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "此智能体在此主机的终端中运行。它在此处没有聊天提供方，因此配额、模型和权限详情不可用。"
+
 msgid "This also:"
 msgstr "同时还会："
 
@@ -22234,6 +22513,15 @@ msgstr "此构建没有可恢复的快照"
 msgid "This cannot be undone."
 msgstr "此操作无法撤销。"
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "无法验证此目录。请检查地址再试一次。"
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "此目录已过期，因此无法暂存其中的版本。请改查当前目录。"
+
+msgid "This catalog was not accepted"
+msgstr "此目录未被接受"
+
 msgid "This channel is archived"
 msgstr "此频道已归档"
 
@@ -22260,6 +22548,9 @@ msgstr "由于对话已在终端中继续，此聊天已停止。"
 
 msgid "This chat was stopped."
 msgstr "此聊天已停止。"
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "此聊天不会再被提供，其已保存的提示词也不会发送。"
 
 msgid "This chat's rules"
 msgstr "这个聊天的规则"
@@ -22335,6 +22626,9 @@ msgstr "此环境的当前构建没有用于新工作区的模板。请在环境
 msgid "this file"
 msgstr "该文件"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "无法验证此文件是否为提供方包。请检查文件再试一次。"
+
 msgid "This file is empty or was deleted."
 msgstr "这个文件为空或已被删除。"
 
@@ -22343,6 +22637,15 @@ msgstr "这个GitHub安装已连接到另一个Paradev组织。请先在那里�
 
 msgid "This host"
 msgstr "此主机"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "此主机尚未支持目录暂存。请更新主机，以便用此方法添加提供方。你现有的智能体仍可照常工作。"
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
+msgstr "此主机尚未支持可下载的提供方。更新主机后即可使用提供方市场。"
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "此主机尚未支持导入提供方包。请更新主机，以便用此方法添加提供方。你现有的智能体仍可照常工作。"
 
 msgid "This host has not reported a version yet."
 msgstr "此主机尚未报告版本。"
@@ -22370,6 +22673,15 @@ msgstr "这比平时耗时更久。会话可能已经就绪。重新加载即可
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "这比平时耗时更久。工作区可能已经就绪。重新加载即可接上。"
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "这就是你将返回到的实际版本。它的发布者、包和访问权限如下所示，可能与你现在运行的版本不同。"
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "这是你的智能体设置所使用的主机。提供方只能安装到此主机。"
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "这是你的智能体设置所使用的主机。你可以查看提供方，但只有此主机的所有者才能安装或更改它们。"
 
 msgid "This issue link is invalid."
 msgstr "此议题链接无效。"
@@ -22431,6 +22743,21 @@ msgstr "此组织已关联到另一个 AWS Marketplace 订阅。"
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "此组织使用的是免费版。{appName} Mobile面向使用专业版的组织开放。"
 
+msgid "This pack could not be staged. Try again."
+msgstr "无法暂存此包。请重试。"
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "此包大小超过 {MAX_PACK_FILE_BYTES} 字节，因此无法在此处导入。"
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "此包未签名。我信任此发布者，并理解此提供方将凭借上述访问权限在此主机上运行代码。"
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "此包由一个此主机已经信任的发布者密钥签名。"
+
+msgid "This pack was not accepted"
+msgstr "此包未被接受"
+
 msgid "This page could not be loaded"
 msgstr "无法加载这个页面"
 
@@ -22491,6 +22818,33 @@ msgstr "此项目仍在使用旧的 config.json。它仍可正常工作；转换
 msgid "This project's host is offline"
 msgstr "此项目的主机已离线"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "此提供方在你查看期间发生了变更，因此未应用任何更改。列表已刷新，请在重试前查看当前版本。"
+
+msgid "This provider declares no extra access."
+msgstr "此提供方未声明额外的访问权限。"
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
+msgstr "此提供方已在此主机上禁用。现有聊天仍可阅读，但必须先在提供方市场中启用它，才能开始新聊天。"
+
+msgid "This provider is installed and ready on this host."
+msgstr "此提供方已安装在此主机上，准备就绪。"
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "此提供方在此主机上不可用。你仍可编辑此配置文件并阅读现有聊天。"
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "此提供方与此主机不兼容。你仍可编辑此配置文件并阅读现有聊天。"
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
+msgstr "此提供方已暂存到此主机，但尚未运行。请在提供方市场中批准它以安装。"
+
+msgid "This provider needs sign-in on this host."
+msgstr "此提供方需要在此主机上登录。"
+
+msgid "This publisher is not trusted on this host"
+msgstr "此主机不信任此发布者"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "没有可用于处理此拉取请求的 GitHub 访问权限。"
 
@@ -22532,6 +22886,9 @@ msgstr "此计划无效。"
 
 msgid "This screen doesn't exist"
 msgstr "此页面不存在"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "此屏幕从不信任新的发布者，因此此包无法在此处暂存。"
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "这个Slack工作区已被{owner}连接。请让对方先断开连接。"
@@ -22589,6 +22946,12 @@ msgstr "此用户在此设备上运行主机服务，无法被移除。"
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "此用户在此设备上运行主机服务，必须保持所有者身份。"
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "此已验证的目录没有可暂存的提供方版本。"
+
+msgid "This version could not be staged. Try again."
+msgstr "无法暂存此版本。请重试。"
 
 msgid "This view hit an error"
 msgstr "此视图出错了"
@@ -22732,6 +23095,9 @@ msgstr "要恢复与智能体的对话，请在其文件夹中运行："
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "要恢复其他与智能体的对话，请在其文件夹中运行："
+
+msgid "To sign in, run this on the host:"
+msgstr "若要登录，请在主机上运行此命令:"
 
 msgid "Toast (Sonner)"
 msgstr "Toast（Sonner）"
@@ -23411,6 +23777,10 @@ msgstr "已是最新"
 msgid "Update"
 msgstr "更新"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "{0} 更新可用"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "请在这台机器上更新{appName}以附加文件"
 
@@ -23495,6 +23865,11 @@ msgstr "更新此主机以向子智能体发送消息。你的文本已放回主
 
 msgid "Update this host to move subagents to the background"
 msgstr "请更新此主机以将子智能体移到后台"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "更新至 {0}"
 
 msgid "Updated"
 msgstr "已更新"
@@ -23652,6 +24027,9 @@ msgstr "使用相对于工作区的路径或绝对路径文件夹。"
 msgid "Use an API key"
 msgstr "使用 API 密钥"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "使用HTTPS目录地址。不允许使用纯HTTP。"
+
 msgid "Use another account to connect {connectorName}"
 msgstr "使用其他账号连接 {connectorName}"
 
@@ -23794,11 +24172,17 @@ msgstr "值"
 msgid "Variables"
 msgstr "变量"
 
+msgid "Vendor program"
+msgstr "供应商程序"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway 拒绝了此密钥。"
 
 msgid "Verification code"
 msgstr "验证码"
+
+msgid "Verified publisher:"
+msgstr "经验证的发布者:"
 
 msgid "Verified through sign-in"
 msgstr "通过登录验证"
@@ -23811,6 +24195,12 @@ msgstr "核实这里"
 
 msgid "Verify your identity"
 msgstr "验证你的身份"
+
+msgid "Verifying pack..."
+msgstr "正在验证包..."
+
+msgid "version"
+msgstr "版本"
 
 msgid "Version"
 msgstr "版本"
@@ -24061,6 +24451,9 @@ msgstr "警告"
 msgid "Warning occurred."
 msgstr "出现了警告。"
 
+msgid "Was mid-turn. "
+msgstr "在回合中间。"
+
 msgid "Watch a design review go from comment to new version."
 msgstr "看一次设计评审如何从评论变成新版本。"
 
@@ -24250,6 +24643,9 @@ msgstr "什么是 Paradev？"
 
 msgid "What is wrong?"
 msgstr "哪里有问题？"
+
+msgid "What it can do"
+msgstr "其功能"
 
 msgid "What it can use as you."
 msgstr "它可以以你的身份使用的内容。"
@@ -24807,6 +25203,9 @@ msgstr "在与我们交流之前，你就能看到我们是如何工作的。"
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "你仍然可以克隆公开仓库。私有仓库和拉取请求需要连接 GitHub。你可以稍后在“设置 → Git与worktree”中连接。"
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "你可以在这里查看提供方。请从运行此主机的机器上安装和更改它们。"
+
 msgid "You can view this page but not change it"
 msgstr "你可以查看此页面，但不能更改"
 
@@ -24972,6 +25371,9 @@ msgstr "下载会自动开始。"
 
 msgid "Your email (optional)"
 msgstr "你的邮箱（选填）"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "你现有的智能体仍可照常工作。使用智能体列表按常规方式添加、编辑和移除智能体。"
 
 msgid "Your first agent"
 msgstr "你的第一个智能体"

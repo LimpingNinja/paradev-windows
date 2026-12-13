@@ -140,6 +140,10 @@ msgstr "{0, plural, one {# czat zamknięty} few {# czaty zamknięte} many {# cza
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, one {Nie udało się przenieść # czatu. Otwórz go, aby spróbować ponownie.} few {Nie udało się przenieść # czatów. Otwórz je, aby spróbować ponownie.} many {Nie udało się przenieść # czatów. Otwórz je, aby spróbować ponownie.} other {Nie udało się przenieść # czatu. Otwórz je, aby spróbować ponownie.}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, one {# czat wymaga uwagi} few {# czaty wymagają uwagi} many {# czatów wymaga uwagi} other {# czatu wymaga uwagi}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {Dołączono # komentarz} few {Dołączono # komentarze} many {Dołączono # komentarzy} other {Dołączono # komentarza}}"
@@ -523,9 +527,17 @@ msgstr "{0} ma usługę hosta w wersji {1} — ta aplikacja wymaga {2} lub nowsz
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} jest skonfigurowany na tym komputerze, ale nie na Twoim koncie"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} jest przygotowany na tym hoście, ale jeszcze nie działa. Zatwierdź go w Marketplace dostawców, aby go zainstalować. Jego szczegóły dotyczące limitu, modelu i uprawnień pojawią się tutaj po instalacji."
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0} nad tym pracuje"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0} nie jest teraz dostępny na tym hoście"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -565,6 +577,10 @@ msgstr "{0} na własnych kontach, {1} na kluczach firmowych, {2} opłacone przez
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "Opcje {0}"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} lub nowsza"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1166,6 +1182,9 @@ msgstr "Motyw {kindLabel}"
 msgid "{label} access to {pluginName}"
 msgstr "Dostęp roli {label} do {pluginName}"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label} nie jest teraz dostępny na tym hoście. Ten czat pozostaje czytelny, a nowe wiadomości poczekają na jego powrót."
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "Wykorzystany limit {label}: {summary}. Otwórz ustawienia użycia"
 
@@ -1601,6 +1620,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor} ogranicza teraz pobieranie. Odczekaj minutę i spróbuj ponownie."
+
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, one {# prompt jest zapisany i czeka.} few {# prompty są zapisane i czekają.} many {# promptów jest zapisanych i czeka.} other {# promptu jest zapisane i czeka.}}"
 
 msgid "{waiting} Waiting"
 msgstr "{waiting} oczekuje"
@@ -2052,8 +2074,14 @@ msgstr "Dostęp dla dodawanych osób"
 msgid "Access for this person"
 msgstr "Dostęp tej osoby"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "Dostęp ogranicza to, co host przekazuje dostawcy. Worker to zaufany kod na tym hoście, więc nie jest to piaskownica systemu operacyjnego."
+
 msgid "Access the page debugger backend"
 msgstr "Uzyskiwać dostęp do backendu debugera strony"
+
+msgid "Access this provider declares"
+msgstr "Dostęp deklarowany przez tego dostawcę"
 
 msgid "Access your email address"
 msgstr "Uzyskać dostęp do Twojego adresu e-mail"
@@ -2250,6 +2278,9 @@ msgstr "Dodaj załącznik"
 msgid "Add back"
 msgstr "Dodaj ponownie"
 
+msgid "Add chat providers to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Dodawaj dostawców czatu do hosta, na którym działają Twoi agenci. Każda instalacja wymaga Twojej zgody na tym hoście."
+
 msgid "Add command"
 msgstr "Dodaj polecenie"
 
@@ -2328,6 +2359,9 @@ msgstr "Dodaj projekt z folderu..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "Dodaj prompt, np. poszukaj awarii w $sentry"
+
+msgid "Add providers from a catalog"
+msgstr "Dodawaj dostawców z katalogu"
 
 msgid "Add rate limits to the public API"
 msgstr "Dodaj limity zapytań do publicznego API"
@@ -3647,6 +3681,9 @@ msgstr "Dostępne w chmurowych obszarach roboczych"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "Dostępne wtyczki pojawiają się na stronie Wtyczki każdej roli. Zainstalowane wtyczki są instalowane dla wszystkich w roli, którzy mogą je wyłączyć, ale nie usunąć."
 
+msgid "Available to install"
+msgstr "Dostępne do instalacji"
+
 msgid "Available when the agent is idle."
 msgstr "Dostępne, gdy agent nie pracuje."
 
@@ -3685,6 +3722,9 @@ msgstr "Wstecz"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "Wstecz"
+
+msgid "Back to {parent}"
+msgstr "Powrót do {parent}"
 
 msgid "Back to {parentTitle}"
 msgstr "Wróć do {parentTitle}"
@@ -4066,8 +4106,14 @@ msgstr "Masz własną wtyczkę? Zgłoś ją tutaj."
 msgid "Built in Paradev"
 msgstr "Zbudowane w Paradev"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "Wbudowany w Paradev. Zarządzaj jego profilem na liście agentów."
+
 msgid "Built to be driven by agents"
 msgstr "Stworzony, by sterowali nim agenci"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "Tu będą widoczni dostawcy wbudowani i zainstalowani. Twoje obecni agenci z listy będą działać dalej, jeśli ten host nie oferuje jeszcze dostawców do pobrania."
 
 msgid "builtin"
 msgstr "wbudowane"
@@ -4347,6 +4393,9 @@ msgstr "Kariera"
 
 msgid "Carousel"
 msgstr "Karuzela"
+
+msgid "Catalog expires:"
+msgstr "Katalog wygasa:"
 
 msgid "Category"
 msgstr "Kategoria"
@@ -4703,6 +4752,15 @@ msgstr "Wybierz projekt, aby szukać w jego zgłoszeniach"
 
 msgid "Choose a project to search its pull requests"
 msgstr "Wybierz projekt, aby szukać w jego pull requestach"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "Wybierz plik pakietu dostawcy z tego komputera. Sieć nie jest potrzebna. Host zweryfikuje pakiet i pokaże dokładnie, co by przygotował, a ty nadal zatwierdzasz jego dostęp, zanim będzie mógł działać."
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "Wybierz plik pakietu dostawcy, którego nazwa kończy się na .pack.json."
+
+msgid "Choose a provider pack file."
+msgstr "Wybierz plik pakietu dostawcy."
 
 msgid "Choose a section."
 msgstr "Wybierz sekcję."
@@ -5857,6 +5915,7 @@ msgid "Continue update"
 msgstr "Kontynuuj aktualizację"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "Kontynuuj z {0}"
 
@@ -6857,6 +6916,9 @@ msgstr "Nie udało się usunąć pliku z indeksu"
 msgid "Couldn't update pull request"
 msgstr "Nie udało się zaktualizować pull requesta"
 
+msgid "Couldn't update that setting"
+msgstr "Nie udało się zaktualizować tego ustawienia"
+
 msgid "Couldn't update the Chat setting"
 msgstr "Nie udało się zaktualizować ustawienia Chat"
 
@@ -7232,6 +7294,9 @@ msgstr "Bieżąca"
 
 msgid "Current access"
 msgstr "Obecny dostęp"
+
+msgid "Current host"
+msgstr "Bieżący host"
 
 msgid "Current level"
 msgstr "Obecny poziom"
@@ -7895,6 +7960,9 @@ msgstr "różnice w nowej karcie"
 msgid "Diff opens when the workspace wakes up"
 msgstr "Różnice otworzą się, gdy obszar roboczy się wybudzi"
 
+msgid "Digest"
+msgstr "Digest"
+
 msgid "Digital Product Designer"
 msgstr "Projektant produktów cyfrowych"
 
@@ -7918,6 +7986,9 @@ msgstr "Wyłączona"
 
 msgid "Disabled in agent config"
 msgstr "Wyłączony w konfiguracji agenta"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "Wyłączony na tym hoście. Istniejące czaty nadal da się czytać, ale nowe czaty nie mogą wystartować z tym dostawcą, dopóki go nie włączysz."
 
 msgid "Disabled toggle"
 msgstr "Wyłączony przełącznik"
@@ -7955,6 +8026,9 @@ msgstr "Odrzucić zmiany w „{discardBasename}”?"
 
 msgid "Discard changes?"
 msgstr "Odrzucić zmiany?"
+
+msgid "Discard chat"
+msgstr "Odrzuć czat"
 
 msgid "Discard recording"
 msgstr "Odrzuć nagranie"
@@ -8573,8 +8647,14 @@ msgstr "Kończenie rozmowy"
 msgid "Ensure no regression"
 msgstr "Upewnij się, że nie ma regresji"
 
+msgid "Enter a catalog address."
+msgstr "Wpisz adres katalogu."
+
 msgid "Enter a command."
 msgstr "Podaj polecenie."
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "Wpisz kompletny adres katalogu, np. https://example.com/catalog.json."
 
 msgid "Enter a full email address"
 msgstr "Wpisz pełny adres e-mail"
@@ -8590,6 +8670,9 @@ msgstr "Podaj ścieżkę na {hostName}"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "Podaj port od 1 do 65535."
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "Wpisz adres podpisanego katalogu HTTPS, aby zobaczyć jego zweryfikowanych dostawców. Przegląd katalogu niczego nie instaluje i nie ufa jego wydawcy. Przygotowanie jedynie pobiera zweryfikowany pakiet na ten host, a Ty nadal zatwierdzasz jego dostęp, zanim będzie mógł działać."
 
 msgid "Enter a URL into the search bar above."
 msgstr "Wpisz adres URL w pasku wyszukiwania powyżej."
@@ -9356,6 +9439,9 @@ msgstr "Nie udało się zaktualizować logo"
 
 msgid "Failed to update name"
 msgstr "Nie udało się zaktualizować nazwy"
+
+msgid "Failed to update provider"
+msgstr "Nie udało się zaktualizować dostawcy"
 
 msgid "Failed to update role"
 msgstr "Nie udało się zmienić roli"
@@ -10725,6 +10811,9 @@ msgstr "Mogę siedzieć w kawiarni z kawą, a praca wciąż posuwa się naprzód
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "Zaczynam poranne spacery z pomysłem, a kończę z pull requestem."
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Ufam temu wydawcy i rozumiem, że ten dostawca uruchomi kod na tym hoście z dostępem podanym powyżej."
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "Jestem na miejscu #{rank} w rankingu {company} z {tokens} tokenów zużycia agentów."
 
@@ -10860,6 +10949,9 @@ msgstr "Importuj z pliku"
 
 msgid "Import from v1"
 msgstr "Importuj z v1"
+
+msgid "Import provider package"
+msgstr "Importuj pakiet dostawcy"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "Import przełącza worktree na nową gałąź w jego bieżącym commicie, aby można go było przenieść. Twoje pliki się nie zmieniają."
@@ -11073,12 +11165,18 @@ msgstr "Spostrzeżenia zespołu Paradev o równoległych agentach kodujących i 
 msgid "Inspect branches and run SQL"
 msgstr "Przeglądaj branche i uruchamiaj SQL"
 
+msgid "Inspect catalog"
+msgstr "Przejrzyj katalog"
+
 msgid "Inspect tables and apply migrations"
 msgstr "Przeglądaj tabele i stosuj migracje"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "Inspekcja {0}"
+
+msgid "Inspecting..."
+msgstr "Przeglądanie..."
 
 msgid "Install"
 msgstr "Zainstaluj"
@@ -11155,6 +11253,10 @@ msgstr "Zainstaluj aktualizację. Sesje działają dalej"
 msgid "Install them in any coding agent:"
 msgstr "Zainstaluj je w dowolnym agencie kodującym:"
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "Zainstaluj wersję {0}"
+
 msgid "Install with winget"
 msgstr "Zainstaluj przez winget"
 
@@ -11191,6 +11293,9 @@ msgstr "Zainstalowano w inny sposób? Kliknij Sprawdź ponownie."
 
 msgid "Installed on {appAccountLogin}"
 msgstr "Zainstalowano w {appAccountLogin}"
+
+msgid "Installed or custom provider profile"
+msgstr "Profil zainstalowanego lub niestandardowego dostawcy"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11609,6 +11714,9 @@ msgstr "Czekaj dalej"
 
 msgid "Keep working"
 msgstr "Pracuj dalej"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "Pozostawienie czatów w stanie wstrzymania zapisuje ich prompty z kolejki, dzięki czemu będzie je można znów zaproponować przy następnym otwarciu Paradev."
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "Zachowano nowy plik, zmienił się po utworzeniu"
@@ -12977,6 +13085,9 @@ msgstr "Modele"
 msgid "Models used"
 msgstr "Użyte modele"
 
+msgid "Models:"
+msgstr "Modele:"
+
 msgid "Moderate reasoning effort"
 msgstr "Umiarkowane rozumowanie"
 
@@ -13551,7 +13662,7 @@ msgstr "Nocny audyt"
 msgid "No"
 msgstr "Nie"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "Brak logowań {0} na tym hoście. Zaloguj się, a zużycie pojawi się tutaj."
 
@@ -13810,6 +13921,9 @@ msgstr "brak historii"
 msgid "No history yet"
 msgstr "Brak historii"
 
+msgid "No host connected"
+msgstr "Brak połączonego hosta"
+
 msgid "No host is available for this port"
 msgstr "Brak dostępnego hosta dla tego portu"
 
@@ -13824,6 +13938,9 @@ msgstr "Brak ikony"
 
 msgid "No icons match."
 msgstr "Brak pasujących ikon."
+
+msgid "No install action is available for this provider on this host."
+msgstr "Dla tego dostawcy na tym hoście nie jest dostępna żadna akcja instalacji."
 
 msgid "No installed agent can be opened as a chat"
 msgstr "Żaden zainstalowany agent nie może zostać otwarty jako czat"
@@ -14063,8 +14180,17 @@ msgstr "W ciągu ostatnich 30 dni nie usunięto żadnych projektów."
 msgid "No projects yet."
 msgstr "Brak projektów."
 
+msgid "No prompts are waiting."
+msgstr "Żadne prompty nie czekają."
+
 msgid "No prompts found."
 msgstr "Nie znaleziono promptów."
+
+msgid "No providers match \"{query}\"."
+msgstr "Żadni dostawcy nie pasują do „{query}”."
+
+msgid "No providers on this host yet"
+msgstr "Na tym hoście nie ma jeszcze dostawców"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "Brak publicznych konfiguracji agentów. Ta ścieżka jest gotowa na przyszłe wpisy."
@@ -14388,6 +14514,9 @@ msgstr "Nieprzejrzane przez Ciebie"
 msgid "Not sent"
 msgstr "Nie wysłano"
 
+msgid "Not set"
+msgstr "Nie ustawiono"
+
 msgid "not set up"
 msgstr "nieskonfigurowany"
 
@@ -14457,6 +14586,12 @@ msgstr "Nie ma jeszcze czego otworzyć. Najpierw wyślij wiadomość."
 
 msgid "Nothing was missed"
 msgstr "Nic nie zostało pominięte"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "Nic nie zostało przygotowane, a jego wydawcy nie zaufano."
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "Nic nie zostało przygotowane, a temu wydawcy nie zaufano."
 
 msgid "Nothing yet."
 msgstr "Jeszcze nic."
@@ -14589,6 +14724,9 @@ msgstr "przy prośbie o przegląd"
 msgid "on the board"
 msgstr "na tablicy"
 
+msgid "On this host"
+msgstr "Na tym hoście"
+
 msgid "On this pace"
 msgstr "W tym tempie"
 
@@ -14669,6 +14807,12 @@ msgstr "Teraz online"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "Tylko administratorzy {organizationName} mogą zapraszać nowe osoby"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "Tylko lokalny użytkownik zarządzający na tym hoście może dodawać dostawców z katalogu. Dostawców poniżej nadal możesz przeglądać."
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "Tylko lokalny użytkownik zarządzający na tym hoście może importować pakiet dostawcy. Dostawców poniżej nadal możesz przeglądać."
 
 msgid "Only an organization owner can change the plan."
 msgstr "Tylko właściciel organizacji może zmienić plan."
@@ -14850,6 +14994,9 @@ msgstr "Otwórz {displayName}"
 
 msgid "Open {filePath}"
 msgstr "Otwórz {filePath}"
+
+msgid "Open {name}"
+msgstr "Otwórz {name}"
 
 msgid "Open {parentLabel}"
 msgstr "Otwórz {parentLabel}"
@@ -15154,6 +15301,9 @@ msgstr "Otwórz projekt"
 
 msgid "Open Projects"
 msgstr "Otwórz projekty"
+
+msgid "Open Provider Marketplace"
+msgstr "Otwórz Marketplace dostawców"
 
 msgid "Open pull request"
 msgstr "Otwórz pull request"
@@ -15571,6 +15721,9 @@ msgstr "Jest właścicielem każdej sesji PTY i przeżywa restarty aplikacji."
 msgid "Package"
 msgstr "Paczka"
 
+msgid "Package digest"
+msgstr "Skrót pakietu (digest)"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · rejestr komponentów"
 
@@ -15712,6 +15865,9 @@ msgstr "Paradev nie mógł przenieść niektórych Twoich projektów lub obszar�
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradev nie mógł dokończyć logowania. Spróbuj ponownie."
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradev nie mógł potwierdzić, czy ostatni prompt dotarł do agenta."
+
 msgid "Paradev CPU"
 msgstr "CPU Paradev"
 
@@ -15726,6 +15882,9 @@ msgstr "System projektowy Paradev"
 
 msgid "Paradev desktop app"
 msgstr "Aplikacja desktopowa Paradev"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradev nie dostarcza tego agenta, więc nie ma dla niego wbudowanych wartości domyślnych. Ten profil przechowuje ten host, a jego ustawienia uruchamiania możesz edytować tutaj."
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev nie ma uprawnień do odczytu „{name}”."
@@ -15894,6 +16053,9 @@ msgstr "Liczba równoległych sesji na programistę podwaja się co siedem miesi
 
 msgid "Parameters"
 msgstr "Parametry"
+
+msgid "Parent chat"
+msgstr "Nadrzędny czat"
 
 msgid "Parent directory"
 msgstr "Katalog nadrzędny"
@@ -16739,6 +16901,24 @@ msgstr "Właściwości"
 msgid "Provide either id or slug"
 msgstr "Podaj id albo slug"
 
+msgid "Provider"
+msgstr "Dostawca"
+
+msgid "Provider Marketplace"
+msgstr "Marketplace dostawców"
+
+msgid "Provider Marketplace is not available on this host yet"
+msgstr "Marketplace dostawców nie jest jeszcze dostępny na tym hoście"
+
+msgid "Provider not installed on this host"
+msgstr "Dostawca nie jest zainstalowany na tym hoście"
+
+msgid "Provider package file (.pack.json)"
+msgstr "Plik pakietu dostawcy (.pack.json)"
+
+msgid "Provider updated"
+msgstr "Dostawca zaktualizowany"
+
 msgctxt "cloud workspace status"
 msgid "Provisioning"
 msgstr "Przygotowywanie"
@@ -16780,6 +16960,9 @@ msgstr "Opublikowano stronę"
 
 msgid "Published version 1."
 msgstr "Opublikowano wersję 1."
+
+msgid "Publisher"
+msgstr "Wydawca"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "Publikuje liczby tokenów i nazwy modeli, nigdy nazw repozytoriów, ścieżek plików ani promptów. Możesz odejść w dowolnej chwili, co usuwa wszystko, co zostało opublikowane."
@@ -17438,6 +17621,10 @@ msgstr "Rejestruje hooki cyklu życia w globalnej konfiguracji tego agenta, aby 
 msgid "Reinstall {name}"
 msgstr "Zainstaluj ponownie {name}"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "Zainstaluj ponownie wersję {0}"
+
 msgid "Related comparisons"
 msgstr "Powiązane porównania"
 
@@ -17921,6 +18108,9 @@ msgstr "wymagane"
 
 msgid "Required"
 msgstr "Wymagane"
+
+msgid "Required program"
+msgstr "Wymagany program"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "Wymagana wersja: {minimumVersion}+"
@@ -18436,6 +18626,10 @@ msgstr "Zaktualizowano rolę"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "Cofnij sesję agenta do dowolnego punktu kontrolnego — rozmowę i zmiany plików razem."
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "Przywróć {0}"
 
 msgid "Rotate"
 msgstr "Obróć"
@@ -19017,6 +19211,12 @@ msgstr "Szukaj projektów..."
 msgid "Search projects…"
 msgstr "Szukaj projektów…"
 
+msgid "Search providers"
+msgstr "Szukaj dostawców"
+
+msgid "Search providers..."
+msgstr "Szukaj dostawców..."
+
 msgid "Search pull requests"
 msgstr "Szukaj pull requestów"
 
@@ -19366,6 +19566,12 @@ msgstr "Własny hosting"
 msgid "Send"
 msgstr "Wyślij"
 
+msgid "Send again"
+msgstr "Wyślij ponownie"
+
+msgid "Send again…"
+msgstr "Wyślij ponownie…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "Wyślij zaproszenie do {organizationName}. Wygasa po 48 godzinach."
 
@@ -19428,6 +19634,9 @@ msgstr "Wysyłanie wiadomości"
 
 msgid "Sending a message to {what}"
 msgstr "Wysyłanie wiadomości do {what}"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "Ponowne wysłanie może uruchomić ten sam prompt dwa razy, ponieważ Paradev nie wie, czy pierwsza wysyłka dotarła."
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20024,6 +20233,9 @@ msgstr "Zaloguj się ponownie, aby korzystać z dyktowania"
 msgid "Sign in as Local Admin (dev)"
 msgstr "Zaloguj się jako Local Admin (dev)"
 
+msgid "Sign in on that machine with"
+msgstr "Zaloguj się na tej maszynie tym poleceniem:"
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "Zaloguj się raz. Paradev utrzymuje połączenie."
 
@@ -20146,6 +20358,9 @@ msgstr "Odsetek ukończonych rejestracji"
 
 msgid "Sign-up steps"
 msgstr "Kroki rejestracji"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "Adres podpisanego katalogu (HTTPS)"
 
 msgid "signed in"
 msgstr "zalogowano"
@@ -20364,6 +20579,9 @@ msgstr "Raport SOC 2 Type II"
 
 msgid "Some chat history could not be loaded."
 msgstr "Nie udało się wczytać części historii czatów."
+
+msgid "Some chats could not resume"
+msgstr "Niektórych czatów nie udało się wznowić"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "Część plików ma niedozwolony typ i nie została dodana."
@@ -20605,14 +20823,39 @@ msgstr "Ułożone w stos"
 msgid "Staff Software Engineer, Vori"
 msgstr "Inżynier oprogramowania Staff, Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "Przygotuj {0} w wersji {1}"
+
 msgid "Stage all"
 msgstr "Dodaj wszystko do indeksu"
 
 msgid "Stage file"
 msgstr "Dodaj plik do indeksu"
 
+msgid "Stage this pack"
+msgstr "Przygotuj ten pakiet"
+
+msgid "Stage this version"
+msgstr "Przygotuj tę wersję"
+
 msgid "Staged"
 msgstr "Zaindeksowane"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "Przygotowano na tym hoście. Nie jest jeszcze aktywny; znajdź go poniżej i zatwierdź jego dostęp, aby go zainstalować."
+
+msgid "Staged versions on this host"
+msgstr "Przygotowane wersje na tym hoście"
+
+msgid "Staged, not installed yet"
+msgstr "Przygotowano, jeszcze nie zainstalowano"
+
+msgid "Staging..."
+msgstr "Przygotowywanie..."
 
 msgid "Standard action strip for pane headers"
 msgstr "Standardowy pasek akcji dla nagłówków paneli"
@@ -20966,6 +21209,9 @@ msgstr "Ustrukturyzowany postęp: tok rozumowania, zadania, plany"
 
 msgid "Subagent"
 msgstr "Subagent"
+
+msgid "Subagent chat"
+msgstr "Czat subagenta"
 
 msgid "Subagents"
 msgstr "Subagenci"
@@ -21335,6 +21581,9 @@ msgstr "Termin docelowy"
 msgid "Target host is offline"
 msgstr "Host docelowy jest offline"
 
+msgid "Target version"
+msgstr "Wersja docelowa"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostId nie pasuje do hosta obszaru roboczego"
 
@@ -21451,6 +21700,9 @@ msgstr "terminal"
 
 msgid "Terminal"
 msgstr "Terminal"
+
+msgid "Terminal agent"
+msgstr "Agent terminalowy"
 
 msgid "Terminal agent launch configuration"
 msgstr "Konfiguracja uruchamiania agenta terminalowego"
@@ -21591,8 +21843,14 @@ msgstr "To źródło wtyczek nie istnieje"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "To uruchomienie przepada i nie jest ponawiane. Użyj Uruchom teraz, aby uruchomić je później."
 
+msgid "That setting was not applied"
+msgstr "To ustawienie nie zostało zastosowane"
+
 msgid "The 2026 bet"
 msgstr "Zakład na 2026"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "Konto lub profil agenta używane przez ten czat nie są już dostępne. Przywróć je albo zaloguj się ponownie i spróbuj jeszcze raz."
 
 msgid "the active organization"
 msgstr "aktywnej organizacji"
@@ -21617,6 +21875,9 @@ msgstr "Agent kopiuje rozmowę; gałąź otworzy się w nowej karcie"
 
 msgid "The agent crashed"
 msgstr "Agent uległ awarii"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "Agent tego czatu nie jest dostępny na tym hoście. Zainstaluj jego dostawcę lub włącz go ponownie i spróbuj jeszcze raz."
 
 msgid "The agent is signed out"
 msgstr "Agent jest wylogowany"
@@ -21686,6 +21947,9 @@ msgstr "Zmiana działa od razu. Płacisz tylko różnicę za resztę okresu."
 
 msgid "The chat gets a reminder then"
 msgstr "Czat dostanie wtedy przypomnienie"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "Dostawca czatu tego agenta nie jest zainstalowany na tym hoście, więc jego szczegóły dotyczące limitu, modelu i uprawnień nie są wyświetlane. Ten profil i jego istniejące czaty pozostają tutaj, a jego ustawienia uruchamiania możesz nadal edytować."
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "Czat zostaje bez zmian. Pliki edytowane od tej tury przez kogokolwiek pozostają nietknięte i są wymienione."
@@ -21831,6 +22095,9 @@ msgstr "Fundusze i aniołowie biznesu, którzy wspierają nasz zespół."
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "Host wrócił w wersji {0}, a nie {targetVersion}."
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "Host sprawdza podpis katalogu, zanim pokaże wpisy. Niezaufany wydawca jest odrzucany i nigdy nie zyskuje zaufania na tym ekranie."
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "Host nie wrócił do działania w ciągu piętnastu minut."
@@ -22008,6 +22275,9 @@ msgstr "Okres odzyskiwania dobiegł końca. Napisz na support@paradev.com."
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "Zdalna gałąź się rozjechała. Pobierz zmiany przed kontynuowaniem."
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "Ponownie otwartego panelu nie udało się zweryfikować jako tego czatu. Otwórz czat i spróbuj ponownie."
+
 msgid "The request failed."
 msgstr "Żądanie nie powiodło się."
 
@@ -22149,11 +22419,17 @@ msgstr "Za mało wolnego miejsca na dysku, aby zainstalować {name}. Zwolnij tro
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "Są połączone gałęzią bazową, więc każdy jest scalany z tym poniżej. Stack na GitHubie scala je w jednym kroku."
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Te czaty nie zostały zakończone, kiedy zamknięto Paradev, i trzeba coś naprawić, zanim będą mogły być kontynuowane."
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "Te foldery nadal zawierają Twoje pliki, ale nie zostały same przeniesione do nowego Paradev."
 
 msgid "These ports are still in use"
 msgstr "Te porty są nadal używane"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "Te wersje są pobrane i zweryfikowane, ale żadna nie działa, dopóki nie zatwierdzisz jej dostępu."
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "Działają na subskrypcjach i kluczach, które już masz."
@@ -22200,6 +22476,9 @@ msgstr "Ten agent już nie istnieje na wybranym urządzeniu (jego agenci mogli z
 msgid "This agent only shows chats saved in Paradev."
 msgstr "Ten agent pokazuje tylko czaty zapisane w Paradev."
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "Ten agent działa w terminalu na tym hoście. Nie ma tutaj dostawcy czatu, więc szczegóły dotyczące limitu, modelu i uprawnień są niedostępne."
+
 msgid "This also:"
 msgstr "Dodatkowo:"
 
@@ -22234,6 +22513,15 @@ msgstr "Ta kompilacja nie ma migawki do przywrócenia"
 msgid "This cannot be undone."
 msgstr "Tej operacji nie można cofnąć."
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "Ten katalog nie mógł zostać zweryfikowany. Sprawdź adres i spróbuj ponownie."
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "Ten katalog wygasł, zatem jego wersji nie można przygotować. Zamiast tego przejrzyj aktualny katalog."
+
+msgid "This catalog was not accepted"
+msgstr "Ten katalog nie został przyjęty"
+
 msgid "This channel is archived"
 msgstr "Ten kanał jest zarchiwizowany"
 
@@ -22260,6 +22548,9 @@ msgstr "Ten czat został zatrzymany, ponieważ rozmowa była kontynuowana w term
 
 msgid "This chat was stopped."
 msgstr "Ten czat został zatrzymany."
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "Ten czat nie będzie ponownie proponowany, a jego zapisane prompty nie zostaną wysłane."
 
 msgid "This chat's rules"
 msgstr "Zasady tego czatu"
@@ -22335,6 +22626,9 @@ msgstr "Bieżąca kompilacja tego środowiska nie ma szablonu dla nowych obszar�
 msgid "this file"
 msgstr "ten plik"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "Tego pliku nie udało się zweryfikować jako pakietu dostawcy. Sprawdź plik i spróbuj ponownie."
+
 msgid "This file is empty or was deleted."
 msgstr "Ten plik jest pusty lub został usunięty."
 
@@ -22343,6 +22637,15 @@ msgstr "Ta instalacja GitHub jest już połączona z inną organizacją Paradev.
 
 msgid "This host"
 msgstr "Ten host"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Ten host nie obsługuje jeszcze stagingu katalogu. Zaktualizuj host, aby dodawać dostawców w ten sposób. Twoi obecni agenci nadal działają."
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Provider Marketplace."
+msgstr "Ten host nie obsługuje jeszcze dostawców do pobrania. Zaktualizuj host, aby korzystać z Marketplace dostawców."
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Ten host nie obsługuje jeszcze importu pakietów dostawców. Zaktualizuj host, aby dodawać dostawców w ten sposób. Twoi obecni agenci nadal działają."
 
 msgid "This host has not reported a version yet."
 msgstr "Ten host nie zgłosił jeszcze wersji."
@@ -22370,6 +22673,15 @@ msgstr "Trwa to dłużej niż zwykle. Sesja może już być gotowa. Przeładowan
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "Trwa to dłużej niż zwykle. Obszar roboczy może już być gotowy. Przeładowanie może go podchwycić."
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "To jest rzeczywista wersja, do której powrócisz. Jej wydawca, pakiet i uprawnienia są pokazane poniżej i mogą się różnić od wersji, której używasz teraz."
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "To ten sam host, z którego korzystają Twoje ustawienia agentów. Dostawcy są instalowani wyłącznie na tym hoście."
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "To ten sam host, z którego korzystają Twoje ustawienia agentów. Możesz przeglądać dostawców, ale instalować ich lub zmieniać może tylko właściciel tego hosta."
 
 msgid "This issue link is invalid."
 msgstr "Ten link do zgłoszenia jest nieprawidłowy."
@@ -22431,6 +22743,21 @@ msgstr "Ta organizacja jest już połączona z inną subskrypcją AWS Marketplac
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "Ta organizacja korzysta z planu darmowego. {appName} Mobile jest dostępny dla organizacji w planie Pro."
 
+msgid "This pack could not be staged. Try again."
+msgstr "Nie udało się przygotować tego pakietu. Spróbuj ponownie."
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "Ten pakiet jest większy niż {MAX_PACK_FILE_BYTES} bajtów, więc nie można go tutaj zaimportować."
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Ten pakiet nie jest podpisany. Ufam temu wydawcy i rozumiem, że ten dostawca uruchomi kod na tym hoście z dostępem podanym powyżej."
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "Ten pakiet jest podpisany kluczem wydawcy, któremu ten host już ufa."
+
+msgid "This pack was not accepted"
+msgstr "Ten pakiet nie został zaakceptowany"
+
 msgid "This page could not be loaded"
 msgstr "Nie udało się wczytać tej strony"
 
@@ -22491,6 +22818,33 @@ msgstr "Ten projekt nadal używa starszego config.json. Nadal działa; przekonwe
 msgid "This project's host is offline"
 msgstr "Host tego projektu jest offline"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "Ten dostawca zmienił się podczas przeglądu, więc nic nie zostało zastosowane. Lista została odświeżona, więc przed ponowną próbą przejrzyj aktualną wersję."
+
+msgid "This provider declares no extra access."
+msgstr "Ten dostawca nie deklaruje dodatkowego dostępu."
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Provider Marketplace."
+msgstr "Ten dostawca jest wyłączony na tym hoście. Istniejące czaty wciąż można czytać, ale nowe czaty nie mogą z nim wystartować, dopóki nie włączysz go w Marketplace dostawców."
+
+msgid "This provider is installed and ready on this host."
+msgstr "Ten dostawca jest zainstalowany i gotowy na tym hoście."
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "Ten dostawca nie jest dostępny na tym hoście. Nadal możesz edytować ten profil i czytać istniejące czaty."
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "Ten dostawca nie jest zgodny z tym hostem. Nadal możesz edytować ten profil i czytać istniejące czaty."
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Provider Marketplace to install it."
+msgstr "Ten dostawca jest przygotowany na tym hoście, ale jeszcze nie działa. Zatwierdź go w Marketplace dostawców, aby go zainstalować."
+
+msgid "This provider needs sign-in on this host."
+msgstr "Ten dostawca wymaga zalogowania na tym hoście."
+
+msgid "This publisher is not trusted on this host"
+msgstr "Ten host nie ufa temu wydawcy"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "Brak dostępu do GitHuba, przez który można wykonać działania na tym pull requeście."
 
@@ -22532,6 +22886,9 @@ msgstr "Ten harmonogram jest nieprawidłowy."
 
 msgid "This screen doesn't exist"
 msgstr "Ten ekran nie istnieje"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "Ten ekran nigdy nie ufa nowemu wydawcy, więc tego pakietu nie można tu przygotować."
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "Ten obszar roboczy Slacka jest już połączony przez {owner}. Poproś o rozłączenie."
@@ -22589,6 +22946,12 @@ msgstr "Ten użytkownik uruchamia usługę hosta dla tego urządzenia i nie moż
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "Ten użytkownik uruchamia usługę hosta dla tego urządzenia i musi pozostać właścicielem."
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "Ten zweryfikowany katalog nie ma wersji dostawców do przygotowania."
+
+msgid "This version could not be staged. Try again."
+msgstr "Nie udało się przygotować tej wersji. Spróbuj ponownie."
 
 msgid "This view hit an error"
 msgstr "Ten widok napotkał błąd"
@@ -22732,6 +23095,9 @@ msgstr "Aby wznowić rozmowę z agentem, uruchom to w jej folderze:"
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "Aby wznowić inną rozmowę z agentem, uruchom to w jej folderze:"
+
+msgid "To sign in, run this on the host:"
+msgstr "Aby się zalogować, uruchom to na hoście:"
 
 msgid "Toast (Sonner)"
 msgstr "Toast (Sonner)"
@@ -23411,6 +23777,10 @@ msgstr "Aktualny"
 msgid "Update"
 msgstr "Aktualizuj"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "Dostępna aktualizacja {0}"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "Zaktualizuj {appName} na tej maszynie, aby dołączać pliki"
 
@@ -23495,6 +23865,11 @@ msgstr "Zaktualizuj tego hosta, aby wysyłać wiadomości do subagentów. Twój 
 
 msgid "Update this host to move subagents to the background"
 msgstr "Zaktualizuj tego hosta, aby przenosić subagentów w tło"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "Aktualizuj do {0}"
 
 msgid "Updated"
 msgstr "Zaktualizowano"
@@ -23652,6 +24027,9 @@ msgstr "Użyj ścieżki względem obszaru roboczego albo folderu bezwzględnego.
 msgid "Use an API key"
 msgstr "Użyj klucza API"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "Użyj adresu katalogu HTTPS. Zwykły HTTP nie jest dozwolony."
+
 msgid "Use another account to connect {connectorName}"
 msgstr "Użyj innego konta, aby połączyć {connectorName}"
 
@@ -23794,11 +24172,17 @@ msgstr "Wartość"
 msgid "Variables"
 msgstr "Zmienne"
 
+msgid "Vendor program"
+msgstr "Program producenta"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway odrzucił ten klucz."
 
 msgid "Verification code"
 msgstr "Kod weryfikacyjny"
+
+msgid "Verified publisher:"
+msgstr "Zweryfikowany wydawca:"
 
 msgid "Verified through sign-in"
 msgstr "Zweryfikowano przy logowaniu"
@@ -23811,6 +24195,12 @@ msgstr "Zweryfikuj to"
 
 msgid "Verify your identity"
 msgstr "Zweryfikować Twoją tożsamość"
+
+msgid "Verifying pack..."
+msgstr "Weryfikowanie pakietu..."
+
+msgid "version"
+msgstr "wersja"
 
 msgid "Version"
 msgstr "Wersja"
@@ -24061,6 +24451,9 @@ msgstr "Ostrzeżenie"
 msgid "Warning occurred."
 msgstr "Wystąpiło ostrzeżenie."
 
+msgid "Was mid-turn. "
+msgstr "Był w trakcie swojej rundy. "
+
 msgid "Watch a design review go from comment to new version."
 msgstr "Zobacz, jak przegląd projektu przechodzi od komentarza do nowej wersji."
 
@@ -24250,6 +24643,9 @@ msgstr "Czym jest Paradev?"
 
 msgid "What is wrong?"
 msgstr "Co jest nie tak?"
+
+msgid "What it can do"
+msgstr "Co potrafi"
 
 msgid "What it can use as you."
 msgstr "Czego może używać w Twoim imieniu."
@@ -24807,6 +25203,9 @@ msgstr "Możesz zobaczyć, jak pracujemy, zanim z nami porozmawiasz."
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "Nadal możesz klonować publiczne repozytoria. Prywatne repozytoria i pull requesty wymagają połączenia z GitHub. Możesz połączyć GitHub później w sekcji Ustawienia → Git i worktree."
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "Tutaj możesz zobaczyć dostawców. Instaluj i zmieniaj ich z urządzenia, na którym działa ten host."
+
 msgid "You can view this page but not change it"
 msgstr "Możesz wyświetlać tę stronę, ale nie możesz jej zmieniać"
 
@@ -24972,6 +25371,9 @@ msgstr "Pobieranie rozpocznie się automatycznie."
 
 msgid "Your email (optional)"
 msgstr "Twój adres e-mail (opcjonalnie)"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "Twoi obecni agenci nadal działają. Użyj listy agentów, aby dodawać, edytować i usuwać agentów w zwykły sposób."
 
 msgid "Your first agent"
 msgstr "Twój pierwszy agent"

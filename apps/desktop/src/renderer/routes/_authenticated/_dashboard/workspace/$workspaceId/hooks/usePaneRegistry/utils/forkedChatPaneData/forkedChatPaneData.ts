@@ -8,7 +8,15 @@ export function forkedChatPaneData(
 	return {
 		terminalId: fork.terminalId,
 		sessionId: fork.sessionId,
-		...(agent ? { agent: { id: agent.id } } : {}),
+		...(agent
+			? {
+					agent: {
+						id: agent.id,
+						...(agent.configId ? { configId: agent.configId } : {}),
+						...(agent.harness ? { harness: agent.harness } : {}),
+					},
+				}
+			: {}),
 		...(chatModelId ? { chatModelId } : {}),
 		...(chatEffortId ? { chatEffortId } : {}),
 		...(chatModeId ? { chatModeId } : {}),

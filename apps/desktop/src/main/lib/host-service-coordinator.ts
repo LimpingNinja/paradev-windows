@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import path from "node:path";
 import { msg } from "@lingui/core/macro";
+import { isDefaultAppHomeDir } from "@superset/agent-setup/paths";
 import { i18n } from "@superset/i18n";
 import { organizations, settings } from "@superset/local-db";
 import { getHostId, getHostName } from "@superset/shared/host-info";
@@ -23,6 +24,8 @@ import { SUPERSET_HOME_DIR } from "./app-environment";
 import { getBrowserBridgeInfo } from "./browser/browser-bridge-info";
 import { acquireSpawnLock } from "./host-service-lock";
 import {
+	type HostServiceManifest,
+	isForeignManifest,
 	isProcessAlive,
 	killProcess,
 	manifestDir,
@@ -177,24 +180,30 @@ function assertSafeOrganizationId(organizationId: string): void {
 	}
 }
 
-function getStablePortForOrganization(organizationId: string): number {
+export function getStablePortForOrganization(
+	organizationId: string,
+	homeDir: string = SUPERSET_HOME_DIR,
+): number {
+	const key = isDefaultAppHomeDir(homeDir)
+		? organizationId
+		: `${organizationId}:${path.resolve(homeDir)}`;
 	let hash = 2_166_136_261;
-	for (let index = 0; index < organizationId.length; index++) {
-		hash ^= organizationId.charCodeAt(index);
+	for (let index = 0; index < key.length; index++) {
+		hash ^= key.charCodeAt(index);
 		hash = Math.imul(hash, 16_777_619);
 	}
 	return STABLE_PORT_BASE + ((hash >>> 0) % STABLE_PORT_COUNT);
 }
 
 /**
- * `ps -o etime=,command=` for one pid. Returns null on Windows (no `ps`),
- * for a pid that is gone, or for output we cannot parse; callers treat null
- * as "unknown", never as "safe to kill".
+ * `ps -o etime=,command=` for one pid (Win32_Process on Windows, which
+ * has no `ps`). Returns null for a pid that is gone or for output we
+ * cannot parse; callers treat null as "unknown", never as "safe to kill".
  */
 async function inspectProcessWithPs(
 	pid: number,
 ): Promise<ProcessIdentity | null> {
-	if (process.platform === "win32") return null;
+	if (process.platform === "win32") return inspectProcessWithCim(pid);
 	// Async on purpose: a synchronous subprocess here would stall the whole
 	// main process (every IPC reply queues behind it) for as long as `ps` takes.
 	const stdout = await new Promise<string | null>((resolve) => {
@@ -212,6 +221,39 @@ async function inspectProcessWithPs(
 	const elapsedMs = parseEtime(match[1] ?? "");
 	if (elapsedMs == null) return null;
 	return { elapsedMs, command: match[2] ?? "" };
+}
+
+async function inspectProcessWithCim(
+	pid: number,
+): Promise<ProcessIdentity | null> {
+	const script =
+		`$p = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}" ` +
+		"-ErrorAction SilentlyContinue; " +
+		"if ($p -and $p.CreationDate -and $p.CommandLine) { " +
+		'"$([int]((Get-Date) - $p.CreationDate).TotalSeconds)"; "$($p.CommandLine)" }';
+	const stdout = await new Promise<string | null>((resolve) => {
+		childProcess.execFile(
+			"powershell.exe",
+			["-NoProfile", "-NonInteractive", "-Command", script],
+			{ encoding: "utf8", timeout: 2_000, windowsHide: true },
+			(error, out) => resolve(error ? null : out),
+		);
+	});
+	if (stdout == null) return null;
+	return parseCimProcessIdentity(stdout);
+}
+
+/** Parse a Win32_Process inspection into the shared identity shape. */
+export function parseCimProcessIdentity(
+	stdout: string,
+): ProcessIdentity | null {
+	const lines = stdout.split(/\r?\n/);
+	const elapsedSeconds = Number(lines[0]?.trim());
+	const command = lines.slice(1).join(" ").trim();
+	if (!Number.isInteger(elapsedSeconds) || elapsedSeconds < 0 || !command) {
+		return null;
+	}
+	return { elapsedMs: elapsedSeconds * 1000, command };
 }
 
 /** Parse ps's `[[dd-]hh:]mm:ss` elapsed-time column into milliseconds. */
@@ -283,6 +325,7 @@ export interface HostServiceCoordinatorDeps {
 	manifestDir: typeof manifestDir;
 	readManifest: typeof readManifest;
 	removeManifest: typeof removeManifest;
+	isForeignManifest: typeof isForeignManifest;
 	findFreePort: typeof findFreePort;
 	openRotatingLogFd: typeof openRotatingLogFd;
 	pollHealthCheck: typeof pollHealthCheck;
@@ -298,6 +341,7 @@ const defaultDeps: HostServiceCoordinatorDeps = {
 	manifestDir,
 	readManifest,
 	removeManifest,
+	isForeignManifest,
 	findFreePort,
 	openRotatingLogFd,
 	pollHealthCheck,
@@ -313,6 +357,8 @@ const defaultDeps: HostServiceCoordinatorDeps = {
  */
 export class HostServiceCoordinator extends EventEmitter {
 	private instances = new Map<string, HostServiceProcess>();
+	// A stop drops the connection, but the next start can still see its live holder.
+	private detachedAdoptions = new Map<string, number>();
 	private pendingStarts = new Map<string, PendingStart>();
 	private lastKnownPorts = new Map<string, number>();
 	private stableSecrets = new Map<string, string>();
@@ -469,9 +515,12 @@ export class HostServiceCoordinator extends EventEmitter {
 	 * never narrowed its exposure.
 	 */
 	private getOrCreateSecret(organizationId: string): string {
+		const manifest = this.deps.readManifest(organizationId);
 		const existing =
 			this.stableSecrets.get(organizationId) ??
-			this.deps.readManifest(organizationId)?.authToken;
+			(manifest && !this.deps.isForeignManifest(manifest)
+				? manifest.authToken
+				: undefined);
 		const secret = existing ?? randomBytes(32).toString("hex");
 		this.stableSecrets.set(organizationId, secret);
 		return secret;
@@ -508,6 +557,8 @@ export class HostServiceCoordinator extends EventEmitter {
 				}
 			} catch {}
 			this.removeManifestIfHeldBy(organizationId, instance.pid);
+		} else {
+			this.detachedAdoptions.set(organizationId, instance.pid);
 		}
 
 		this.instances.delete(organizationId);
@@ -523,8 +574,48 @@ export class HostServiceCoordinator extends EventEmitter {
 	 * writer's claim must not read as license to delete.
 	 */
 	private removeManifestIfHeldBy(organizationId: string, pid: number): void {
-		if (this.deps.readManifest(organizationId)?.pid !== pid) return;
+		const manifest = this.deps.readManifest(organizationId);
+		if (manifest?.pid !== pid) return;
+		if (this.deps.isForeignManifest(manifest)) return;
 		this.deps.removeManifest(organizationId);
+	}
+
+	private canReapHolder(
+		organizationId: string,
+		manifest: HostServiceManifest,
+	): boolean {
+		const current = this.deps.readManifest(organizationId);
+		return (
+			current?.pid === manifest.pid &&
+			current.startedAt === manifest.startedAt &&
+			!this.deps.isForeignManifest(current) &&
+			this.instances.get(organizationId)?.pid !== manifest.pid &&
+			this.detachedAdoptions.get(organizationId) !== manifest.pid
+		);
+	}
+
+	private identityLooksLikeHolder(
+		manifest: HostServiceManifest,
+		identity: ProcessIdentity | null,
+	): boolean {
+		const bootedAt = Date.now() - os.uptime() * 1000;
+		if (manifest.startedAt < bootedAt) return false;
+		if (identity == null) return false;
+		const processStartedAt = Date.now() - identity.elapsedMs;
+		return (
+			identity.command.includes(path.basename(this.scriptPath)) &&
+			processStartedAt >= manifest.startedAt - REAP_IDENTITY_MAX_OLDER_MS &&
+			processStartedAt <= manifest.startedAt + REAP_IDENTITY_MAX_YOUNGER_MS
+		);
+	}
+
+	private async looksLikeManifestHolder(
+		manifest: HostServiceManifest,
+	): Promise<boolean> {
+		return this.identityLooksLikeHolder(
+			manifest,
+			await this.inspectProcess(manifest.pid),
+		);
 	}
 
 	private markChatResume(organizationId: string): void {
@@ -573,40 +664,72 @@ export class HostServiceCoordinator extends EventEmitter {
 
 	/**
 	 * Forcefully reset host-service state for an org. Unlike `restart`, this
-	 * SIGKILLs whatever pid the manifest names — even when no instance is
-	 * tracked in this process (e.g. a stale manifest left by a CLI-spawned
-	 * host-service) — then removes the manifest so callers can't pick up the
-	 * stale entry, and respawns. Used by the recovery path for
-	 * superset-sh/superset#4299 where a wedged host-service keeps serving
-	 * stale state.
+	 * can SIGKILL a manifest holder no instance here tracks (e.g. a wedged
+	 * CLI-spawned host-service, superset-sh/superset#4299), but only when the
+	 * holder proves it wrote this profile's manifest: we spawned it, it
+	 * answers health as that pid, or its command line and age match. A
+	 * manifest stamped for another app home, one held by an adopted
+	 * foreign-owned instance, and an unproven live pid are never killed
+	 * and never de-manifested.
 	 */
 	async reset(
 		organizationId: string,
 		config: SpawnConfig,
 	): Promise<Connection> {
 		assertSafeOrganizationId(organizationId);
-		// Capture the manifest pid *before* stop() — stop() removes the manifest
+		// Capture the manifest *before* stop() — stop() removes the manifest
 		// for tracked instances and only sends SIGTERM, which a wedged process
-		// can ignore. We escalate to SIGKILL on whatever pid the manifest named.
+		// can ignore. We escalate to SIGKILL only on a proven holder.
 		const preferredPorts = this.getPreferredPorts(organizationId);
-		const manifestPid = this.deps.readManifest(organizationId)?.pid;
+		const manifest = this.deps.readManifest(organizationId);
+		const tracked = this.instances.get(organizationId);
 
 		this.stop(organizationId);
 
-		if (manifestPid != null && this.deps.isProcessAlive(manifestPid)) {
-			try {
-				this.deps.killProcess(manifestPid, "SIGKILL");
-			} catch (error) {
+		if (manifest && !this.deps.isForeignManifest(manifest)) {
+			const pid = manifest.pid;
+			if (this.detachedAdoptions.get(organizationId) === pid) {
 				log.warn(
-					`[host-service:${organizationId}] reset: SIGKILL of pid=${manifestPid} failed`,
-					error,
+					`[host-service:${organizationId}] reset: manifest pid=${pid} is owned by another app instance; leaving it and its manifest alone`,
+				);
+			} else if (!this.deps.isProcessAlive(pid)) {
+				this.removeManifestIfHeldBy(organizationId, pid);
+			} else if (
+				(tracked?.owned && tracked.pid === pid) ||
+				((await this.isProvenManifestHolder(manifest)) &&
+					this.canReapHolder(organizationId, manifest))
+			) {
+				try {
+					this.deps.killProcess(pid, "SIGKILL");
+				} catch (error) {
+					log.warn(
+						`[host-service:${organizationId}] reset: SIGKILL of pid=${pid} failed`,
+						error,
+					);
+				}
+				this.removeManifestIfHeldBy(organizationId, pid);
+			} else {
+				log.warn(
+					`[host-service:${organizationId}] reset: manifest pid=${pid} is alive but did not prove it wrote the manifest; leaving it and its manifest alone`,
 				);
 			}
 		}
 
-		this.deps.removeManifest(organizationId);
-
 		return this.startWithPreferredPorts(organizationId, config, preferredPorts);
+	}
+
+	private async isProvenManifestHolder(
+		manifest: HostServiceManifest,
+	): Promise<boolean> {
+		const healthy = await this.deps.pollHealthCheck(
+			manifest.endpoint,
+			manifest.authToken,
+			ADOPT_HEALTH_TIMEOUT_MS,
+			() => !this.deps.isProcessAlive(manifest.pid),
+			manifest.pid,
+		);
+		if (healthy) return true;
+		return this.looksLikeManifestHolder(manifest);
 	}
 
 	getConnection(organizationId: string): Connection | null {
@@ -872,7 +995,13 @@ export class HostServiceCoordinator extends EventEmitter {
 	): Promise<Connection | null> {
 		if (!isStartAllowed()) throw new Error("Host service start cancelled");
 		const manifest = this.deps.readManifest(organizationId);
-		if (!manifest || !this.deps.isProcessAlive(manifest.pid)) return null;
+		if (!manifest || this.deps.isForeignManifest(manifest)) return null;
+		if (!this.deps.isProcessAlive(manifest.pid)) {
+			if (this.detachedAdoptions.get(organizationId) === manifest.pid) {
+				this.detachedAdoptions.delete(organizationId);
+			}
+			return null;
+		}
 
 		let port: number;
 		try {
@@ -1032,6 +1161,9 @@ export class HostServiceCoordinator extends EventEmitter {
 		}
 
 		instance.pid = childPid;
+		if (this.detachedAdoptions.get(organizationId) === childPid) {
+			this.detachedAdoptions.delete(organizationId);
+		}
 		let childExited = false;
 		child.on("exit", (code, signal) => {
 			childExited = true;
@@ -1457,7 +1589,9 @@ export class HostServiceCoordinator extends EventEmitter {
 		organizationId: string,
 	): Promise<void> {
 		const manifest = this.deps.readManifest(organizationId);
-		if (!manifest || !this.deps.isProcessAlive(manifest.pid)) return;
+		if (!manifest || this.deps.isForeignManifest(manifest)) return;
+		if (this.detachedAdoptions.get(organizationId) === manifest.pid) return;
+		if (!this.deps.isProcessAlive(manifest.pid)) return;
 		// tryAdopt() returns null without probing when the endpoint is
 		// unparsable; only a probed miss is evidence of a wedge.
 		let port: number | null = null;
@@ -1465,25 +1599,16 @@ export class HostServiceCoordinator extends EventEmitter {
 			port = Number(new URL(manifest.endpoint).port);
 		} catch {}
 		if (!isValidPort(port)) return;
-		const bootedAt = Date.now() - os.uptime() * 1000;
-		if (manifest.startedAt < bootedAt) return;
 
 		const identity = await this.inspectProcess(manifest.pid);
-		const processStartedAt =
-			identity == null ? null : Date.now() - identity.elapsedMs;
-		const looksLikeHolder =
-			identity != null &&
-			processStartedAt != null &&
-			identity.command.includes(path.basename(this.scriptPath)) &&
-			processStartedAt >= manifest.startedAt - REAP_IDENTITY_MAX_OLDER_MS &&
-			processStartedAt <= manifest.startedAt + REAP_IDENTITY_MAX_YOUNGER_MS;
-		if (!looksLikeHolder) {
+		if (!this.identityLooksLikeHolder(manifest, identity)) {
 			log.warn(
 				`[host-service:${organizationId}] manifest pid=${manifest.pid} is alive but unhealthy and does not look like the host-service that wrote the manifest (${identity ? `"${identity.command}", age ${Math.round(identity.elapsedMs / 1000)}s` : "not inspectable"}); leaving it alone`,
 			);
 			return;
 		}
 
+		if (!this.canReapHolder(organizationId, manifest)) return;
 		log.warn(
 			`[host-service:${organizationId}] manifest pid=${manifest.pid} at ${manifest.endpoint} is alive but unhealthy; SIGKILLing it before spawning`,
 		);

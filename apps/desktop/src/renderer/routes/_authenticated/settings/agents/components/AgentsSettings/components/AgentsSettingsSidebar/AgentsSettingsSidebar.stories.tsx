@@ -47,6 +47,8 @@ const meta = {
 		configs: CONFIGS,
 		presets: PRESETS,
 		selectedAgentId: CONFIGS[0]?.id ?? null,
+		isMarketplaceOpen: false,
+		onOpenMarketplace: fn(),
 		onSelectAgent: fn(),
 		onAddAgent: fn(),
 		onCreateCustomAgent: fn(),
@@ -106,6 +108,15 @@ export const AddAgentMenu: Story = {
 			body.getByRole("menuitem", { name: "Custom agent…" }),
 		);
 		await expect(args.onCreateCustomAgent).toHaveBeenCalledOnce();
+	},
+};
+
+export const MarketplaceEntry: Story = {
+	play: async ({ args, canvasElement }) => {
+		await userEvent.click(
+			within(canvasElement).getByRole("button", { name: "Provider Marketplace" }),
+		);
+		await expect(args.onOpenMarketplace).toHaveBeenCalledOnce();
 	},
 };
 

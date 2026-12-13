@@ -3,9 +3,11 @@ export type {
 	ChatTransport,
 	GetItemsPage,
 	PromptOptions,
+	RecoveryOffers,
+	RecoveryProcedure,
 	SessionClient,
 	SessionClientOptions,
 	SessionSubscribeOptions,
 	SteerSubagentResult,
 } from "./sessionClient";
-export { createSessionClient } from "./sessionClient";
+export { createSessionClient, listRecoveryOffers } from "./sessionClient";

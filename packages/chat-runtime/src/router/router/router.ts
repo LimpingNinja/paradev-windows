@@ -30,6 +30,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
 import type { TurnUndoResult } from "../../checkpoints";
 import type { ChatRuntime } from "../../index";
+import { OperationConflictError } from "../../recovery";
 
 const t = initTRPC.create();
 
@@ -41,10 +42,22 @@ export type ChatRouterOptions = {
 
 const UNKNOWN_HARNESS = /^unknown harness /;
 const NOT_QUEUED = /^prompt .+ is not queued$/;
+const IDENTITY_CONFLICT =
+	/already running in chat session|more than one agent config|is bound to native session|runs under a different agent config|requires account confirmation|has no native session to resume/;
 
 function mapCommandError(runtime: ChatRuntime, error: unknown): unknown {
 	if (error instanceof TRPCError) return error;
 	if (!(error instanceof Error)) return error;
+	if (
+		error instanceof OperationConflictError ||
+		IDENTITY_CONFLICT.test(error.message)
+	) {
+		return new TRPCError({
+			code: "CONFLICT",
+			message: error.message,
+			cause: error,
+		});
+	}
 	if (UNKNOWN_HARNESS.test(error.message)) {
 		return new TRPCError({
 			code: "BAD_REQUEST",
@@ -287,6 +300,47 @@ export function createChatRouter(
 		getItemBodies: t.procedure
 			.input(getItemBodiesInputSchema)
 			.query(({ input }) => runtime.commands.getItemBodies(input)),
+
+		listRecoveryOffers: t.procedure
+			.input(z.object({ workspaceId: z.string().min(1).optional() }).optional())
+			.query(({ input }) =>
+				runtime.commands.listRecoveryOffers(
+					input?.workspaceId ? { scopeId: input.workspaceId } : {},
+				),
+			),
+
+		discardRecoveryOperation: t.procedure
+			.input(z.object({ operationId: z.string().min(1) }))
+			.mutation(({ input }) =>
+				guarded(() => runtime.commands.discardRecoveryOperation(input)),
+			),
+
+		resumeRecoveredSession: t.procedure
+			.input(
+				z.object({
+					sessionId: z.string().min(1),
+					workspaceId: z.string().min(1),
+					sendContinue: z.boolean().optional(),
+					accountConfirmed: z.boolean().optional(),
+				}),
+			)
+			.mutation(async ({ input }) => {
+				const cwd = await sessionCwd(input.sessionId, input.workspaceId);
+				if (!cwd) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: `chat session ${input.sessionId} not found`,
+					});
+				}
+				return guarded(() =>
+					runtime.commands.resumeRecoveredSession({
+						sessionId: input.sessionId,
+						cwd,
+						sendContinue: input.sendContinue,
+						accountConfirmed: input.accountConfirmed,
+					}),
+				);
+			}),
 	});
 }
 

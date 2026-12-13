@@ -40,6 +40,10 @@ import { CLI_MODEL_PARSERS } from "./cli-listings";
 import { discoverCodexModels } from "./codex";
 import { abortable, DISCOVERY_DEADLINE_MS, NoModelListing } from "./discovery";
 import { enrichModels, refreshModelMetadata } from "./metadata";
+import {
+	discoverProviderModels,
+	resolveInstalledProvider,
+} from "./provider-models";
 import { hasTerminalCatalog, recordTerminalCatalog } from "./reported";
 
 const execFileAsync = promisify(execFile);
@@ -276,7 +280,37 @@ export async function discoverAgentModels(
 		);
 		presetId = ctx.presetId;
 		refreshModelMetadata();
-		const catalog = await cache.get(ctx.key, async () => {
+		const dynamic = await resolveInstalledProvider(
+			db,
+			ctx.presetId,
+			ctx.options.harness || undefined,
+			undefined,
+			input.surface === "terminal" ? "terminal" : "models",
+		);
+		const key = dynamic
+			? createHash("sha256")
+					.update(
+						JSON.stringify([
+							ctx.key,
+							dynamic.descriptor.id,
+							dynamic.descriptor.harness,
+							dynamic.descriptor.digest,
+							dynamic.descriptor.version,
+							dynamic.revision,
+							ctx.config.id,
+						]),
+					)
+					.digest("hex")
+			: ctx.key;
+		const catalog = await cache.get(key, async () => {
+			if (dynamic) {
+				return discoverProviderModels(
+					db,
+					dynamic.descriptor,
+					{ ...ctx.options, surface: input.surface },
+					dynamic.registry,
+				);
+			}
 			try {
 				const found = await discover(db, ctx, input.surface, signal);
 				return {
@@ -294,7 +328,7 @@ export async function discoverAgentModels(
 				return bundledCatalog(ctx.presetId);
 			}
 		});
-		if (input.surface === "terminal")
+		if (input.surface === "terminal" || dynamic)
 			recordTerminalCatalog(db, ctx.config.id, catalog);
 		return { ...catalog, models: enrichModels(catalog.models, ctx.presetId) };
 	} catch (error) {
@@ -327,6 +361,36 @@ export async function primeLaunchCatalog(
 	)
 		return;
 	const presetId = resolveAgentLaunchPresetId(config.presetId, config.command);
+	if (launch.surface === "chat") {
+		const dynamic = await resolveInstalledProvider(db, presetId, undefined);
+		if (dynamic) {
+			await discoverAgentModels(db, {
+				agent: launch.agent,
+				surface: "chat",
+				workspaceId: launch.workspaceId,
+				projectId: launch.projectId,
+			});
+			return;
+		}
+	}
+	if (launch.surface !== "chat") {
+		const dynamic = await resolveInstalledProvider(
+			db,
+			presetId,
+			undefined,
+			undefined,
+			"terminal",
+		);
+		if (dynamic) {
+			await discoverAgentModels(db, {
+				agent: launch.agent,
+				surface: "terminal",
+				workspaceId: launch.workspaceId,
+				projectId: launch.projectId,
+			});
+			return;
+		}
+	}
 	if (getAgentModelListing(presetId)?.via !== "cli") return;
 	await discoverAgentModels(db, {
 		agent: launch.agent,
