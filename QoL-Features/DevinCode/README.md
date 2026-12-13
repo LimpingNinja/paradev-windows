@@ -42,7 +42,7 @@ Muse asks before enabling plugins because workspace trust also loads the project
 
 ## Add Devin to your own build
 
-[feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/999e342e24917b9ee31a8383295a173700f50f00) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/4aa94fbc7aecfb86a39163573757cf9db59138d0...999e342e24917b9ee31a8383295a173700f50f00)
+[feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/908122aed4d36637f170c391561b65e8c464c0b2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...908122aed4d36637f170c391561b65e8c464c0b2)
 
 Start from a clean topic branch at the [upstream snapshot](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661). Merge the feature branch to include its shared chat core. Windows and Muse are optional.
 

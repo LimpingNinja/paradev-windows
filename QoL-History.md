@@ -4,21 +4,21 @@
 
 ## Independent features
 
-The [upstream base](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661) is common to Windows and the [shared chat core](https://github.com/LimpingNinja/paradev-windows/commit/4aa94fbc7aecfb86a39163573757cf9db59138d0). Each chat branch includes that core. You can merge either one first. The core handles registration, plugin tools, model discovery and reusable usage views.
+The [upstream base](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661) is common to Windows and the [shared chat core](https://github.com/LimpingNinja/paradev-windows/commit/660786f5d65598071011a1f90ebc7ad6055933df). Each chat branch includes that core. You can merge either one first. The core handles registration, plugin tools, model discovery and reusable usage views.
 
 ### Devin Code Native Chat Implementation
 
 Start Devin through ACP, select a Fusion lead and sidekick, and track daily and weekly quotas.
 
 - [Devin guide and screenshots](QoL-Features/DevinCode/README.md)
-- [feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/999e342e24917b9ee31a8383295a173700f50f00) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/4aa94fbc7aecfb86a39163573757cf9db59138d0...999e342e24917b9ee31a8383295a173700f50f00)
+- [feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/908122aed4d36637f170c391561b65e8c464c0b2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...908122aed4d36637f170c391561b65e8c464c0b2)
 
 ### Muse Code Native Chat Implementation
 
 Use Muse beside your editor, approve commands, follow native subagents, and check current and weekly usage.
 
 - [Muse Code guide and screenshots](QoL-Features/MuseCode/README.md)
-- [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/f78ee0f17b452355364beeb1ff0f3d4ce1c758f3) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/4aa94fbc7aecfb86a39163573757cf9db59138d0...f78ee0f17b452355364beeb1ff0f3d4ce1c758f3)
+- [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/d01a6ee5c149a75c62555b675a7040ed2c33b06e) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...d01a6ee5c149a75c62555b675a7040ed2c33b06e)
 
 ## Earlier Windows-based builds
 

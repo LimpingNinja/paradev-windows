@@ -59,6 +59,7 @@ jobs:
           bun run --cwd packages/host-service test src/chat-v3/acpHarnesses.test.ts src/chat-v3/pluginMcpServers.test.ts src/model-catalog
           bun run --cwd packages/cli test src/commands/mcp/
           if [[ -d packages/chat-runtime/src/harness/muse ]]; then
+            bun run --cwd packages/host-service test src/chat-v3/nativeHarnesses-muse.test.ts src/trpc/router/agents/agents-muse.test.ts src/trpc/router/sessions/sessions-muse.test.ts
             bun test packages/chat-runtime/src/harness/muse packages/host-service/src/trpc/router/usage/quota-muse.test.ts
           fi
           if [[ -f packages/host-service/src/model-catalog/devin.ts ]]; then
