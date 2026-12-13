@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { parseDevinStatus } from "./quota-devin";
+import { cliChatProviders } from "@superset/chat/core";
+import { quotaInput, requestedCliReaders } from "./cli-quota";
+import { fetchDevinAccounts, parseDevinStatus } from "./quota-devin";
 
 const identity = { email: "a@b.test", teamId: "abc" };
 const now = 1_000_000;
@@ -79,4 +81,17 @@ test("Devin rejects stale and incomplete snapshots", () => {
 	expect(
 		parseDevinStatus(cache(...daily, 0x90, 1, 0x80), identity, now),
 	).toBeNull();
+});
+
+test("reads Devin quota through its own legacy flag and the shared flag", () => {
+	const provider = cliChatProviders.find((entry) => entry.agent === "devin");
+	expect(provider?.label).toBe("Devin");
+	expect(provider?.legacyFlag).toBe("includeDevin");
+	expect(requestedCliReaders(quotaInput.parse({ includeDevin: true }))).toEqual(
+		[fetchDevinAccounts],
+	);
+	expect(
+		requestedCliReaders(quotaInput.parse({ includeCliAgents: true })),
+	).toContain(fetchDevinAccounts);
+	expect(requestedCliReaders(undefined)).not.toContain(fetchDevinAccounts);
 });
