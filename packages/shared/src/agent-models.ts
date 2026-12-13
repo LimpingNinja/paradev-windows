@@ -429,6 +429,18 @@ export const AGENT_MODEL_SUPPORT: readonly AgentModelSupport[] = [
 			{ id: "opencode", label: "OpenCode" },
 		],
 	},
+	{
+		presetId: "muse",
+		modelFlag: "--model",
+		models: [
+			{ id: "muse-wonder-1.0", label: "Muse Wonder 1.0" },
+			{ id: "muse-wonder-full-1.0", label: "Muse Wonder Full 1.0" },
+			{ id: "muse-ember-1.1", label: "Muse Ember 1.1" },
+			{ id: "muse-ember-1.0", label: "Muse Ember 1.0" },
+			{ id: "muse-spark-1.3", label: "Muse Spark 1.3" },
+			{ id: "muse-spark-1.2", label: "Muse Spark 1.2" },
+		],
+	},
 ];
 
 export interface AgentEffortOption extends AgentModelOption {
@@ -744,6 +756,28 @@ export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
 		],
 		modelVariants: CURSOR_EFFORT_VARIANTS,
 	},
+	{
+		presetId: "muse",
+		effortFlag: "--reasoning-effort",
+		efforts: [
+			{ id: "minimal", label: "Minimal" },
+			{ id: "low", label: "Low" },
+			{ id: "medium", label: "Medium" },
+			{ id: "high", label: "High" },
+			{ id: "xhigh", label: "xHigh" },
+			{
+				id: "max",
+				label: "Max",
+				models: [
+					"muse-wonder-1.0",
+					"muse-wonder-full-1.0",
+					"muse-ember-1.1",
+					"muse-ember-1.0",
+					"muse-spark-1.3",
+				],
+			},
+		],
+	},
 ];
 
 /**
@@ -883,6 +917,7 @@ export function isCuratedAgentModel(presetId: string, model: string): boolean {
 export type AgentModelListing =
 	| { via: "cli"; args: readonly string[] }
 	| { via: "acp"; args: readonly string[] }
+	| { via: "native" }
 	| { via: "codex-app-server" };
 
 /** Agents that list their own models, and how a host asks each one. */
@@ -891,6 +926,7 @@ export const AGENT_MODEL_LISTINGS = {
 	opencode: { via: "acp", args: ["acp"] },
 	"cursor-agent": { via: "cli", args: ["--list-models"] },
 	agy: { via: "cli", args: ["models"] },
+	muse: { via: "native" },
 } as const satisfies Record<string, AgentModelListing>;
 
 type ListingPresetId = keyof typeof AGENT_MODEL_LISTINGS;

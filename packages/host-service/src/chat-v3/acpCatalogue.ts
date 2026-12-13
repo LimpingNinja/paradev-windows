@@ -125,7 +125,13 @@ export type NativeChatHarness = Pick<
 >;
 
 /** Harnesses the host drives directly, not over ACP. Empty in the shared core. */
-export const NATIVE_CHAT_HARNESSES: Record<string, NativeChatHarness> = {};
+export const NATIVE_CHAT_HARNESSES: Record<string, NativeChatHarness> = {
+	"muse-msp": {
+		binary: "muse",
+		minVersion: "1.4.28",
+		startModeId: "onRequest",
+	},
+};
 
 /**
  * The floor for a CLI, by the harness that documents it. The non-ACP harnesses

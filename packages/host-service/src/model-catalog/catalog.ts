@@ -182,7 +182,8 @@ async function discover(
 ): Promise<Discovered> {
 	const command = agentCliCommand(ctx.config.command, ctx.env);
 	const harness = chatHarnessForPreset(ctx.presetId);
-	if (surface === "chat" && harness) {
+	const listing = getAgentModelListing(ctx.presetId);
+	if (harness && (surface === "chat" || listing?.via === "native")) {
 		const native = nativeHarnesses(db, async () => null).get(harness);
 		if (native) return fromAdapter(native(ctx.options), ctx.cwd, signal);
 	}
@@ -200,7 +201,6 @@ async function discover(
 		if (!adapter) throw new NoModelListing();
 		return fromAdapter(adapter, ctx.cwd, signal);
 	}
-	const listing = getAgentModelListing(ctx.presetId);
 	if (surface === "terminal" && listing?.via === "acp")
 		return fromAdapter(
 			createAcpAdapter({
