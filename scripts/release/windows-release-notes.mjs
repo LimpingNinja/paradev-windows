@@ -408,7 +408,7 @@ export async function windowsReleaseNotes(
 		"",
 		isQol
 			? `> **NOTICE** — This is the QoL version. It includes the additional feature patches listed below. The [non-QoL Windows release](${source}/releases/latest) contains only upstream Paradev and Windows fixes.`
-			: "This edition contains only upstream Paradev and Windows fixes.",
+			: `> **NOTICE** — This is the standard Windows edition. It includes only upstream Paradev and Windows fixes. For the full set of quality-of-life features, including the Chat Agent Marketplace and downloadable chat providers, choose [Windows QoL ${current.version}](${source}/releases/tag/windows-qol-v${current.version}).`,
 		"",
 		"Windows x64 desktop installer and standalone bridge. The installer is unsigned.",
 		"",
