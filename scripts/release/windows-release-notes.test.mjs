@@ -179,7 +179,16 @@ test("base notes group changes by type with scope, links and upstream diff", asy
 	assert.match(notes, new RegExp(`^- Windows integration \`${WIN}\`$`, "m"));
 	assert.match(notes, /actions\/runs\/123/);
 	assert.doesNotMatch(notes, /This includes the following patches/);
-	assert.doesNotMatch(notes, /NOTICE/);
+	assert.ok(
+		notes.startsWith(
+			"## Windows\n\n> **NOTICE** — This is the standard Windows edition.",
+		),
+	);
+	assert.ok(
+		notes.includes(
+			`[Windows QoL 2.0.17](https://github.com/${REPO}/releases/tag/windows-qol-v2.0.17)`,
+		),
+	);
 	assert.match(notes, /only upstream Paradev and Windows fixes/);
 });
 
