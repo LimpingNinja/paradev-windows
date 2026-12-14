@@ -92,6 +92,7 @@ jobs:
               ':(exclude).github/workflows/validate-composition.yml' \
               ':(exclude)scripts/release/validate-composition.sh' \
               ':(exclude)scripts/release/plan-windows-builds.test.mjs' \
+              ':(exclude)scripts/release/retire-windows-releases*.mjs' \
               ':(exclude)QoL-Features' \
               ':(exclude)QoL-History.md' \
               ':(exclude).github/workflows/build-windows.yml' \
@@ -342,34 +343,3 @@ jobs:
         run: |
           release_url=$(node scripts/release/publish-windows-build.mjs release-assets)
           echo "[Windows release]($release_url)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Record successful upstream build
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
-          UPSTREAM_COMMIT: ${{ needs.build.outputs.upstream_commit }}
-          WINDOWS_COMMIT: ${{ inputs.windows_commit }}
-          QOL_COMMIT: ${{ inputs.qol_commit }}
-        run: |
-          marker="windows-built/stable/$UPSTREAM_TAG/$WINDOWS_COMMIT"
-          if [[ -n "$QOL_COMMIT" ]]; then
-            marker="windows-built/qol/$UPSTREAM_TAG/$WINDOWS_COMMIT/$QOL_COMMIT"
-          fi
-          ref="refs/tags/$marker"
-          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          existing=$(git ls-remote --refs "$repo_url" "$ref")
-          if [[ -n "$existing" ]]; then
-            echo "$marker already records a successful build"
-            exit 0
-          fi
-          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
-            -f tag="$marker" \
-            -f object="${QOL_COMMIT:-$WINDOWS_COMMIT}" \
-            -f type=commit \
-            -f message="Upstream $UPSTREAM_TAG ($UPSTREAM_COMMIT). Windows integration: $WINDOWS_COMMIT. QoL: ${QOL_COMMIT:-none}. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --jq '.sha')
-          if ! gh api --silent "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$tag_sha"; then
-            existing=$(git ls-remote --refs "$repo_url" "$ref")
-            [[ -n "$existing" ]]
-          fi

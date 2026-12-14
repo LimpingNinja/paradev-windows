@@ -22,10 +22,11 @@ const TYPE_ORDER = [
 const KNOWN_TYPES = new Set(TYPE_ORDER);
 const SHA = /^[a-f0-9]{40}$/;
 const UPSTREAM_TAG = /^desktop-v(\d+)\.(\d+)\.(\d+)$/;
-const LEGACY_TAG =
-	/^windows-(?<qol>qol-)?v(?<version>\d+\.\d+\.\d+)-r(?<run>\d+)\.(?<attempt>\d+)$/;
-const RELEASE_TAG =
-	/^windows-v(?<version>\d+\.\d+\.\d+)-rev(?<run>\d+)\.(?<attempt>\d+)(?<qol>-qol)?$/;
+const RELEASE_TAG = /^windows-(?<qol>qol-)?v(?<version>\d+\.\d+\.\d+)$/;
+const LEGACY_TAGS = [
+	/^windows-(?<qol>qol-)?v(?<version>\d+\.\d+\.\d+)-r(?<run>\d+)\.(?<attempt>\d+)$/,
+	/^windows-v(?<version>\d+\.\d+\.\d+)-rev(?<run>\d+)\.(?<attempt>\d+)(?<qol>-qol)?$/,
+];
 
 const execFileAsync = promisify(execFile);
 
@@ -39,20 +40,16 @@ async function defaultExec(file, args) {
 	return stdout;
 }
 
-export function windowsReleaseTag(version, revision, qol) {
-	const [run, attempt] = revision.slice(1).split(".");
-	// GitHub can sort same-day releases by tag text. Keep both editions in one sequence.
-	return `windows-v${version}-rev${run.padStart(6, "0")}.${attempt.padStart(3, "0")}${qol ? "-qol" : ""}`;
-}
-
 export function parseReleaseTag(value) {
-	const match = RELEASE_TAG.exec(value) ?? LEGACY_TAG.exec(value);
+	const match =
+		RELEASE_TAG.exec(value ?? "") ??
+		LEGACY_TAGS.map((pattern) => pattern.exec(value ?? "")).find(Boolean);
 	if (!match) return null;
 	const { version, run, attempt, qol } = match.groups;
 	return {
 		qol: Boolean(qol),
 		version,
-		key: [...version.split("."), run, attempt].map(Number),
+		key: [...version.split("."), run ?? 0, attempt ?? 0].map(Number),
 	};
 }
 
@@ -280,7 +277,7 @@ export async function windowsReleaseNotes(
 				!release.isDraft &&
 				Boolean(release.publishedAt) &&
 				release.tagName !== tag &&
-				compareKeys(parsed.key, current.key) < 0,
+				compareKeys(parsed.key.slice(0, 3), current.key.slice(0, 3)) < 0,
 		)
 		.sort((a, b) => compareKeys(b.parsed.key, a.parsed.key));
 	for (const { release, parsed } of candidates) {
