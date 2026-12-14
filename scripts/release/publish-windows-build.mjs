@@ -4,6 +4,8 @@ import { createReadStream, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+	compareKeys,
+	parseReleaseTag,
 	windowsReleaseNotes,
 	windowsReleaseTag,
 } from "./windows-release-notes.mjs";
@@ -115,7 +117,8 @@ export async function publishWindowsBuild(
 
 	function gh(args, input) {
 		if (runGh) return runGh(args, input);
-		return execFileSync("gh", [...args, "--repo", repository], {
+		const repoArgs = args[0] === "api" ? [] : ["--repo", repository];
+		return execFileSync("gh", [...args, ...repoArgs], {
 			input,
 			encoding: "utf8",
 			windowsHide: true,
@@ -168,6 +171,63 @@ export async function publishWindowsBuild(
 		});
 	}
 
+	function rotateCurrentTitle() {
+		const listed = gh([
+			"api",
+			`repos/${repository}/releases`,
+			"--paginate",
+			"--jq",
+			".[] | {id,tag_name,name,draft}",
+		]);
+		const candidates = listed
+			.split("\n")
+			.filter(Boolean)
+			.map((line) => {
+				let release;
+				try {
+					release = JSON.parse(line);
+				} catch {
+					throw new Error(`Invalid release list entry: ${line.slice(0, 80)}`);
+				}
+				const parsed = parseReleaseTag(release.tag_name ?? "");
+				if (
+					!release.id ||
+					release.draft ||
+					!parsed ||
+					parsed.qol !== Boolean(qolCommit)
+				) {
+					return null;
+				}
+				const name = String(release.name ?? "");
+				return {
+					id: release.id,
+					tagName: release.tag_name,
+					key: parsed.key,
+					name,
+					stripped: name.replace(/^\[Current\]\s*/, ""),
+				};
+			})
+			.filter(Boolean)
+			.sort((a, b) => compareKeys(b.key, a.key) || b.id - a.id);
+		if (!candidates.some((candidate) => candidate.tagName === tag)) {
+			throw new Error(
+				`Just-published release ${tag} is missing from the release list`,
+			);
+		}
+		for (const [index, candidate] of candidates.entries()) {
+			const desired = (index === 0 ? "[Current] " : "") + candidate.stripped;
+			if (!candidate.stripped || candidate.name === desired) continue;
+			gh([
+				"api",
+				"-X",
+				"PATCH",
+				`repos/${repository}/releases/${candidate.id}`,
+				"-f",
+				`name=${desired}`,
+			]);
+		}
+	}
+
 	let release = viewRelease();
 	if (!release) {
 		gh(
@@ -209,6 +269,7 @@ export async function publishWindowsBuild(
 	if (!published || published.isDraft || missingAssets(published).length > 0) {
 		throw new Error(`Unable to verify published release ${tag}`);
 	}
+	rotateCurrentTitle();
 	return published.url;
 }
 

@@ -45,7 +45,7 @@ export function windowsReleaseTag(version, revision, qol) {
 	return `windows-v${version}-rev${run.padStart(6, "0")}.${attempt.padStart(3, "0")}${qol ? "-qol" : ""}`;
 }
 
-function parseReleaseTag(value) {
+export function parseReleaseTag(value) {
 	const match = RELEASE_TAG.exec(value) ?? LEGACY_TAG.exec(value);
 	if (!match) return null;
 	const { version, run, attempt, qol } = match.groups;
@@ -56,7 +56,7 @@ function parseReleaseTag(value) {
 	};
 }
 
-function compareKeys(left, right) {
+export function compareKeys(left, right) {
 	for (let index = 0; index < left.length; index += 1) {
 		if (left[index] !== right[index]) return left[index] - right[index];
 	}

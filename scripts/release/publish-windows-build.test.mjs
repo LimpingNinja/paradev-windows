@@ -42,6 +42,8 @@ function fixture(t, qol, providers = []) {
 		digest: `sha256:${createHash("sha256").update("x").digest("hex")}`,
 	});
 	const release = {
+		id: 900,
+		name: `Paradev Windows ${qol ? "QoL " : ""}1.2.3 (r1.2)`,
 		targetCommitish: env.QOL_COMMIT || env.WINDOWS_COMMIT,
 		body: notes,
 		isDraft: true,
@@ -49,8 +51,54 @@ function fixture(t, qol, providers = []) {
 		url: "published",
 		assets: base.map(asset),
 	};
+	const seeded = [];
+	const patches = [];
 	let exists = false;
+	let ownListed = true;
+	let corruptList = false;
 	function runGh(args, input) {
+		if (args[0] === "api") {
+			if (args.includes("PATCH")) {
+				assert.equal(args[args.indexOf("-X") + 1], "PATCH");
+				const path = args.find((arg) => arg.startsWith("repos/"));
+				const id = Number(path.split("/").pop());
+				const fields = args.filter((_arg, index) => args[index - 1] === "-f");
+				assert.deepEqual(
+					fields.map((field) => field.split("=")[0]),
+					["name"],
+				);
+				const name = fields[0].slice("name=".length);
+				patches.push({ id, name });
+				const target =
+					id === release.id ? release : seeded.find((item) => item.id === id);
+				assert.ok(target);
+				target.name = name;
+				return "";
+			}
+			assert.ok(args.includes("--paginate"));
+			const listed =
+				exists && ownListed
+					? [
+							{
+								id: release.id,
+								tag_name: tag,
+								name: release.name,
+								draft: release.isDraft,
+							},
+							...seeded,
+						]
+					: seeded;
+			const lines = listed.map((item) =>
+				JSON.stringify({
+					id: item.id,
+					tag_name: item.tag_name,
+					name: item.name,
+					draft: item.draft ?? false,
+				}),
+			);
+			if (corruptList) lines.push("{broken");
+			return lines.join("\n");
+		}
 		assert.equal(args[2], tag);
 		assert.ok(!args.includes("--clobber"));
 		if (args[1] === "view") {
@@ -68,6 +116,7 @@ function fixture(t, qol, providers = []) {
 		assert.equal(args.includes("--latest=false"), qol);
 		if (args[1] === "create") {
 			assert.ok(!exists && args.includes("--draft"));
+			release.name = args[args.indexOf("--title") + 1];
 			assert.equal(args[args.indexOf("--target") + 1], release.targetCommitish);
 			assert.equal(args[args.indexOf("--notes-file") + 1], "-");
 			assert.equal(input, notes);
@@ -89,6 +138,15 @@ function fixture(t, qol, providers = []) {
 		env,
 		release,
 		writes,
+		patches,
+		seeded,
+		seed: (items) => seeded.push(...items),
+		setOwnListed: (value) => {
+			ownListed = value;
+		},
+		setCorruptList: (value) => {
+			corruptList = value;
+		},
 		publish: (generate = windowsReleaseNotes) =>
 			publishWindowsBuild(dir, { env, runGh, windowsReleaseNotes: generate }),
 	};
@@ -150,4 +208,122 @@ test("limits notes by UTF-8 byte length", async (t) => {
 		/oversized/,
 	);
 	assert.deepEqual(f.writes, []);
+});
+
+test("stable rotation crowns newest published stable and ignores QoL, drafts, and unrelated", async (t) => {
+	const f = fixture(t, false);
+	f.seed([
+		{
+			id: 1,
+			tag_name: "windows-v1.2.2-r1.1",
+			name: "[Current] Paradev Windows 1.2.2 (r1.1)",
+		},
+		{
+			id: 2,
+			tag_name: "windows-qol-v1.2.2-r1.1",
+			name: "[Current] Paradev Windows QoL 1.2.2 (r1.1)",
+		},
+		{ id: 3, tag_name: "desktop-v1.2.3", name: "[Current] Upstream" },
+		{
+			id: 4,
+			tag_name: "windows-v1.2.3-rev000009.001",
+			name: "[Current] Paradev Windows 1.2.3 (r9.1)",
+			draft: true,
+		},
+	]);
+	assert.equal(await f.publish(), "published");
+	assert.deepEqual(f.patches, [
+		{ id: 900, name: "[Current] Paradev Windows 1.2.3 (r1.2)" },
+		{ id: 1, name: "Paradev Windows 1.2.2 (r1.1)" },
+	]);
+	assert.equal(f.seeded[1].name, "[Current] Paradev Windows QoL 1.2.2 (r1.1)");
+	assert.equal(f.seeded[2].name, "[Current] Upstream");
+	assert.equal(f.seeded[3].name, "[Current] Paradev Windows 1.2.3 (r9.1)");
+	await f.publish();
+	assert.equal(f.patches.length, 2);
+});
+
+test("QoL rotation crowns newest published QoL without touching stable", async (t) => {
+	const f = fixture(t, true);
+	f.seed([
+		{
+			id: 1,
+			tag_name: "windows-qol-v1.2.2-r1.1",
+			name: "[Current] Paradev Windows QoL 1.2.2 (r1.1)",
+		},
+		{
+			id: 2,
+			tag_name: "windows-v1.2.3-rev000008.001",
+			name: "[Current] Paradev Windows 1.2.3 (r8.1)",
+		},
+	]);
+	assert.equal(await f.publish(), "published");
+	assert.deepEqual(f.patches, [
+		{ id: 900, name: "[Current] Paradev Windows QoL 1.2.3 (r1.2)" },
+		{ id: 1, name: "Paradev Windows QoL 1.2.2 (r1.1)" },
+	]);
+	assert.equal(f.seeded[1].name, "[Current] Paradev Windows 1.2.3 (r8.1)");
+});
+
+test("older rerun does not demote a newer published release", async (t) => {
+	const f = fixture(t, false);
+	f.seed([
+		{
+			id: 5,
+			tag_name: "windows-v1.2.3-rev000002.001",
+			name: "[Current] Paradev Windows 1.2.3 (r2.1)",
+		},
+	]);
+	assert.equal(await f.publish(), "published");
+	assert.deepEqual(f.patches, []);
+	assert.equal(f.release.name, "Paradev Windows 1.2.3 (r1.2)");
+	assert.equal(f.seeded[0].name, "[Current] Paradev Windows 1.2.3 (r2.1)");
+});
+
+test("rotation reads beyond the first page", async (t) => {
+	const f = fixture(t, false);
+	const fillers = Array.from({ length: 105 }, (_, index) => ({
+		id: 100 + index,
+		tag_name: `windows-v1.2.2-r1.${index + 1}`,
+		name: `Paradev Windows 1.2.2 (r1.${index + 1})`,
+	}));
+	const newer = {
+		id: 999,
+		tag_name: "windows-v1.2.3-r2.1",
+		name: "[Current] Paradev Windows 1.2.3 (r2.1)",
+	};
+	f.seed([...fillers, newer]);
+	assert.equal(await f.publish(), "published");
+	assert.deepEqual(f.patches, []);
+	assert.equal(newer.name, "[Current] Paradev Windows 1.2.3 (r2.1)");
+});
+
+test("missing just-published tag fails before any title patch", async (t) => {
+	const f = fixture(t, false);
+	f.seed([
+		{
+			id: 1,
+			tag_name: "windows-v1.2.2-r1.1",
+			name: "[Current] Paradev Windows 1.2.2 (r1.1)",
+		},
+	]);
+	f.setOwnListed(false);
+	await assert.rejects(f.publish(), /missing from the release list/);
+	assert.deepEqual(f.patches, []);
+	assert.equal(f.seeded[0].name, "[Current] Paradev Windows 1.2.2 (r1.1)");
+});
+
+test("malformed release list entry fails before any title patch", async (t) => {
+	const f = fixture(t, false);
+	f.seed([
+		{
+			id: 1,
+			tag_name: "windows-v1.2.2-r1.1",
+			name: "[Current] Paradev Windows 1.2.2 (r1.1)",
+		},
+	]);
+	f.setCorruptList(true);
+	await assert.rejects(f.publish(), /Invalid release list entry/);
+	assert.deepEqual(f.patches, []);
+	assert.equal(f.seeded[0].name, "[Current] Paradev Windows 1.2.2 (r1.1)");
 });
