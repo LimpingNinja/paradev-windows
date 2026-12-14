@@ -1,5 +1,5 @@
-name: Build Windows from upstream releases
-run-name: "Windows builds (${{ github.event_name }}, ${{ github.ref_name }}) #${{ github.run_number }}"
+name: Validate Windows release tooling
+run-name: "Windows checks (${{ github.event_name }}, ${{ github.ref_name }}) #${{ github.run_number }}"
 
 on:
   push:
@@ -9,8 +9,13 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  check:
     if: github.repository == 'LimpingNinja/paradev-windows' && !github.event.deleted
-    uses: ./.github/workflows/windows-pipeline.yml
-    permissions:
-      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Test Windows release tooling
+        shell: bash
+        run: node --test scripts/release/*windows*.test.mjs

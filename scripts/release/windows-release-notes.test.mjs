@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import * as releaseNotes from "./windows-release-notes.mjs";
 import {
+	parseReleaseTag,
 	windowsReleaseNotes,
-	windowsReleaseTag,
 } from "./windows-release-notes.mjs";
 
 const sha = (n) => n.toString(16).padStart(40, "0");
@@ -96,12 +97,12 @@ const baseInput = {
 	upstreamCommit: UP,
 	windowsCommit: WIN,
 	qolCommit: "",
-	tag: windowsReleaseTag("2.0.17", "r1.0", false),
+	tag: "windows-v2.0.17",
 };
 const qolInput = {
 	...baseInput,
 	qolCommit: QOL,
-	tag: windowsReleaseTag("2.0.17", "r1.0", true),
+	tag: "windows-qol-v2.0.17",
 };
 const prevBase = {
 	list: [rel("windows-v2.0.16-r2.0")],
@@ -110,18 +111,25 @@ const prevBase = {
 	},
 };
 
-test("descending tag order keeps a paired QoL build first, even at digit boundaries", () => {
-	const tag = (revision, qol = false) =>
-		windowsReleaseTag("2.0.16", revision, qol);
-	const expected = [
-		tag("r100.1", true),
-		tag("r100.1"),
-		tag("r99.10", true),
-		tag("r99.9"),
-		"windows-v2.0.16-r23.1",
-		"windows-qol-v2.0.16-r25.1",
-	];
-	assert.deepEqual([...expected].sort().reverse(), expected);
+test("canonical and legacy tags parse, and no tag generator is exported", () => {
+	assert.equal("windowsReleaseTag" in releaseNotes, false);
+	assert.deepEqual(parseReleaseTag("windows-v2.0.16"), {
+		qol: false,
+		version: "2.0.16",
+		key: [2, 0, 16, 0, 0],
+	});
+	assert.deepEqual(parseReleaseTag("windows-qol-v2.0.16"), {
+		qol: true,
+		version: "2.0.16",
+		key: [2, 0, 16, 0, 0],
+	});
+	assert.equal(parseReleaseTag("windows-v2.0.16-r23.1").qol, false);
+	assert.equal(parseReleaseTag("windows-qol-v2.0.16-r25.1").qol, true);
+	assert.equal(parseReleaseTag("windows-v2.0.16-rev000023.001").qol, false);
+	assert.equal(parseReleaseTag("windows-v2.0.16-rev000023.001-qol").qol, true);
+	assert.equal(parseReleaseTag("windows-v2.0.16-r23"), null);
+	assert.equal(parseReleaseTag("desktop-v2.0.16"), null);
+	assert.equal(parseReleaseTag(undefined), null);
 });
 
 test("base notes group changes by type with scope, links and upstream diff", async () => {
@@ -271,6 +279,7 @@ test("a gh view failure aborts instead of using a stale older baseline", async (
 test("drafts, current tag, newer tags, other channels and bad provenance are skipped", async () => {
 	const exec = makeExec({
 		list: [
+			rel("windows-v2.0.17"),
 			rel("windows-v2.0.17-r1.0"),
 			rel("windows-v2.0.18-r1.0"),
 			rel("windows-qol-v2.0.16-r9.0"),
@@ -291,9 +300,9 @@ test("drafts, current tag, newer tags, other channels and bad provenance are ski
 	assert.match(notes, /#### \(ci\)\n\n- cache bun/);
 });
 
-test("identical rebuild says so and lists nothing", async () => {
+test("same-version releases are never a comparison baseline", async () => {
 	const exec = makeExec({
-		list: [rel("windows-v2.0.17-r0.9")],
+		list: [rel("windows-v2.0.17"), rel("windows-v2.0.17-r0.9")],
 		bodies: {
 			"windows-v2.0.17-r0.9": body({
 				upstreamTag: "desktop-v2.0.17",
@@ -303,7 +312,11 @@ test("identical rebuild says so and lists nothing", async () => {
 		},
 	});
 	const notes = await windowsReleaseNotes(baseInput, { exec });
-	assert.match(notes, /rebuild of the same commits/);
+	assert.match(
+		notes,
+		/No earlier published release with comparable provenance/,
+	);
+	assert.doesNotMatch(notes, /rebuild of the same commits/);
 	assert.doesNotMatch(notes, /### Upstream/);
 });
 
@@ -406,26 +419,31 @@ test("QoL notes put the exact-commit patch inventory above grouped changes", asy
 	assert.match(notes, new RegExp(`^- QoL \`${QOL}\`$`, "m"));
 });
 
-test("a new QoL tag compares to the previous QoL revision and skips newer Windows builds", async () => {
-	const previous = windowsReleaseTag("2.0.17", "r2.1", true);
-	const stable = windowsReleaseTag("2.0.17", "r3.1", false);
+test("a canonical QoL tag compares only to an earlier-version QoL release", async () => {
+	const previous = "windows-v2.0.16-rev000001.001-qol";
 	const exec = makeExec({
-		list: [rel(stable), rel(previous), rel("windows-qol-v2.0.17-r1.0")],
+		list: [
+			rel("windows-v2.0.16"),
+			rel("windows-v2.0.17-rev000002.001-qol"),
+			rel(previous),
+			rel("windows-qol-v2.0.15-r1.0"),
+		],
 		bodies: {
-			[previous]: body({
-				upstreamTag: "desktop-v2.0.17",
-				upstream: UP,
-				windows: WIN,
-				qol: QOL,
-			}),
+			[previous]: body({ upstreamTag: "desktop-v2.0.16", qol: QOL_OLD }),
 		},
 		patches: "- Example feature",
+		logs: {
+			[`${QOL_OLD}..${QOL}`]: [
+				{ sha: sha(13), subject: "feat(qol): add example feature" },
+			],
+		},
 	});
-	const notes = await windowsReleaseNotes(
-		{ ...qolInput, tag: windowsReleaseTag("2.0.17", "r4.1", true) },
-		{ exec },
+	const notes = await windowsReleaseNotes(qolInput, { exec, env: {} });
+	assert.match(
+		notes,
+		/### QoL[\s\S]*#### \(feat\)\n\n- qol: add example feature/,
 	);
-	assert.match(notes, /rebuild of the same commits/);
+	assert.doesNotMatch(notes, /rebuild of the same commits/);
 });
 
 test("platform QoL without a patch inventory fails instead of publishing wrong notes", async () => {
