@@ -1,4 +1,4 @@
-import { presetForAcpHarness } from "@superset/chat/core";
+import { presetForChatHarness } from "@superset/chat/core";
 import type { ChatRuntime } from "@superset/chat-runtime";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
@@ -50,7 +50,7 @@ export function requireChatRuntime(
 		throw new TRPCError({
 			code: "PRECONDITION_FAILED",
 			message:
-				"ACP chat sessions are not available on this host. Update host-service.",
+				"Chat sessions are not available on this host. Update host-service.",
 		});
 	return chat;
 }
@@ -85,10 +85,10 @@ export function requireChatSession(
 			code: "NOT_FOUND",
 			message: `Chat session ${sessionId} not found in workspace ${workspaceId}.`,
 		});
-	if (!presetForAcpHarness(result.session.harness))
+	if (!presetForChatHarness(result.session.harness))
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: "This is not an ACP chat session.",
+			message: "This is not a chat session.",
 		});
 	return { chat, ...result, session: result.session };
 }
@@ -187,13 +187,13 @@ export async function createChatSessionInWorkspace(
 	if (!target)
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: `Agent ${input.agent} or its attachments cannot be used with ACP chat. No terminal was launched.`,
+			message: `Agent ${input.agent} or its attachments cannot be used with chat. No terminal was launched.`,
 		});
 	const chat = requireChatRuntime(ctx);
 	if (!chat.live.supports(target.harness))
 		throw new TRPCError({
 			code: "PRECONDITION_FAILED",
-			message: `ACP provider ${target.harness} is not installed on this host. No terminal was launched.`,
+			message: `Chat provider ${target.harness} is not installed on this host. No terminal was launched.`,
 		});
 	const commandId = input.commandId ?? crypto.randomUUID();
 	const continued = input.continueSessionId

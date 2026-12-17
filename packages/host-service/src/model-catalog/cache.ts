@@ -20,7 +20,9 @@ export class ModelCatalogCache {
 		if (pending) return pending;
 		const work = load()
 			.then((catalog) => {
-				this.entries.set(key, { catalog, expiresAt: this.now() + this.ttl });
+				if (catalog.availability === "reported") {
+					this.entries.set(key, { catalog, expiresAt: this.now() + this.ttl });
+				} else this.entries.delete(key);
 				return catalog;
 			})
 			.finally(() => {

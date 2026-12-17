@@ -33,12 +33,14 @@ import { electronTrpc } from "renderer/lib/electron-trpc";
 import { getHostServiceClientByUrl } from "renderer/lib/host-service-client";
 import { getHostServiceUnavailableMessage } from "renderer/lib/host-service-unavailable";
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
+import { isCliQuotaAgent } from "renderer/utils/usage/cliQuotaProviders";
 import {
 	AgentDetailHeader,
 	AgentLaunchFields,
 	Section,
 } from "../AgentFormControls";
 import { AgentIconPicker } from "../AgentIconPicker";
+import { CliAgentDetails } from "./components/CliAgentDetails";
 
 interface AgentDetailProps {
 	config: HostAgentConfig;
@@ -278,6 +280,14 @@ export function AgentDetail({
 			/>
 
 			<div className="space-y-6">
+				{isCliQuotaAgent(config.presetId) && config.presetId && (
+					<CliAgentDetails
+						key={config.id}
+						hostUrl={activeHostUrl}
+						agentId={config.id}
+						presetId={config.presetId}
+					/>
+				)}
 				<Section
 					title={t({
 						message: "Label",

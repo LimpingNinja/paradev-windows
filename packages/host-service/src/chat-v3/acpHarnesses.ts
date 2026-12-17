@@ -6,6 +6,7 @@ import { ACP_HARNESSES } from "./acpCatalogue";
 import { type AcpLaunch, resolveAcpLaunch } from "./acpLaunch";
 import { storeAgentImage } from "./agentImages";
 import type { ChatAgentBridge } from "./chatAgentBridge";
+import { pluginMcpServers } from "./pluginMcpServers";
 
 export function acpHarnessFactory(
 	harness: string,
@@ -20,6 +21,7 @@ export function acpHarnessFactory(
 	return (options) =>
 		createAcpAdapter({
 			command: entry.binary,
+			...(entry.pluginMcpServers && !discovery ? { pluginMcpServers } : {}),
 			...(discovery ? { startupTimeoutMs: discovery.startupTimeoutMs } : {}),
 			cwd: options.cwd,
 			resolveAttachment,

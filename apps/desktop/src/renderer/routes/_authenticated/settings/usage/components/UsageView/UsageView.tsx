@@ -21,6 +21,7 @@ import { routerAccountId } from "renderer/routes/_authenticated/utils/agentAccou
 import { QUOTA_AGENT_LABELS } from "renderer/utils/usage/quotaAgentLabels";
 import { useUsageEmails } from "../../hooks/useUsageEmails";
 import { LeaderboardCard } from "../LeaderboardCard";
+import { LocalQuotaSection } from "../LocalQuotaSection";
 import { UsageHistorySection } from "../UsageHistorySection";
 import { ManageAccountsNotice } from "./components/ManageAccountsNotice";
 
@@ -140,6 +141,11 @@ export function UsageView({
 			})}
 
 			<UsageHistorySection hostUrl={hostUrl} />
+			<LocalQuotaSection
+				hostUrl={hostUrl}
+				focusedAgent={focusedAgent}
+				hideEmails={hideEmails}
+			/>
 		</div>
 	);
 }

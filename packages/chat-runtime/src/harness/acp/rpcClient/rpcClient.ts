@@ -113,6 +113,7 @@ export type AcpServerRequest = {
 export type AcpNotification = { method: string; params: unknown };
 
 export type AcpRpcClientOptions = {
+	agentName?: string;
 	createTransport(handlers: AcpTransportHandlers): AcpTransport;
 	onNotification(notification: AcpNotification): void;
 	onServerRequest(request: AcpServerRequest): void;
@@ -178,7 +179,9 @@ export class AcpRpcClient {
 		timeoutMs?: number,
 	): Promise<unknown> {
 		if (this.closed) {
-			return Promise.reject(new Error(`${method}: acp agent closed`));
+			return Promise.reject(
+				new Error(`${method}: ${this.options.agentName ?? "acp agent"} closed`),
+			);
 		}
 		const id = this.nextId++;
 		return new Promise((resolve, reject) => {
@@ -221,7 +224,7 @@ export class AcpRpcClient {
 		if (this.closed) return;
 		this.closed = true;
 		await this.transport.close();
-		this.rejectPending("acp agent closed");
+		this.rejectPending(`${this.options.agentName ?? "acp agent"} closed`);
 	}
 
 	private write(frame: unknown): void {
@@ -239,7 +242,9 @@ export class AcpRpcClient {
 		try {
 			frame = JSON.parse(line);
 		} catch {
-			this.options.onStderr?.(`unparseable acp frame: ${line}\n`);
+			this.options.onStderr?.(
+				`unparseable ${this.options.agentName ?? "acp"} frame: ${line}\n`,
+			);
 			return;
 		}
 
@@ -278,7 +283,7 @@ export class AcpRpcClient {
 	private handleExit(code: number | null, signal: string | null): void {
 		this.closed = true;
 		this.rejectPending(
-			`acp agent exited (code ${code ?? "null"}, signal ${signal ?? "null"})`,
+			`${this.options.agentName ?? "acp agent"} exited (code ${code ?? "null"}, signal ${signal ?? "null"})`,
 		);
 		this.options.onExit?.(code, signal);
 	}

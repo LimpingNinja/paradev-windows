@@ -1,3 +1,36 @@
+> [!CAUTION]
+> **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
+>
+> **`feat/chat-core` is the shared foundation under Paradev chat providers.** It sits directly on the [stable upstream desktop release][snapshot] and adds no provider on its own. It is independent of the Windows port.
+> For a Windows build with downloadable providers, use [Windows QoL][qol].
+
+## Shared chat core
+
+This branch keeps the shared pieces small and separate, so foundation work stays easy to review on its own. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes everything here, and most readers want that branch. Come here to change the foundation itself. To write a new provider, use the [provider SDK](https://github.com/LimpingNinja/paradev-windows/blob/feat/provider-platform/providers/README.md) instead of these internals. On Windows, the finished QoL edition already includes this foundation.
+
+- **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
+- **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
+- **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
+- **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
+
+Automation typechecks and tests this branch on its own. A foundation regression shows up here before it can hide inside a larger feature.
+
+## Build and check
+
+Build this branch like upstream Paradev. Use the Bun version pinned in `.bun-version`, follow the [upstream development guide](DEVELOPMENT.md), and run the [development build](apps/desktop/BUILDING.md#development). This branch does not require `feat/windows`.
+
+See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches. For a ready Windows build, download [Windows QoL][qol].
+
+[upstream]: https://github.com/ParadevAI/Paradev
+
+[snapshot]: https://github.com/ParadevAI/Paradev/commit/92f622bd186137bd508bb585024fadff536f0200
+
+[qol]: https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL
+
+---
+
+## Upstream README
+
 <div align="center">
 
 <a href="https://paradev.com"><img width="100%" alt="Paradev: run many coding agents in parallel. The Paradev desktop app with a sidebar of agent sessions grouped by project, and Claude Code finishing one task while other agents work." src="apps/marketing/public/images/readme/banner.gif" /></a>

@@ -413,7 +413,7 @@ export function validateAgentLaunchOptions(
 			reportedEfforts(db, config.id, input.model),
 		);
 	validateAgentModeSelection(
-		launchPresetId,
+		chat ? chatLaunchPresetId(config) : launchPresetId,
 		config.label,
 		input.mode,
 		input.surface,
