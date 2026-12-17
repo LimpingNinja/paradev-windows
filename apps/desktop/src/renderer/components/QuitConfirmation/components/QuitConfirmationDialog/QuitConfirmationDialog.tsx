@@ -39,6 +39,7 @@ const DIALOG_KEYS = new Set([
 ]);
 
 export function isQuitDialogKey(event: KeyboardEvent): boolean {
+	if (event.ctrlKey || event.metaKey || event.altKey) return false;
 	return DIALOG_KEYS.has(event.key);
 }
 
