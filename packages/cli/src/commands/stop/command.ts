@@ -1,6 +1,10 @@
 import { boolean, CLIError, string } from "@superset/cli-framework";
 import { command } from "../../lib/command";
-import { readManifest, removeManifestIfOwnedBy } from "../../lib/host/manifest";
+import {
+	isForeignManifest,
+	readManifest,
+	removeManifestIfOwnedBy,
+} from "../../lib/host/manifest";
 import { stopTerminalDaemon } from "../../lib/host/terminal-daemon";
 import { terminateProcess } from "../../lib/host/terminate";
 import { resolveOrganizationFromContext } from "../../lib/resolve-org";
@@ -33,7 +37,7 @@ export default command({
 			throw new CLIError("No active organization", "Run: paradev auth login");
 
 		const manifest = readManifest(organization.id);
-		if (manifest) {
+		if (manifest && !isForeignManifest(manifest)) {
 			try {
 				await terminateProcess(manifest.pid);
 			} catch (error) {

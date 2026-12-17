@@ -140,6 +140,10 @@ msgstr "{0, plural, other {# 件のチャットを閉じました}}"
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, other {#件のチャットを移動できませんでした。開いてもう一度お試しください。}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, other {# 件のチャットに対応が必要です}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {#件のコメントを添付} other {#件のコメントを添付}}"
@@ -539,9 +543,17 @@ msgstr "{0}のホストサービスは{1}です — このアプリには{2}以�
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} はこのマシンには設定されていますが、アカウントには設定されていません"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} はこのホストにステージングされていますが、まだ実行されません。チャットエージェントマーケットプレイスで承認するとインストールできます。インストール後、そのクォータ、モデル、権限の詳細がここに表示されます。"
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0} が作業中です"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0}は現在このホストで利用できません"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -581,6 +593,10 @@ msgstr "自分のアカウントで {0}、会社のキーで {1}、Paradev 負�
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "{0}のオプション"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} 以降"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1179,6 +1195,9 @@ msgstr "{kindLabel}テーマ"
 msgid "{label} access to {pluginName}"
 msgstr "{label} の {pluginName} へのアクセス"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label}は現在このホストで利用できません。このチャットは引き続き読め、新しいメッセージは復旧まで待機します。"
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "{label} の使用済みクォータ: {summary}。使用量の設定を開く"
 
@@ -1630,6 +1649,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor} が現在ダウンロードを制限しています。少し待ってから、もう一度お試しください。"
 
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, other {# 件のプロンプトが保存され、待機しています。}}"
+
 msgid "{waiting} Waiting"
 msgstr "{waiting}件待機中"
 
@@ -2077,8 +2099,14 @@ msgstr "追加するユーザーのアクセス"
 msgid "Access for this person"
 msgstr "この人のアクセス"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "アクセス権は、ホストがプロバイダーに渡すものを制限します。ワーカーはこのホスト上で信頼されたコードであり、これはOSのサンドボックスではありません。"
+
 msgid "Access the page debugger backend"
 msgstr "ページのデバッガ バックエンドにアクセスする"
+
+msgid "Access this provider declares"
+msgstr "このプロバイダーが宣言するアクセス権"
 
 msgid "Access your email address"
 msgstr "メールアドレスへのアクセス"
@@ -2236,9 +2264,6 @@ msgstr "アカウントの追加、サインイン、新しいエージェント
 msgid "Add address or domain…"
 msgstr "アドレスまたはドメインを追加…"
 
-msgid "Add agent"
-msgstr "エージェントを追加"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "公開したいエージェント設定ができたら、ここに追加してください。"
 
@@ -2275,6 +2300,9 @@ msgstr "添付ファイルを追加"
 msgid "Add back"
 msgstr "戻す"
 
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "エージェントを実行するホストにチャットエージェントを追加します。インストールにはそのホストでの承認が必要です。"
+
 msgid "Add command"
 msgstr "コマンドを追加"
 
@@ -2283,6 +2311,9 @@ msgstr "コメントを追加"
 
 msgid "Add custom audio"
 msgstr "カスタム音声を追加"
+
+msgid "Add custom console agent"
+msgstr "カスタムコンソールエージェントを追加"
 
 msgid "Add description..."
 msgstr "説明を追加..."
@@ -2345,6 +2376,9 @@ msgstr "プラグインを追加"
 msgid "Add port"
 msgstr "ポートを追加"
 
+msgid "Add preset agent"
+msgstr "プリセットエージェントを追加"
+
 msgid "Add project"
 msgstr "プロジェクトを追加"
 
@@ -2356,6 +2390,9 @@ msgstr "フォルダからプロジェクトを追加..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "プロンプトを追加 例: $sentryでクラッシュを探す"
+
+msgid "Add providers from a catalog"
+msgstr "カタログからプロバイダーを追加"
 
 msgid "Add rate limits to the public API"
 msgstr "公開 API にレート制限を追加"
@@ -2442,8 +2479,8 @@ msgstr "自分の Devs を追加"
 msgid "Add your first project"
 msgstr "最初のプロジェクトを追加"
 
-msgid "Add your own terminal agent to this device."
-msgstr "このデバイスに独自のターミナルエージェントを追加します。"
+msgid "Add your own custom console agent to this device."
+msgstr "このデバイスに独自のカスタムコンソールエージェントを追加します。"
 
 msgid "Add your repos"
 msgstr "リポジトリを追加"
@@ -3686,6 +3723,9 @@ msgstr "クラウドワークスペースで利用可能"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "利用可能なプラグインは各ロールのプラグインページに表示されます。インストール済みのプラグインはそのロールの全員にインストールされ、無効にはできますが削除はできません。"
 
+msgid "Available to install"
+msgstr "インストール可能"
+
 msgid "Available when the agent is idle."
 msgstr "エージェントが待機中のときに使用できます。"
 
@@ -3724,6 +3764,9 @@ msgstr "戻る"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "戻る"
+
+msgid "Back to {parent}"
+msgstr "{parent}に戻る"
 
 msgid "Back to {parentTitle}"
 msgstr "{parentTitle} に戻る"
@@ -4105,8 +4148,14 @@ msgstr "プラグインを作りましたか？ここから送信してくださ
 msgid "Built in Paradev"
 msgstr "Paradevで開発"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "Paradevに組み込まれています。プロファイルはエージェント一覧で管理してください。"
+
 msgid "Built to be driven by agents"
 msgstr "エージェントが操作するために作られています"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "組み込みプロバイダーとインストール済みプロバイダーがここに表示されます。このホストがダウンロード可能なプロバイダーをまだ提供していなくても、一覧にある既存のエージェントはそのまま動作します。"
 
 msgid "builtin"
 msgstr "ビルトイン"
@@ -4390,6 +4439,9 @@ msgstr "採用"
 msgid "Carousel"
 msgstr "Carousel"
 
+msgid "Catalog expires:"
+msgstr "カタログの有効期限:"
+
 msgid "Category"
 msgstr "カテゴリ"
 
@@ -4525,6 +4577,15 @@ msgstr "チャット"
 
 msgid "Chat ({unreadChats} unread)"
 msgstr "チャット（未読 {unreadChats} 件）"
+
+msgid "Chat Agent Marketplace"
+msgstr "チャットエージェントマーケットプレイス"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "チャットエージェントマーケットプレイスはこのホストでまだ利用できません"
+
+msgid "Chat Agents"
+msgstr "チャットエージェント"
 
 msgid "Chat closed"
 msgstr "チャットを閉じました"
@@ -4745,6 +4806,15 @@ msgstr "プロジェクトを選ぶと、そのIssueを検索できます"
 
 msgid "Choose a project to search its pull requests"
 msgstr "プロジェクトを選ぶと、そのプルリクエストを検索できます"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "このコンピューターからプロバイダーパックファイルを選択してください。ネットワークは不要です。ホストがパックを検証し、ステージング対象を正確に表示します。実行前には引き続きあなたのアクセス承認が必要です。"
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "名前が.pack.jsonで終わるプロバイダーパックファイルを選択してください。"
+
+msgid "Choose a provider pack file."
+msgstr "プロバイダーパックファイルを選択してください。"
 
 msgid "Choose a provider."
 msgstr "プロバイダーを選択してください。"
@@ -5801,6 +5871,9 @@ msgstr "同意が付与されませんでした。テナント管理者の承認
 msgid "Consider alternatives"
 msgstr "代替案を検討して"
 
+msgid "Console-only Agents"
+msgstr "コンソールのみのエージェント"
+
 msgid "Constraints"
 msgstr "制約"
 
@@ -5867,6 +5940,7 @@ msgid "Continue update"
 msgstr "更新を続行"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "{0}で続行"
 
@@ -6870,6 +6944,9 @@ msgstr "ファイルをステージ解除できませんでした"
 msgid "Couldn't update pull request"
 msgstr "プルリクエストを更新できませんでした"
 
+msgid "Couldn't update that setting"
+msgstr "その設定を更新できませんでした"
+
 msgid "Couldn't update the Chat setting"
 msgstr "チャットの設定を更新できませんでした"
 
@@ -7243,6 +7320,9 @@ msgstr "現在"
 msgid "Current access"
 msgstr "現在のアクセス"
 
+msgid "Current host"
+msgstr "現在のホスト"
+
 msgid "Current level"
 msgstr "現在のレベル"
 
@@ -7269,9 +7349,6 @@ msgstr "カーソルスタイル"
 
 msgid "Custom"
 msgstr "カスタム"
-
-msgid "Custom agent…"
-msgstr "カスタムエージェント…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcnのセットにない独自コンポーネント"
@@ -7914,6 +7991,9 @@ msgstr "新しいタブで差分"
 msgid "Diff opens when the workspace wakes up"
 msgstr "ワークスペースが起動すると差分が開きます"
 
+msgid "Digest"
+msgstr "ダイジェスト"
+
 msgid "Digital Product Designer"
 msgstr "デジタルプロダクトデザイナー"
 
@@ -7937,6 +8017,9 @@ msgstr "無効"
 
 msgid "Disabled in agent config"
 msgstr "エージェントの設定で無効"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "このホストでは無効化されています。既存のチャットは引き続き読めますが、有効化するまでこのプロバイダーで新しいチャットを開始できません。"
 
 msgid "Disabled toggle"
 msgstr "無効なトグル"
@@ -7974,6 +8057,9 @@ msgstr "「{discardBasename}」への変更を破棄しますか?"
 
 msgid "Discard changes?"
 msgstr "変更を破棄しますか?"
+
+msgid "Discard chat"
+msgstr "チャットを破棄"
 
 msgid "Discard recording"
 msgstr "録音を破棄"
@@ -8595,8 +8681,14 @@ msgstr "通話を終了中"
 msgid "Ensure no regression"
 msgstr "デグレがないことを確認して"
 
+msgid "Enter a catalog address."
+msgstr "カタログのアドレスを入力してください。"
+
 msgid "Enter a command."
 msgstr "コマンドを入力してください。"
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "https://example.com/catalog.json のような完全なカタログアドレスを入力してください。"
 
 msgid "Enter a full email address"
 msgstr "完全なメールアドレスを入力してください"
@@ -8612,6 +8704,9 @@ msgstr "{hostName}のパスを入力してください"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "1〜65535 のポートを入力してください。"
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "署名済みHTTPSカタログのアドレスを入力すると、検証済みプロバイダーが表示されます。カタログを確認しても何もインストールされず、その発行元が信頼されることもありません。ステージングでは検証済みパッケージをこのホストにダウンロードするだけで、実行する前には引き続きあなたのアクセス承認が必要です。"
 
 msgid "Enter a URL into the search bar above."
 msgstr "上の検索バーにURLを入力してください。"
@@ -9386,6 +9481,9 @@ msgstr "ロゴの更新に失敗しました"
 
 msgid "Failed to update name"
 msgstr "名前の更新に失敗しました"
+
+msgid "Failed to update provider"
+msgstr "プロバイダーを更新できませんでした"
 
 msgid "Failed to update role"
 msgstr "ロールを更新できませんでした"
@@ -10755,6 +10853,9 @@ msgstr "カフェでコーヒーを飲んでいる間も、作業は進み続け
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "朝の散歩をアイデアとともに始め、プルリクエストとともに終えます。"
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "この発行元を信頼し、このプロバイダーが上記のアクセス権でこのホスト上でコードを実行することを理解しています。"
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "{company}のリーダーボードで、エージェント使用量{tokens}トークン、{rank}位です。"
 
@@ -10893,6 +10994,9 @@ msgstr "ファイルからインポート"
 
 msgid "Import from v1"
 msgstr "v1からインポート"
+
+msgid "Import provider package"
+msgstr "プロバイダーパッケージをインポート"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "インポートすると、ワークツリーを現在のコミットで新しいブランチに切り替え、移行できるようにします。ファイルは変更されません。"
@@ -11106,12 +11210,18 @@ msgstr "並列コーディングエージェントと開発者の生産性につ
 msgid "Inspect branches and run SQL"
 msgstr "ブランチの確認とSQLの実行"
 
+msgid "Inspect catalog"
+msgstr "カタログを確認"
+
 msgid "Inspect tables and apply migrations"
 msgstr "テーブルの確認とマイグレーションの適用"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "{0}を検査中"
+
+msgid "Inspecting..."
+msgstr "確認中..."
 
 msgid "Install"
 msgstr "インストール"
@@ -11185,6 +11295,10 @@ msgstr "アップデートをインストールします。セッションは実
 msgid "Install them in any coding agent:"
 msgstr "どのコーディングエージェントにもインストールできます:"
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "バージョン {0} をインストール"
+
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "すべてのワークスペースにまたがるMCPサーバーのインストール、認可、スコープ設定を1か所で。OAuthも一元管理します。"
 
@@ -11215,6 +11329,9 @@ msgstr "別の方法でインストールしましたか？ 再確認をクリ�
 
 msgid "Installed on {appAccountLogin}"
 msgstr "{appAccountLogin} にインストール済み"
+
+msgid "Installed or custom provider profile"
+msgstr "インストール済みまたはカスタムプロバイダーのプロファイル"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11633,6 +11750,9 @@ msgstr "待ち続ける"
 
 msgid "Keep working"
 msgstr "作業を続ける"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "チャットを一時停止したままにすると、キューにあるプロンプトが保存され、次回Paradevを開いたときにもう一度提案できます。"
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "新しいファイルを保持しました、作成後に変更されています"
@@ -13001,6 +13121,9 @@ msgstr "モデル"
 msgid "Models used"
 msgstr "使用モデル"
 
+msgid "Models:"
+msgstr "モデル:"
+
 msgid "Moderate reasoning effort"
 msgstr "中程度の推論"
 
@@ -13065,6 +13188,9 @@ msgstr "その他の操作"
 #. placeholder {0}: issue.identifier
 msgid "More actions for {0}"
 msgstr "{0} のその他の操作"
+
+msgid "More agent actions"
+msgstr "エージェントのその他の操作"
 
 msgid "More create options"
 msgstr "その他の作成オプション"
@@ -13349,9 +13475,6 @@ msgstr "新着"
 msgid "New {providerLabel} agents will use {accountLabel}."
 msgstr "新規の{providerLabel}エージェントは{accountLabel}を使用します。"
 
-msgid "New agent"
-msgstr "新しいエージェント"
-
 msgid "New agent launches use your accounts in this order. Drag to change it."
 msgstr "新しく起動するエージェントはこの順序でアカウントを使います。ドラッグして変更できます。"
 
@@ -13584,7 +13707,7 @@ msgstr "夜間監査"
 msgid "No"
 msgstr "いいえ"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "このホストに{0}のログインがありません。サインインすると使用量が表示されます。"
 
@@ -13631,8 +13754,8 @@ msgstr "{0}にはエージェントが設定されていません"
 msgid "No agents configured on this machine"
 msgstr "このマシンにはエージェントが設定されていません"
 
-msgid "No agents match \"{q}\"."
-msgstr "「{q}」に一致するエージェントはありません。"
+msgid "No agents match \"{trimmed}\"."
+msgstr "「{trimmed}」に一致するエージェントはありません。"
 
 msgid "No agents yet"
 msgstr "エージェントはまだありません"
@@ -13688,6 +13811,9 @@ msgstr "このブランチにはまだ変更がありません。"
 
 msgid "No changes to display."
 msgstr "表示する変更がありません。"
+
+msgid "No chat agents yet."
+msgstr "チャットエージェントはまだありません。"
 
 msgid "No chats found"
 msgstr "チャットが見つかりません"
@@ -13745,6 +13871,9 @@ msgstr "プルリクエストを作成できるコミットがありません"
 
 msgid "No comparisons yet."
 msgstr "比較はまだありません。"
+
+msgid "No console agents yet."
+msgstr "コンソールエージェントはまだありません。"
 
 msgid "No contributors found."
 msgstr "コントリビューターが見つかりません。"
@@ -13846,6 +13975,9 @@ msgstr "履歴なし"
 msgid "No history yet"
 msgstr "履歴はまだありません"
 
+msgid "No host connected"
+msgstr "ホストが接続されていません"
+
 msgid "No host is available for this port"
 msgstr "このポートに利用できるホストがありません"
 
@@ -13860,6 +13992,9 @@ msgstr "アイコンなし"
 
 msgid "No icons match."
 msgstr "一致するアイコンはありません。"
+
+msgid "No install action is available for this provider on this host."
+msgstr "このホストでは、このプロバイダーに対して利用できるインストールアクションがありません。"
 
 msgid "No installed agent can be opened as a chat"
 msgstr "チャットとして開けるエージェントがインストールされていません"
@@ -14099,8 +14234,17 @@ msgstr "過去 30 日間に削除されたプロジェクトはありません�
 msgid "No projects yet."
 msgstr "プロジェクトはまだありません。"
 
+msgid "No prompts are waiting."
+msgstr "待機中のプロンプトはありません。"
+
 msgid "No prompts found."
 msgstr "プロンプトが見つかりません。"
+
+msgid "No providers match \"{query}\"."
+msgstr "「{query}」に一致するプロバイダーはありません。"
+
+msgid "No providers on this host yet"
+msgstr "このホストにはまだプロバイダーがありません"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "公開されているエージェント設定はまだありません。今後の掲載に備えたページです。"
@@ -14418,6 +14562,9 @@ msgstr "自分がレビューしていない"
 msgid "Not sent"
 msgstr "未送信"
 
+msgid "Not set"
+msgstr "未設定"
+
 msgid "not set up"
 msgstr "未セットアップ"
 
@@ -14490,6 +14637,12 @@ msgstr "まだ開く内容がありません。先にメッセージを送信し
 
 msgid "Nothing was missed"
 msgstr "未実行はありません"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "何もステージングされず、その発行元は信頼されませんでした。"
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "何もステージングされず、この発行元は信頼されませんでした。"
 
 msgid "Nothing yet."
 msgstr "まだ何もありません。"
@@ -14622,6 +14775,9 @@ msgstr "レビューリクエスト時"
 msgid "on the board"
 msgstr "ボード上"
 
+msgid "On this host"
+msgstr "このホスト上"
+
 msgid "On this pace"
 msgstr "このペースなら"
 
@@ -14702,6 +14858,12 @@ msgstr "現在オンライン"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "新しいユーザーを招待できるのは{organizationName}の管理者のみです"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "カタログからプロバイダーを追加できるのは、このホストのローカル管理ユーザーのみです。下のプロバイダーは引き続き表示できます。"
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "プロバイダーパッケージをインポートできるのは、このホストのローカル管理ユーザーのみです。下のプロバイダーは引き続き表示できます。"
 
 msgid "Only an organization owner can change the plan."
 msgstr "プランを変更できるのは組織のオーナーのみです。"
@@ -14884,6 +15046,9 @@ msgstr "{displayName}を開く"
 msgid "Open {filePath}"
 msgstr "{filePath}を開く"
 
+msgid "Open {name}"
+msgstr "{name} を開く"
+
 msgid "Open {parentLabel}"
 msgstr "{parentLabel}を開く"
 
@@ -14952,6 +15117,9 @@ msgstr "変更を開く"
 
 msgid "Open Chat"
 msgstr "チャットを開く"
+
+msgid "Open Chat Agent Marketplace"
+msgstr "チャットエージェントマーケットプレイスを開く"
 
 msgid "Open ChatGPT settings"
 msgstr "ChatGPT の設定を開く"
@@ -15604,6 +15772,9 @@ msgstr "すべてのPTYセッションを保持し、アプリの再起動後も
 msgid "Package"
 msgstr "パッケージ"
 
+msgid "Package digest"
+msgstr "パッケージダイジェスト"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · コンポーネントレジストリ"
 
@@ -15745,6 +15916,9 @@ msgstr "Paradev は一部の v1 プロジェクトまたはワークスペース
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradevはサインインを完了できませんでした。もう一度お試しください。"
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradevは最後のプロンプトがエージェントに届いたかを確認できませんでした。"
+
 msgid "Paradev CPU"
 msgstr "Paradev CPU"
 
@@ -15759,6 +15933,9 @@ msgstr "Paradevデザインシステム"
 
 msgid "Paradev desktop app"
 msgstr "Paradev デスクトップアプリ"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradevはこのエージェントを同梱していないため、同梱の既定はありません。このプロファイルはこのホストが保存しており、起動設定はここで編集できます。"
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev には「{name}」を読み取る権限がありません。"
@@ -15927,6 +16104,9 @@ msgstr "開発者あたりの並列セッション数は7か月ごとに倍増�
 
 msgid "Parameters"
 msgstr "パラメータ"
+
+msgid "Parent chat"
+msgstr "親チャット"
 
 msgid "Parent directory"
 msgstr "親ディレクトリ"
@@ -16775,6 +16955,18 @@ msgstr "プロパティ"
 msgid "Provide either id or slug"
 msgstr "idまたはslugのいずれかを指定してください"
 
+msgid "Provider"
+msgstr "プロバイダー"
+
+msgid "Provider not installed on this host"
+msgstr "このホストにプロバイダーがインストールされていません"
+
+msgid "Provider package file (.pack.json)"
+msgstr "プロバイダーパッケージファイル (.pack.json)"
+
+msgid "Provider updated"
+msgstr "プロバイダーが更新されました"
+
 msgid "Providers"
 msgstr "プロバイダー"
 
@@ -16819,6 +17011,9 @@ msgstr "ページを公開しました"
 
 msgid "Published version 1."
 msgstr "バージョン1を公開しました。"
+
+msgid "Publisher"
+msgstr "発行元"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "トークン数とモデル名のみを公開し、リポジトリ名、ファイルパス、プロンプトは公開しません。いつでも退出でき、退出すると公開したものはすべて削除されます。"
@@ -17480,6 +17675,10 @@ msgstr "このエージェントのグローバル設定にライフサイクル
 msgid "Reinstall {name}"
 msgstr "{name} を再インストール"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "バージョン {0} を再インストール"
+
 msgid "Related comparisons"
 msgstr "関連する比較"
 
@@ -17969,6 +18168,9 @@ msgstr "必須"
 
 msgid "Required"
 msgstr "必須"
+
+msgid "Required program"
+msgstr "必要なプログラム"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "必要バージョン: {minimumVersion}+"
@@ -18487,6 +18689,10 @@ msgstr "ロールを更新しました"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "エージェントのセッションを任意のチェックポイントまで巻き戻せます。会話とファイルの変更をまとめて。"
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "{0} にロールバック"
 
 msgid "Rotate"
 msgstr "回転"
@@ -19071,6 +19277,12 @@ msgstr "プロジェクトを検索..."
 msgid "Search projects…"
 msgstr "プロジェクトを検索…"
 
+msgid "Search providers"
+msgstr "プロバイダーを検索"
+
+msgid "Search providers..."
+msgstr "プロバイダーを検索..."
+
 msgid "Search pull requests"
 msgstr "プルリクエストを検索"
 
@@ -19423,6 +19635,12 @@ msgstr "セルフホスト"
 msgid "Send"
 msgstr "送信"
 
+msgid "Send again"
+msgstr "もう一度送信"
+
+msgid "Send again…"
+msgstr "もう一度送信…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "{organizationName}への招待を送ります。48時間で失効します。"
 
@@ -19485,6 +19703,9 @@ msgstr "メッセージを送信中"
 
 msgid "Sending a message to {what}"
 msgstr "{what} にメッセージを送信中"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "もう一度送信すると同じプロンプトが2回実行される可能性があります。Paradevは最初の送信が届いたかを判断できないためです。"
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20087,6 +20308,9 @@ msgstr "音声入力を使うには再度サインインしてください"
 msgid "Sign in as Local Admin (dev)"
 msgstr "ローカル管理者としてサインイン(開発用)"
 
+msgid "Sign in on that machine with"
+msgstr "そのマシンで次のコマンドを使ってサインインしてください:"
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "サインインは一度だけ。接続はParadevが保ちます。"
 
@@ -20212,6 +20436,9 @@ msgstr "登録完了率"
 
 msgid "Sign-up steps"
 msgstr "登録ステップ数"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "署名済みカタログアドレス（HTTPS）"
 
 msgid "signed in"
 msgstr "サインイン済み"
@@ -20430,6 +20657,9 @@ msgstr "SOC 2 Type IIレポート"
 
 msgid "Some chat history could not be loaded."
 msgstr "一部のチャット履歴を読み込めませんでした。"
+
+msgid "Some chats could not resume"
+msgstr "一部のチャットを再開できませんでした"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "一部のファイルは対応していない形式のため追加されませんでした。"
@@ -20671,14 +20901,39 @@ msgstr "積み重ね"
 msgid "Staff Software Engineer, Vori"
 msgstr "スタッフソフトウェアエンジニア、Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "{0} のバージョン {1} をステージング"
+
 msgid "Stage all"
 msgstr "すべてステージ"
 
 msgid "Stage file"
 msgstr "ファイルをステージ"
 
+msgid "Stage this pack"
+msgstr "このパックをステージング"
+
+msgid "Stage this version"
+msgstr "このバージョンをステージング"
+
 msgid "Staged"
 msgstr "ステージ済み"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "このホストにステージングされました。まだ有効ではありません。下で見つけてアクセスを承認するとインストールできます。"
+
+msgid "Staged versions on this host"
+msgstr "このホストにステージング済みのバージョン"
+
+msgid "Staged, not installed yet"
+msgstr "ステージング済み、まだインストールされていません"
+
+msgid "Staging..."
+msgstr "ステージング中..."
 
 msgid "Standard action strip for pane headers"
 msgstr "ペインヘッダー用の標準アクションストリップ"
@@ -21029,6 +21284,9 @@ msgstr "構造化された進捗: 思考の連鎖、タスク、計画"
 
 msgid "Subagent"
 msgstr "サブエージェント"
+
+msgid "Subagent chat"
+msgstr "サブエージェントチャット"
 
 msgid "Subagents"
 msgstr "サブエージェント"
@@ -21398,6 +21656,9 @@ msgstr "目標日"
 msgid "Target host is offline"
 msgstr "対象ホストはオフラインです"
 
+msgid "Target version"
+msgstr "対象バージョン"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostIdがワークスペースのホストと一致しません"
 
@@ -21514,6 +21775,9 @@ msgstr "ターミナル"
 
 msgid "Terminal"
 msgstr "ターミナル"
+
+msgid "Terminal agent"
+msgstr "ターミナルエージェント"
 
 msgid "Terminal agent launch configuration"
 msgstr "ターミナルエージェントの起動設定"
@@ -21657,8 +21921,14 @@ msgstr "そのプラグインソースは存在しません"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "その実行はスキップされ、再試行されません。あとで「今すぐ実行」で開始できます。"
 
+msgid "That setting was not applied"
+msgstr "その設定は適用されませんでした"
+
 msgid "The 2026 bet"
 msgstr "2026年の賭け"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "このチャットで使用していたアカウントまたはエージェントプロファイルは利用できなくなりました。復元するか再びサインインしてから、やり直してください。"
 
 msgid "The account reached its usage or spend limit, so this request stopped. Wait for the limit to reset, ask your provider or admin to raise it, or switch to another account."
 msgstr "アカウントが使用量または支出の上限に達したため、このリクエストは停止しました。上限のリセットを待つか、プロバイダーまたは管理者に上限の引き上げを依頼するか、別のアカウントに切り替えてください。"
@@ -21686,6 +21956,9 @@ msgstr "エージェントが会話を複製し、分岐は新しいタブで開
 
 msgid "The agent crashed"
 msgstr "エージェントがクラッシュしました"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "このチャットのエージェントはこのホストで利用できません。そのプロバイダーをインストールするか再び有効にしてから、やり直してください。"
 
 msgid "The agent is signed out"
 msgstr "エージェントがサインアウトしています"
@@ -21755,6 +22028,9 @@ msgstr "変更はすぐに適用されます。期間の残りについて差額
 
 msgid "The chat gets a reminder then"
 msgstr "その時刻にチャットへリマインドが届きます"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "このエージェントのチャット用プロバイダーはこのホストにインストールされていないため、そのクォータ、モデル、権限の詳細は表示されません。このプロファイルと既存のチャットはここに残り、起動設定を引き続き編集できます。"
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "チャットはそのまま残ります。このターンの後に誰かが編集したファイルはそのままにし、一覧に表示します。"
@@ -21900,6 +22176,9 @@ msgstr "私たちのチームを支援するファンドとエンジェル投資
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "ホストは{targetVersion}ではなく{0}で復帰しました。"
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "ホストはエントリを表示する前にカタログの署名を確認します。信頼できない発行元は拒否され、この画面から信頼されることは決してありません。"
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "ホストが15分以内に復帰しませんでした。"
@@ -22086,6 +22365,9 @@ msgstr "復元期間は終了しました。support@paradev.comまでご連絡�
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "リモートブランチが分岐しています。続ける前にpullしてください。"
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "開き直したペインをこのチャットとして確認できませんでした。チャットを開いてからやり直してください。"
+
 msgid "The request failed."
 msgstr "リクエストに失敗しました。"
 
@@ -22227,11 +22509,17 @@ msgstr "{name} をインストールするための空きディスク容量が�
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "これらはベースブランチでつながっているため、それぞれが 1 つ下のものにマージされます。GitHub スタックなら 1 回でまとめてマージできます。"
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Paradevが閉じるとき、これらのチャットはまだ途中であり、再開する前に修正が必要です。"
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "これらのフォルダにはファイルが残っていますが、新しい Paradev に自動では移行されませんでした。"
 
 msgid "These ports are still in use"
 msgstr "これらのポートはまだ使用中です"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "これらのバージョンはダウンロードおよび検証済みですが、アクセスを承認するまで実行されません。"
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "お持ちのサブスクリプションとキーでそのまま動きます。"
@@ -22286,6 +22574,9 @@ msgstr "選択したデバイスにこのエージェントは存在しません
 msgid "This agent only shows chats saved in Paradev."
 msgstr "このエージェントは Paradev に保存されたチャットのみ表示します。"
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "このエージェントはこのホストのターミナルで実行されます。ここにチャット用プロバイダーはないため、クォータ、モデル、権限の詳細は利用できません。"
+
 msgid "This also:"
 msgstr "さらに次の処理も行われます:"
 
@@ -22323,6 +22614,15 @@ msgstr "30 分以上かかることがあります。ここで待つ必要はあ
 msgid "This cannot be undone."
 msgstr "この操作は元に戻せません。"
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "このカタログを確認できませんでした。アドレスを確認してからやり直してください。"
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "このカタログは期限切れです。そのバージョンはステージングできません。最新のカタログを確認してください。"
+
+msgid "This catalog was not accepted"
+msgstr "このカタログは受け入れられませんでした"
+
 msgid "This channel is archived"
 msgstr "このチャンネルはアーカイブされています"
 
@@ -22349,6 +22649,9 @@ msgstr "会話がターミナルで続行されたため、このチャットは
 
 msgid "This chat was stopped."
 msgstr "このチャットは停止されました。"
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "このチャットは今後は提案されず、保存されたプロンプトは送信されません。"
 
 msgid "This chat's rules"
 msgstr "このチャットのルール"
@@ -22424,6 +22727,9 @@ msgstr "この環境の現在のビルドには、新しいワークスペース
 msgid "this file"
 msgstr "このファイル"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "このファイルをプロバイダーパックとして確認できませんでした。ファイルを確認してからやり直してください。"
+
 msgid "This file is empty or was deleted."
 msgstr "このファイルは空か、削除されています。"
 
@@ -22432,6 +22738,15 @@ msgstr "このGitHubインストールは別のParadev組織にすでに接続�
 
 msgid "This host"
 msgstr "このホスト"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "このホストはまだカタログステージングをサポートしていません。この方法でプロバイダーを追加するにはホストをアップデートしてください。既存のエージェントは継続して動作します。"
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "このホストはまだダウンロード可能なプロバイダーをサポートしていません。チャットエージェントマーケットプレイスを使用するには、ホストを更新してください。"
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "このホストはまだプロバイダーパックのインポートをサポートしていません。この方法でプロバイダーを追加するにはホストをアップデートしてください。既存のエージェントは継続して動作します。"
 
 msgid "This host has not reported a version yet."
 msgstr "このホストはまだバージョンを報告していません。"
@@ -22459,6 +22774,15 @@ msgstr "通常より時間がかかっています。セッションはすでに
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "通常より時間がかかっています。ワークスペースはすでに準備できているかもしれません。再読み込みで表示される場合があります。"
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "これはあなたが戻る実際のバージョンです。そのパブリッシャー、パッケージおよびアクセスは以下に示されており、現在実行されているバージョンとは異なる場合があります。"
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "これはエージェント設定で使うホストと同じです。プロバイダーはこのホストにのみインストールされます。"
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "これはエージェント設定で使うホストと同じです。プロバイダーは表示できますが、インストールや変更ができるのはこのホストの所有者のみです。"
 
 msgid "This issue link is invalid."
 msgstr "このissueリンクは無効です。"
@@ -22520,6 +22844,21 @@ msgstr "この組織はすでに別の AWS Marketplace サブスクリプショ�
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "この組織はFreeプランです。{appName} MobileはProプランの組織でご利用いただけます。"
 
+msgid "This pack could not be staged. Try again."
+msgstr "このパックをステージングできませんでした。もう一度お試しください。"
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "このパックは {MAX_PACK_FILE_BYTES} バイトを超えているため、ここにはインポートできません。"
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "このパックは署名されていません。この発行元を信頼し、このプロバイダーが上記のアクセス権でこのホスト上でコードを実行することを理解しています。"
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "このパックは、このホストが既に信頼している発行元の鍵で署名されています。"
+
+msgid "This pack was not accepted"
+msgstr "このパックは受理されませんでした"
+
 msgid "This page could not be loaded"
 msgstr "このページを読み込めませんでした"
 
@@ -22580,6 +22919,33 @@ msgstr "このプロジェクトはまだ以前の config.json を使ってい�
 msgid "This project's host is offline"
 msgstr "このプロジェクトのホストはオフラインです"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "確認中にこのプロバイダーが変更されたため、何も適用されませんでした。一覧は更新されています。再試行する前に現在のバージョンを確認してください。"
+
+msgid "This provider declares no extra access."
+msgstr "このプロバイダーは追加のアクセス権を宣言しません。"
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "このプロバイダーはこのホストで無効化されています。既存のチャットは引き続き読めますが、チャットエージェントマーケットプレイスで有効にするまで、新しいチャットを開始できません。"
+
+msgid "This provider is installed and ready on this host."
+msgstr "このプロバイダーはこのホストにインストール済みで、利用可能です。"
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "このプロバイダーはこのホストで利用できません。このプロファイルを引き続き編集でき、既存のチャットも読めます。"
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "このプロバイダーはこのホストと互換性がありません。このプロファイルを引き続き編集でき、既存のチャットも読めます。"
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "このプロバイダーはこのホストにステージングされていますが、まだ実行されません。チャットエージェントマーケットプレイスで承認するとインストールできます。"
+
+msgid "This provider needs sign-in on this host."
+msgstr "このプロバイダーはこのホストでのサインインが必要です。"
+
+msgid "This publisher is not trusted on this host"
+msgstr "この発行元はこのホストでは信頼されていません"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "このプルリクエストを操作するための GitHub アクセスがありません。"
 
@@ -22621,6 +22987,9 @@ msgstr "このスケジュールは無効です。"
 
 msgid "This screen doesn't exist"
 msgstr "この画面は存在しません"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "この画面では新しい発行元を信頼することは決してないため、このパックはここではステージングできません。"
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "このSlackワークスペースは{owner}がすでに接続しています。先に接続を解除してもらってください。"
@@ -22678,6 +23047,12 @@ msgstr "このユーザーはこのデバイスのホストサービスを実行
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "このユーザーはこのデバイスのホストサービスを実行しているため、オーナーのままである必要があります。"
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "この検証済みカタログにはステージング可能なプロバイダーのバージョンがありません。"
+
+msgid "This version could not be staged. Try again."
+msgstr "このバージョンをステージングできませんでした。もう一度お試しください。"
 
 msgid "This view hit an error"
 msgstr "このビューでエラーが発生しました"
@@ -22824,6 +23199,9 @@ msgstr "エージェントとの会話を再開するには、そのフォルダ
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "別のエージェントとの会話を再開するには、そのフォルダで次を実行します:"
+
+msgid "To sign in, run this on the host:"
+msgstr "サインインするには、ホスト上でこれを実行してください:"
 
 msgid "Toast (Sonner)"
 msgstr "Toast (Sonner)"
@@ -23503,6 +23881,10 @@ msgstr "最新"
 msgid "Update"
 msgstr "更新"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "{0}のアップデートが利用可能"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "ファイルを添付するには、このマシンで{appName}を更新してください"
 
@@ -23590,6 +23972,11 @@ msgstr "サブエージェントにメッセージを送るには、このホス
 
 msgid "Update this host to move subagents to the background"
 msgstr "サブエージェントをバックグラウンドに移動するには、このホストを更新してください"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "{0}にアップデート"
 
 msgid "Updated"
 msgstr "更新済み"
@@ -23744,6 +24131,9 @@ msgstr "ワークスペースからの相対パスか絶対パスのフォルダ
 msgid "Use an API key"
 msgstr "API キーを使用"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "HTTPSカタログアドレスを使用してください。プレーンなHTTPは許可されていません。"
+
 msgid "Use another account to connect {connectorName}"
 msgstr "別のアカウントで {connectorName} に接続"
 
@@ -23889,11 +24279,17 @@ msgstr "値"
 msgid "Variables"
 msgstr "変数"
 
+msgid "Vendor program"
+msgstr "ベンダープログラム"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway はこのキーを拒否しました。"
 
 msgid "Verification code"
 msgstr "確認コード"
+
+msgid "Verified publisher:"
+msgstr "検証された発行元:"
 
 msgid "Verified through sign-in"
 msgstr "サインインで確認済み"
@@ -23906,6 +24302,12 @@ msgstr "これを確認して"
 
 msgid "Verify your identity"
 msgstr "本人確認"
+
+msgid "Verifying pack..."
+msgstr "パックを検証しています..."
+
+msgid "version"
+msgstr "バージョン"
 
 msgid "Version"
 msgstr "バージョン"
@@ -24156,6 +24558,9 @@ msgstr "警告"
 msgid "Warning occurred."
 msgstr "警告が発生しました。"
 
+msgid "Was mid-turn. "
+msgstr "ターン途中でした。"
+
 msgid "Watch a design review go from comment to new version."
 msgstr "デザインレビューがコメントから新しいバージョンになるまでをご覧ください。"
 
@@ -24345,6 +24750,9 @@ msgstr "Paradevとは?"
 
 msgid "What is wrong?"
 msgstr "何が問題ですか？"
+
+msgid "What it can do"
+msgstr "できること"
 
 msgid "What it can use as you."
 msgstr "あなたとして使えるもの。"
@@ -24905,6 +25313,9 @@ msgstr "話をする前に、私たちの働き方を見ることができます
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "公開リポジトリは引き続きクローンできます。プライベートリポジトリとプルリクエストには GitHub の接続が必要です。あとで「設定 → Gitとワークツリー」から接続できます。"
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "ここではプロバイダーを表示できます。このホストを実行しているマシンからインストールや変更を行ってください。"
+
 msgid "You can view this page but not change it"
 msgstr "このページは閲覧できますが、変更はできません"
 
@@ -25073,6 +25484,9 @@ msgstr "ダウンロードは自動的に始まります。"
 
 msgid "Your email (optional)"
 msgstr "メールアドレス（任意）"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "既存のエージェントは引き続き動作します。エージェントのリストを使用して、通常の方法でエージェントを追加、編集、削除してください。"
 
 msgid "Your first agent"
 msgstr "最初のエージェント"

@@ -17,7 +17,15 @@ export async function resolveChatAgentIds<T extends AgentLaunch>(
 	client: Pick<HostServiceClient, "sessions">,
 	workspaceId: string,
 	agents: T[],
-	{ attempts = 3, retryDelayMs = 500 } = {},
+	{
+		attempts = 3,
+		retryDelayMs = 500,
+		presetForHarness = presetForAcpHarness,
+	}: {
+		attempts?: number;
+		retryDelayMs?: number;
+		presetForHarness?: (harness: string) => string | undefined;
+	} = {},
 ): Promise<T[]> {
 	return Promise.all(
 		agents.map(async (entry) => {
@@ -29,7 +37,7 @@ export async function resolveChatAgentIds<T extends AgentLaunch>(
 						workspaceId,
 						sessionId,
 					});
-					const chatAgentId = presetForAcpHarness(session.harness);
+					const chatAgentId = presetForHarness(session.harness);
 					return chatAgentId ? { ...entry, chatAgentId } : entry;
 				} catch (error) {
 					if (attempt === attempts) {

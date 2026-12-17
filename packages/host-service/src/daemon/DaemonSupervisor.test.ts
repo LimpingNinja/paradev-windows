@@ -545,6 +545,83 @@ describe("DaemonSupervisor.tryAdopt", () => {
 			}
 		}
 	}, 15_000);
+
+	test("refuses a manifest stamped for another app home", async () => {
+		const orgId = "org-foreign-home-stamp";
+		const fake = await startFakeDaemon({
+			respondWithVersion: "0.1.0",
+			daemonPid: process.pid,
+		});
+		try {
+			const dir = path.join(tmpHome, "host", orgId);
+			fs.mkdirSync(dir, { recursive: true });
+			fs.writeFileSync(
+				path.join(dir, "pty-daemon-manifest.json"),
+				JSON.stringify({
+					pid: process.pid,
+					socketPath: fake.socketPath,
+					protocolVersions: [1],
+					startedAt: Date.now(),
+					organizationId: orgId,
+					homeDir: path.join(os.tmpdir(), "another-profile-home"),
+				}),
+			);
+			const sup = new DaemonSupervisor({
+				scriptPath: "/nonexistent",
+				autoUpdate: false,
+			});
+			const adopted = await invokeTryAdopt(sup, orgId);
+			expect(adopted).toBeNull();
+			expect(readPtyDaemonManifest(orgId)).toBeNull();
+			expect(
+				loggedEvents.some(
+					(e) => e.event === "pty_daemon_manifest_foreign_home",
+				),
+			).toBe(true);
+		} finally {
+			await fake.close();
+		}
+	});
+
+	test("refuses the legacy org-only socket under a custom home", async () => {
+		const orgId = "org-foreign-legacy-socket";
+		const shortId = createHash("sha256")
+			.update(orgId)
+			.digest("hex")
+			.slice(0, 12);
+		const legacySocket = path.join(
+			os.tmpdir(),
+			`superset-ptyd-${shortId}.sock`,
+		);
+		const fake = await startFakeDaemon({
+			socketPath: legacySocket,
+			respondWithVersion: "0.1.0",
+			daemonPid: process.pid,
+		});
+		try {
+			writePtyDaemonManifest({
+				pid: process.pid,
+				socketPath: legacySocket,
+				protocolVersions: [1],
+				startedAt: Date.now(),
+				organizationId: orgId,
+			});
+			const sup = new DaemonSupervisor({
+				scriptPath: "/nonexistent",
+				autoUpdate: false,
+			});
+			const adopted = await invokeTryAdopt(sup, orgId);
+			expect(adopted).toBeNull();
+			expect(readPtyDaemonManifest(orgId)).toBeNull();
+		} finally {
+			await fake.close();
+			try {
+				fs.unlinkSync(legacySocket);
+			} catch {
+				// best-effort; pipes have no file to unlink
+			}
+		}
+	});
 });
 
 describe("DaemonSupervisor daemon health", () => {
@@ -1492,6 +1569,19 @@ describe("ptyDaemonSocketPath", () => {
 				SUPERSET_HOME_DIR: "/tmp/isolated-test-home",
 			}),
 		).not.toBe(legacyPath());
+	});
+
+	test("the PARADEV_ alias namespaces the socket like SUPERSET_", () => {
+		const viaParadev = ptyDaemonSocketPath(ORG, {
+			NODE_ENV: "production",
+			PARADEV_HOME_DIR: "/tmp/custom-home-a",
+		});
+		const viaSuperset = ptyDaemonSocketPath(ORG, {
+			NODE_ENV: "production",
+			SUPERSET_HOME_DIR: "/tmp/custom-home-a",
+		});
+		expect(viaParadev).toBe(viaSuperset);
+		expect(viaParadev).not.toBe(legacyPath());
 	});
 
 	test("non-default development homes get their own stable daemon socket", () => {

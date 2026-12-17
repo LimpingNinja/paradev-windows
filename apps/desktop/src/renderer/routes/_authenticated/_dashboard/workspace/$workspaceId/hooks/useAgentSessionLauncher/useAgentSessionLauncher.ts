@@ -1,5 +1,4 @@
 import { useLingui } from "@lingui/react/macro";
-import { acpHarnessForPreset } from "@superset/chat/core";
 import { errorMessage } from "@superset/i18n/errors";
 import type { WorkspaceStore } from "@superset/panes";
 import { toast } from "@superset/ui/sonner";
@@ -11,6 +10,11 @@ import {
 	useAgentConfigs,
 	v2AgentConfigsQueryOptions,
 } from "renderer/hooks/useAgentConfigs";
+import {
+	type ChatProviderLookups,
+	chatProvidersQueryOptions,
+	resolveProviderLookups,
+} from "renderer/hooks/useChatProviders";
 import {
 	firstHostChatPreset,
 	hostChatsWith,
@@ -76,6 +80,14 @@ export function useAgentSessionLauncher({
 	const queryClient = useQueryClient();
 	const askHostChatSupport = useAskHostChatSupport();
 
+	const providerLookups =
+		useCallback(async (): Promise<ChatProviderLookups> => {
+			const snapshot = await queryClient
+				.ensureQueryData(chatProvidersQueryOptions(hostUrl))
+				.catch(() => null);
+			return resolveProviderLookups(snapshot?.providers ?? null);
+		}, [queryClient, hostUrl]);
+
 	const openChatPane = useCallback<OpenAgentChat>(
 		async (input) => {
 			const configs = await queryClient
@@ -85,7 +97,10 @@ export function useAgentSessionLauncher({
 				configs.find((entry) => entry.id === input.configId) ??
 				configs.find((entry) => entry.presetId === input.presetId);
 			const presetId = config?.presetId;
-			if (!presetId || !acpHarnessForPreset(presetId)) return null;
+			const harness = presetId
+				? (await providerLookups()).byPreset(presetId)?.harness
+				: undefined;
+			if (!presetId || !harness) return null;
 			if (!(await hostChatsWith(presetId, askHostChatSupport))) return null;
 			const state = store.getState();
 			const terminalId = crypto.randomUUID();
@@ -95,7 +110,11 @@ export function useAgentSessionLauncher({
 				data: {
 					terminalId,
 					sessionId: null,
-					agent: { id: presetId },
+					agent: {
+						id: presetId,
+						harness,
+						...(config ? { configId: config.id } : {}),
+					},
 					// The agent's label is only the starting name; the session's
 					// generated title replaces it. titleOverride is for user renames.
 					...(label ? { chatTitle: label } : {}),
@@ -114,7 +133,14 @@ export function useAgentSessionLauncher({
 			}
 			return { terminalId };
 		},
-		[queryClient, hostUrl, agentConfigs, store, askHostChatSupport],
+		[
+			queryClient,
+			hostUrl,
+			agentConfigs,
+			store,
+			askHostChatSupport,
+			providerLookups,
+		],
 	);
 
 	const openAgentChat = useCallback<OpenAgentChat>(
@@ -127,9 +153,10 @@ export function useAgentSessionLauncher({
 		const configs = await queryClient
 			.ensureQueryData(v2AgentConfigsQueryOptions(hostUrl))
 			.catch(() => agentConfigs ?? []);
+		const lookups = await providerLookups();
 		const chatPresetIds = configs
 			.map((config) => config.presetId)
-			.filter((presetId) => acpHarnessForPreset(presetId));
+			.filter((presetId) => lookups.byPreset(presetId)?.harness);
 		const presetId = await firstHostChatPreset(
 			[...new Set([readLastChatAgent(), "claude", ...chatPresetIds])].filter(
 				(candidate): candidate is string =>
@@ -142,13 +169,53 @@ export function useAgentSessionLauncher({
 			return null;
 		}
 		return openChatPane({ configId: "", presetId, placement: "new-tab" });
-	}, [queryClient, hostUrl, agentConfigs, openChatPane, askHostChatSupport, t]);
+	}, [
+		queryClient,
+		hostUrl,
+		agentConfigs,
+		openChatPane,
+		askHostChatSupport,
+		providerLookups,
+		t,
+	]);
 
 	const createNewAgentSession = useCallback<CreateNewAgentSession>(
 		async (input) => {
 			if (!input.forkSessionId) {
 				const chat = await openAgentChat(input);
 				if (chat) return chat;
+				// A chat provider with no terminal surface must not fall through
+				// to a terminal launch the user never asked for. Only a snapshot
+				// the host actually answered can say so; with chat off, the
+				// terminal below is the surface the user chose.
+				if (await resolveAcpChatEnabled()) {
+					const [configs, snapshot] = await Promise.all([
+						queryClient
+							.ensureQueryData(v2AgentConfigsQueryOptions(hostUrl))
+							.catch(() => agentConfigs ?? []),
+						queryClient
+							.ensureQueryData(chatProvidersQueryOptions(hostUrl))
+							.catch(() => null),
+					]);
+					const presetId = configs.find(
+						(entry) => entry.id === input.configId,
+					)?.presetId;
+					const provider = snapshot?.providers.find(
+						(entry) => entry.id === presetId,
+					);
+					if (
+						provider?.capabilities.includes("chat") &&
+						!provider.capabilities.includes("terminal")
+					) {
+						toast.error(
+							t({
+								message: `${provider.label} isn't available on this host right now`,
+							}),
+							provider.detail ? { description: provider.detail } : {},
+						);
+						return null;
+					}
+				}
 			}
 
 			try {
@@ -211,7 +278,18 @@ export function useAgentSessionLauncher({
 				return null;
 			}
 		},
-		[runAgent, store, workspaceId, t, appearance.theme, openAgentChat],
+		[
+			runAgent,
+			store,
+			workspaceId,
+			t,
+			appearance.theme,
+			openAgentChat,
+			resolveAcpChatEnabled,
+			queryClient,
+			hostUrl,
+			agentConfigs,
+		],
 	);
 
 	const focusAgentTerminal = useCallback(

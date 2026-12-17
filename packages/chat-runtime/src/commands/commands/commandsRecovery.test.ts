@@ -194,7 +194,14 @@ describe("replacing a chat whose agent died", () => {
 					return new FakeHarness({
 						start: [
 							...(replacing ? [replayed] : []),
-							{ kind: "session", delayMs: 2, session: { status: "idle" } },
+							{
+								kind: "session",
+								delayMs: 2,
+								session: {
+									status: "idle",
+									...(replacing ? { harnessSessionId: "agent-1" } : {}),
+								},
+							},
 						],
 						turns: replacing
 							? [continued, after].map((next) => [
@@ -533,7 +540,10 @@ function hangingRegistry(replays: FakeHarness[] = []): HarnessRegistry {
 									],
 								},
 							},
-							{ kind: "session", session: { status: "idle" } },
+							{
+								kind: "session",
+								session: { status: "idle", harnessSessionId: "agent-1" },
+							},
 						],
 						turns: [
 							[

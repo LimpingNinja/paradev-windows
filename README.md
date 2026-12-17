@@ -1,31 +1,57 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
->
-> **`feat/chat-core` is the shared foundation under Paradev chat providers.** It sits directly on the [stable upstream desktop release][snapshot] and adds no provider on its own. It is independent of the Windows port.
-> For a Windows build with downloadable providers, use [Windows QoL][qol].
+> **Downloadable chat providers for Paradev.** `feat/provider-platform` builds only on the [shared chat core][core] and the stable upstream desktop release under it, so it does not require `feat/windows`. Four feature branches extend it independently, and the [branch map](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) shows how they fit together. On Windows, [Windows QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) ships this platform with the Windows port.
+
+<!-- readme-intro:start -->
+
+<!-- readme-intro:feat/subagent-panel -->
+
+<!-- readme-intro:feat/agent-tooling -->
+
+<!-- readme-intro:feat/muse-provider -->
+
+<!-- readme-intro:feat/devin-provider -->
+
+<!-- readme-intro:end -->
+
+## Chat Agent Marketplace
+
+`feat/provider-platform` lets you add and update chat agents by installing a provider package. Paradev itself needs no rebuild when a provider changes.
+
+1. Build this branch from source below. Run `bun run providers/build.ts --pack` at the repository root to create local packs and the standalone author kit in `providers/artifacts/`.
+2. Open **Settings → Agents → Open Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
+3. Stage and install the package. Follow the provider’s setup instructions if it requires a separate CLI or sign-in.
+
+Local builds create Muse, Devin and example packs from the versions in this branch. Dedicated branches carry the current [Muse](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) packs. Plain ACP packages need no Paradev worker code. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
+
+The platform also recovers interrupted chats and keeps a chat's identity when its pack updates, as long as the provider and profile stay the same. Supported agents can use [cross-provider delegation](docs/agent-tooling.md#cross-provider-subagents) to start a linked child session and receive its result in the parent transcript. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
+
+## Get this platform
+
+Build this branch like upstream Paradev. Use the Bun version pinned in `.bun-version`, install dependencies, and follow the [upstream development guide](DEVELOPMENT.md). This branch does not require `feat/windows`.
+
+```bash
+git clone --branch feat/provider-platform https://github.com/LimpingNinja/paradev-windows.git
+cd paradev-windows
+bun install
+```
+
+Then follow the [development build](apps/desktop/BUILDING.md#development) and create packs as step 1 above describes.
+
+On Windows, you can skip the build. [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) ships this platform with the Windows port, the subagent panel and the delegation tools. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
+
+[upstream]: https://github.com/ParadevAI/Paradev
 
 ## Shared chat core
 
-This branch keeps the shared pieces small and separate, so foundation work stays easy to review on its own. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes everything here, and most readers want that branch. Come here to change the foundation itself. To write a new provider, use the [provider SDK](https://github.com/LimpingNinja/paradev-windows/blob/feat/provider-platform/providers/README.md) instead of these internals. On Windows, the finished QoL edition already includes this foundation.
+[feat/chat-core][core] provides the shared infrastructure for chat providers.
 
 - **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
 - **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
 - **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
 - **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
 
-Automation typechecks and tests this branch on its own. A foundation regression shows up here before it can hide inside a larger feature.
-
-## Build and check
-
-Build this branch like upstream Paradev. Use the Bun version pinned in `.bun-version`, follow the [upstream development guide](DEVELOPMENT.md), and run the [development build](apps/desktop/BUILDING.md#development). This branch does not require `feat/windows`.
-
-See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches. For a ready Windows build, download [Windows QoL][qol].
-
-[upstream]: https://github.com/ParadevAI/Paradev
-
-[snapshot]: https://github.com/ParadevAI/Paradev/commit/92f622bd186137bd508bb585024fadff536f0200
-
-[qol]: https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL
+[core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
 ---
 

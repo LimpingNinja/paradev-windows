@@ -8,12 +8,10 @@
 // so host-service can be deployed independently of Electron.
 
 import * as childProcess from "node:child_process";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as net from "node:net";
-import * as os from "node:os";
 import * as path from "node:path";
-import { isDefaultAppHomeDir } from "@superset/agent-setup/paths";
+import { resolveAppHomeDir } from "@superset/agent-setup/paths";
 import {
 	isPositiveInteger,
 	signalProcessTreeAndGroups,
@@ -26,6 +24,7 @@ import {
 	type SessionInfo,
 } from "@superset/pty-daemon/protocol";
 import { probeTrustdHealthy } from "@superset/pty-daemon/trustd-probe";
+import { publicEnvPair } from "@superset/shared/public-env";
 import semver from "semver";
 import { DaemonClient } from "../terminal/DaemonClient/index.ts";
 import { EXPECTED_DAEMON_VERSION } from "./expected-version.ts";
@@ -47,10 +46,11 @@ import {
 const DAEMON_REPLAY_BUFFER_BYTES = 512 * 1024;
 
 import {
-	assertIsolatedDaemonNamespaceInTests,
+	isForeignPtyDaemonManifest,
 	isProcessAlive,
 	type PtyDaemonManifest,
 	ptyDaemonManifestDir,
+	ptyDaemonSocketPath,
 	readPtyDaemonManifest,
 	removePtyDaemonManifest,
 	writePtyDaemonManifest,
@@ -157,40 +157,10 @@ export function shouldKillStaleDaemonForDev(
 	return env.NODE_ENV === "development";
 }
 
-/**
- * Per-instance socket path. **Must stay short** — Darwin's `sun_path`
- * is 104 bytes, and `$SUPERSET_HOME_DIR/host/{orgId}/pty-daemon.sock` blows
- * past that in dev (worktree-relative SUPERSET_HOME_DIR + 36-char UUID), so
- * the socket lives in `os.tmpdir()` under a fixed-length hash. Owner-only
- * file mode (0600, set by the daemon's Server.listen) is the auth boundary;
- * the directory permissions don't matter.
- *
- * Any non-default `SUPERSET_HOME_DIR` (dev worktrees, test temp homes)
- * namespaces the socket by home as well as org — two instances of the same
- * org must never share a socket, or one instance's supervisor/reaper acts
- * on the other's PTYs. All default-home (production) paths deliberately
- * keep the legacy org-only socket so existing packaged daemons remain
- * adoptable across updates.
- */
-export function ptyDaemonSocketPath(
-	organizationId: string,
-	env: NodeJS.ProcessEnv = process.env,
-): string {
-	assertIsolatedDaemonNamespaceInTests(env);
-	// A cloud workspace sandbox keeps every per-boot file under one directory
-	// the boot runner clears, so a socket from the previous session never
-	// looks live on a restored disk.
-	if (env.SUPERSET_RUN_DIR) return path.join(env.SUPERSET_RUN_DIR, "ptyd.sock");
-	const home = env.SUPERSET_HOME_DIR;
-	// Hash the RESOLVED home so equivalent spellings of one custom home
-	// (trailing slash, relative segments) land on the same socket.
-	const key =
-		!home || isDefaultAppHomeDir(home)
-			? organizationId
-			: `${organizationId}:${path.resolve(home)}`;
-	const shortId = createHash("sha256").update(key).digest("hex").slice(0, 12);
-	return path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`);
-}
+export {
+	isForeignPtyDaemonManifest as isForeignPtyDaemonSocket,
+	ptyDaemonSocketPath,
+} from "./manifest.ts";
 
 /**
  * Structured log helper. Replaces the desktop's `track(...)` calls — we
@@ -886,7 +856,7 @@ export class DaemonSupervisor {
 	 */
 	private async killStaleDaemonForDev(organizationId: string): Promise<void> {
 		const manifest = readPtyDaemonManifest(organizationId);
-		if (!manifest) return;
+		if (!manifest || isForeignPtyDaemonManifest(manifest)) return;
 		if (!isProcessAlive(manifest.pid)) {
 			removePtyDaemonManifest(organizationId);
 			return;
@@ -995,6 +965,18 @@ export class DaemonSupervisor {
 		if (!manifest) {
 			return this.tryAdoptFromSocket(organizationId, expectedSocketPath, {
 				reason: "manifest_missing",
+			});
+		}
+		if (isForeignPtyDaemonManifest(manifest)) {
+			logEvent("pty_daemon_manifest_foreign_home", {
+				organizationId,
+				pid: manifest.pid,
+				socketPath: manifest.socketPath,
+				homeDir: manifest.homeDir ?? null,
+			});
+			removePtyDaemonManifest(organizationId);
+			return this.tryAdoptFromSocket(organizationId, expectedSocketPath, {
+				reason: "manifest_foreign_home",
 			});
 		}
 		if (!isProcessAlive(manifest.pid)) {
@@ -1238,6 +1220,7 @@ export class DaemonSupervisor {
 
 		const childEnv = {
 			...(process.env as Record<string, string>),
+			...publicEnvPair("HOME_DIR", resolveAppHomeDir()),
 			ORGANIZATION_ID: organizationId,
 			// Source of truth for daemon version. The daemon's main.ts reads
 			// this and surfaces it in the hello-ack so adoption probes can

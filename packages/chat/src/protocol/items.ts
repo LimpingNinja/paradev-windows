@@ -196,6 +196,8 @@ export const toolCallSchema = z.looseObject({
 	rawOutput: z.unknown().optional(),
 	subagent: z.boolean().optional(),
 	subagentStatus: subagentStatusSchema.optional().catch(undefined),
+	/** A real chat session this subagent call runs in, instead of nested items. */
+	linkedSessionId: z.string().min(1).optional(),
 	canSteer: z.boolean().optional(),
 	canStop: z.boolean().optional(),
 	canBackground: z.boolean().optional(),

@@ -369,6 +369,12 @@ export async function seedAgentFolderTrust(
 	}
 }
 
+export function isPretrustedSession(
+	projectId: string | null,
+): projectId is null {
+	return projectId === null;
+}
+
 /**
  * Trust a workspace folder for the agent about to launch in it. A session
  * folder is seeded outright; a worktree only gets the trust its main checkout
@@ -379,7 +385,7 @@ export async function seedWorkspaceAgentTrust(
 	workspace: { projectId: string | null; worktreePath: string },
 	config: AgentLaunchConfig,
 ): Promise<void> {
-	if (workspace.projectId === null) {
+	if (isPretrustedSession(workspace.projectId)) {
 		await seedAgentFolderTrust(db, workspace.worktreePath, config);
 		return;
 	}

@@ -1,0 +1,8 @@
+{
+	"extends": "@superset/typescript/base.json",
+	"compilerOptions": {
+		"jsx": "react-jsx",
+		"types": ["node", "bun"]
+	},
+	"include": ["run.ts", "verification.test.ts", "lib/**/*.ts"]
+}

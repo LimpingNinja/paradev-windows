@@ -44,6 +44,16 @@ describe("opensInChat", () => {
 		expect(setting.reads()).toBe(0);
 	});
 
+	test("a host-known preset opens in chat through the injected lookup", async () => {
+		const hasHarness = (preset: string | null | undefined) => preset === "muse";
+		expect(await opensInChat("muse", chatSetting(true).read, hasHarness)).toBe(
+			true,
+		);
+		expect(
+			await opensInChat("claude", chatSetting(true).read, hasHarness),
+		).toBe(false);
+	});
+
 	test("every chat preset is a built-in agent", () => {
 		for (const preset of CHAT_PRESETS) {
 			expect(BUILTIN_AGENT_IDS as readonly string[]).toContain(preset);

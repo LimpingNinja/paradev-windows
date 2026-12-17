@@ -1,6 +1,9 @@
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { useState } from "react";
 import { useHostRouterAccounts } from "renderer/hooks/host-service/useHostAgentRouter";
 import { useHostUsageQuota } from "renderer/hooks/host-service/useHostUsageQuota";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
+import { dynamicCliQuotaProviders } from "renderer/utils/usage/cliQuotaProviders";
 import {
 	type AccountAgent,
 	isManagedAgent,
@@ -14,7 +17,9 @@ import {
 
 /** The agent accounts of one host: every screen that shows or picks an account reads them here. */
 export function useAgentAccounts(hostUrl: string | null) {
-	const quotaQuery = useHostUsageQuota(hostUrl);
+	const chatProviders = useChatProviders(hostUrl);
+	const cliProviders = dynamicCliQuotaProviders(chatProviders.providers);
+	const quotaQuery = useHostUsageQuota(hostUrl, cliProviders);
 	const routerQuery = useHostRouterAccounts(hostUrl);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -32,10 +37,16 @@ export function useAgentAccounts(hostUrl: string | null) {
 				routerQuery.data?.localDefaultAgents?.includes(agent) ?? false,
 			order,
 		});
-	const accounts = visibleQuotaAgents(localAccounts).flatMap((agent) =>
-		isManagedAgent(agent)
-			? accountsFor(agent)
-			: localAccounts.filter((account) => account.agent === agent),
+	const extraAgents = chatProviders.providers
+		.filter((provider: ProviderDescriptor) =>
+			provider.capabilities.includes("quota"),
+		)
+		.flatMap((provider: ProviderDescriptor) => [provider.id, provider.harness]);
+	const accounts = visibleQuotaAgents(localAccounts, extraAgents).flatMap(
+		(agent) =>
+			isManagedAgent(agent)
+				? accountsFor(agent)
+				: localAccounts.filter((account) => account.agent === agent),
 	);
 
 	const orderedAccounts = inAccountOrder(
@@ -55,6 +66,7 @@ export function useAgentAccounts(hostUrl: string | null) {
 	return {
 		quotaQuery,
 		routerQuery,
+		chatProviders,
 		localAccounts,
 		accounts,
 		orderedAccounts,

@@ -169,6 +169,18 @@ describe("moveLegacyAppHome", () => {
 		expect(lstatSync(superset()).isDirectory()).toBe(true);
 	});
 
+	it("normalizes both home aliases for a custom home given under one name", () => {
+		const custom = path.join(home, "dev-data");
+		const env: NodeJS.ProcessEnv = { PARADEV_HOME_DIR: custom };
+
+		expect(moveLegacyAppHome(env)).toEqual({
+			homeDir: custom,
+			move: "custom-home",
+		});
+		expect(env.SUPERSET_HOME_DIR).toBe(custom);
+		expect(env.PARADEV_HOME_DIR).toBe(custom);
+	});
+
 	it("never runs under a test runner", () => {
 		write(path.join(superset(), "local.db"), "data");
 

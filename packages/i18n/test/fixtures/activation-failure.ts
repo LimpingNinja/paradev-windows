@@ -4,7 +4,7 @@ import { plugin } from "bun";
 plugin({
 	name: "reject-japanese-catalog",
 	setup(build) {
-		build.onLoad({ filter: /locales\/ja\/messages\.ts$/ }, () => ({
+		build.onLoad({ filter: /locales[\\/]ja[\\/]messages\.ts$/ }, () => ({
 			contents:
 				'throw new Error("catalog unavailable"); export const messages = {};',
 			loader: "ts",

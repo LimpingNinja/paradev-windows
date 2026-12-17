@@ -125,6 +125,17 @@ describe("selectRailUsage", () => {
 		]);
 	});
 
+	it("shows unknown provider logins after the known order", () => {
+		const entries = selectRailUsage([
+			account({ agent: "acme", accountKey: "acme-1" }),
+			account({}),
+		]);
+		expect(entries.map((entry) => entry.account.agent)).toEqual([
+			"claude",
+			"acme",
+		]);
+	});
+
 	it("omits only the providers hidden in settings", () => {
 		const entries = selectRailUsage(
 			[

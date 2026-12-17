@@ -27,7 +27,10 @@ export function selectRailUsage(
 ): RailUsageEntry[] {
 	const { hiddenProviders = [], selectedAccounts = {} } = preferences;
 	const entries: RailUsageEntry[] = [];
-	for (const agent of QUOTA_AGENT_ORDER) {
+	const order = [
+		...new Set([...QUOTA_AGENT_ORDER, ...accounts.map((a) => a.agent)]),
+	];
+	for (const agent of order) {
 		if (hiddenProviders.includes(agent)) continue;
 		const choices = railUsageAccounts(accounts, agent, selectedAccounts[agent]);
 		const others = choices

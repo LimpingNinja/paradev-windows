@@ -78,7 +78,19 @@ export class FakeHarness implements HarnessAdapter {
 	constructor(private readonly script: FakeHarnessScript) {}
 
 	start(options: HarnessStartOptions): AsyncIterable<AdapterEvent> {
-		const start = this.script.start ?? [];
+		const scripted = this.script.start ?? [];
+		const start =
+			options.resume && this.script.start === undefined
+				? [
+						{
+							kind: "session" as const,
+							session: {
+								status: "idle" as const,
+								harnessSessionId: options.resume.harnessSessionId,
+							},
+						},
+					]
+				: scripted;
 		this.enqueue(
 			options.resume?.quiet
 				? start.filter((event) => event.kind !== "item")

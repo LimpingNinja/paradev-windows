@@ -163,8 +163,8 @@ export function AccountsTable({
 				<div className="px-3 py-2.5 text-[11px] text-muted-foreground">
 					{agent ? (
 						<Trans>
-							No {QUOTA_AGENT_LABELS[agent]} logins on this host. Sign in and
-							usage appears here.
+							No {QUOTA_AGENT_LABELS[agent] ?? agent} logins on this host.
+							Sign in and usage appears here.
 						</Trans>
 					) : (
 						<Trans>

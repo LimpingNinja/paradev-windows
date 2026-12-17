@@ -50,6 +50,74 @@ describe("historyEntries", () => {
 		});
 	});
 
+	it("keeps a missing provider's saved chats, bound to their config", () => {
+		const entries = historyEntries(
+			[
+				saved({
+					harness: "muse-msp",
+					harnessSessionId: "native-9",
+					agentConfigId: "config-9",
+				}),
+			],
+			[],
+			"muse-msp",
+			{ presetId: "muse" },
+		);
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({
+			presetId: "muse",
+			harness: "muse-msp",
+			agentConfigId: "config-9",
+			sessionId: "saved-1",
+		});
+	});
+
+	it("names unknown-harness history by its harness instead of dropping it", () => {
+		const entries = historyEntries(
+			[saved({ harness: "gone-acp" })],
+			[],
+			"gone-acp",
+		);
+		expect(entries.map((entry) => entry.presetId)).toEqual(["gone-acp"]);
+	});
+
+	it("keeps the agent config apart from the preset", () => {
+		const entries = historyEntries(
+			[saved({ agentConfigId: "config-b" })],
+			[
+				{
+					sessionId: "native-1",
+					cwd: "/repo",
+					title: "Native chat",
+					updatedAt: "2026-01-01T00:00:00Z",
+				},
+			],
+			"claude-acp",
+			{ agentConfigId: "config-a" },
+		);
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({
+			presetId: "claude",
+			agentConfigId: "config-b",
+			sessionId: "saved-1",
+		});
+
+		const nativeOnly = historyEntries(
+			[],
+			[{ sessionId: "native-9", cwd: "/repo" }],
+			"claude-acp",
+			{ agentConfigId: "config-a" },
+		);
+		expect(nativeOnly[0]).toMatchObject({
+			presetId: "claude",
+			agentConfigId: "config-a",
+			sessionId: null,
+		});
+
+		const unconfigured = historyEntries([saved()], [], "claude-acp");
+		expect(unconfigured[0]?.agentConfigId).toBeUndefined();
+	});
+
 	it("keeps provider histories separate and orders native-only chats by recency", () => {
 		const entries = historyEntries(
 			[saved(), saved({ harness: "codex-acp", harnessSessionId: "other" })],

@@ -83,7 +83,6 @@ export function RunInWorkspacePopover({
 	const { machineId, activeHostUrl } = hostService;
 	const { otherHosts } = useWorkspaceHostOptions();
 	const { submit } = useWorkspaceCreates();
-	const resolveOpenAsChat = useResolveOpenAsChat();
 
 	const lastHostId = useWorkspaceCreateDefaultsStore(
 		(state) => state.lastHostId,
@@ -116,6 +115,7 @@ export function RunInWorkspacePopover({
 		environments[0];
 	const { create: createCloudWorkspace } = useCreateCloudWorkspace();
 	const launchHostUrl = useHostUrl(isCloud ? null : hostId);
+	const resolveOpenAsChat = useResolveOpenAsChat(launchHostUrl);
 	const setUpProjectIds = useSelectedHostProjectIds(hostId);
 
 	// Projects are fully local — shared host-fan-out list, with this

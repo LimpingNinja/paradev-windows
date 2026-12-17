@@ -46,8 +46,17 @@ export type ChatMcpServer =
 
 export type HarnessStartOptions = ChatSelections & {
 	cwd: string;
-	/** `quiet` loads the agent's history without replaying it as items. */
-	resume?: { harnessSessionId: string; quiet?: boolean };
+	/** The host created this session folder and trusts it for agent startup. */
+	workspaceTrusted?: boolean;
+	/**
+	 * `quiet` loads the agent's history without replaying it as items.
+	 * `strict` means the native session must exist: when the agent reports it
+	 * missing, the adapter fails instead of opening a new session. Set it when
+	 * the journal has prior turns, unfinished work or unknown delivery, or when
+	 * the host cannot prove the session was never prompted. Omit it, or set it
+	 * false, only for a session the host proves was created but never used.
+	 */
+	resume?: { harnessSessionId: string; quiet?: boolean; strict?: boolean };
 };
 
 /** Asks a harness for its own history. Must not open a session. */

@@ -21,6 +21,7 @@ import { useAgentAccounts } from "renderer/routes/_authenticated/hooks/useAgentA
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
 import type { AgentAccount } from "renderer/routes/_authenticated/utils/agentAccounts";
 import { AgentInstallRow } from "./components/AgentInstallRow";
+import { ChatAgentMarketplace } from "./components/ChatAgentMarketplace";
 
 export function AgentsSettingsPage({
 	focusedAccountKey,
@@ -78,6 +79,8 @@ export function AgentsSettingsPage({
 					<Trans>Add account</Trans>
 				</Button>
 			</header>
+
+			<ChatAgentMarketplace />
 
 			<section className="space-y-2">
 				{providers.some((provider) => provider.loadFailed) && (

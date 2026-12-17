@@ -1,0 +1,19 @@
+{
+	"name": "@paradev/provider-devin",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "bun build worker.ts --target node --format esm --outfile worker.mjs",
+		"test": "bun test --pass-with-no-tests",
+		"typecheck": "tsc --noEmit --emitDeclarationOnly false"
+	},
+	"dependencies": {
+		"zod": "4.6.6"
+	},
+	"devDependencies": {
+		"@types/bun": "1.4.3",
+		"@types/node": "24.12.0",
+		"typescript": "7.0.2"
+	}
+}

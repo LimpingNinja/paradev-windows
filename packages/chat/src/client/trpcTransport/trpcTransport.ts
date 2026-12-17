@@ -18,7 +18,9 @@ type Mutation =
 	| "closeSession"
 	| "forkSession"
 	| "rewindSession"
-	| "undoTurnFiles";
+	| "undoTurnFiles"
+	| "discardRecoveryOperation"
+	| "resumeRecoveredSession";
 
 type Query =
 	| "getSession"
@@ -28,13 +30,14 @@ type Query =
 	| "getItems"
 	| "getOutline"
 	| "getItemBodies"
-	| "getTurnChanges";
+	| "getTurnChanges"
+	| "listRecoveryOffers";
 
 /** A tRPC client for the chat router, by shape rather than by router type. */
 export type ChatTrpcClient = {
-	[K in Mutation]: { mutate: ChatTransport[K] };
+	[K in Mutation]: { mutate: NonNullable<ChatTransport[K]> };
 } & {
-	[K in Query]: { query: ChatTransport[K] };
+	[K in Query]: { query: NonNullable<ChatTransport[K]> };
 };
 
 /** Each app builds its own client (auth, links); the mapping is the same. */
@@ -66,5 +69,10 @@ export function chatTransportFromTrpc(client: ChatTrpcClient): ChatTransport {
 		getOutline: (input) => client.getOutline.query(input),
 		getItemBodies: (input) => client.getItemBodies.query(input),
 		getTurnChanges: (input) => client.getTurnChanges.query(input),
+		listRecoveryOffers: (input) => client.listRecoveryOffers.query(input),
+		discardRecoveryOperation: (input) =>
+			client.discardRecoveryOperation.mutate(input),
+		resumeRecoveredSession: (input) =>
+			client.resumeRecoveredSession.mutate(input),
 	};
 }

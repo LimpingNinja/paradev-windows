@@ -24,8 +24,10 @@ function same(a: string, b: string): boolean {
 export function startOptionId(
 	choices: readonly Choice[],
 	wanted: string,
+	exactOnly?: (id: string) => boolean,
 ): string | undefined {
 	if (choices.some((choice) => choice.id === wanted)) return wanted;
+	if (exactOnly?.(wanted)) return undefined;
 	const candidates = choices.filter(
 		(choice) => variant(choice.id) === variant(wanted),
 	);

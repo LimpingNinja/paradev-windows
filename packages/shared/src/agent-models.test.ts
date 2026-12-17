@@ -8,13 +8,22 @@ import {
 	buildAgentModeArgs,
 	buildAgentModelArgs,
 	buildAgentModelEnv,
+	buildTerminalEffortArgs,
+	buildTerminalModeArgs,
+	buildTerminalModelArgs,
+	buildTerminalModelEnv,
+	bundledTerminalSupport,
 	getAgentEffortSupport,
 	getAgentEfforts,
 	getAgentModelSupport,
 	getAgentModeSupport,
+	getTerminalEfforts,
 	isCuratedAgentModel,
+	isTerminalLaunchableModel,
 	resolveAgentLaunchPresetId,
 	SUPERSET_CHAT_MODELS,
+	terminalEffortEncodable,
+	terminalSupportFromProvider,
 } from "./agent-models";
 import { BUILTIN_TERMINAL_AGENT_TYPES } from "./builtin-terminal-agents";
 
@@ -818,5 +827,226 @@ describe("September 2026 model launches", () => {
 		for (const { models } of AGENT_MODEL_SUPPORT) {
 			expect(new Set(models.map(({ id }) => id)).size).toBe(models.length);
 		}
+	});
+});
+
+describe("provider terminal support (generic fixture)", () => {
+	const fixture = {
+		id: "fixture.studio",
+		capabilities: ["chat", "terminal", "models"],
+		models: [
+			{ id: "fixture-1", label: "Fixture One" },
+			{ id: "fixture-2", label: "Fixture Two" },
+		],
+		efforts: [
+			{ id: "brief", label: "Brief" },
+			{ id: "deep", label: "Deep" },
+		],
+		terminal: {
+			modelFlag: "--fixture-model",
+			effortFlag: "--thinking",
+			modeFlag: "--access",
+			modes: [
+				{ id: "ask", label: "Ask" },
+				{ id: "full", label: "Full access", value: "unrestricted" },
+				{ id: "plan", label: "Plan", args: ["--plan-first"] },
+			],
+		},
+	};
+	const support = terminalSupportFromProvider(fixture);
+
+	it("builds model, effort, and mode args from manifest metadata alone", () => {
+		expect(support?.presetId).toBe("fixture.studio");
+		expect(buildTerminalModelArgs(support, "fixture-1")).toEqual([
+			"--fixture-model",
+			"fixture-1",
+		]);
+		expect(buildTerminalEffortArgs(support, "deep", "fixture-1")).toEqual([
+			"--thinking",
+			"deep",
+		]);
+		expect(buildTerminalModeArgs(support, "ask")).toEqual([
+			"--access",
+			"ask",
+		]);
+		expect(buildTerminalModeArgs(support, "full")).toEqual([
+			"--access",
+			"unrestricted",
+		]);
+		expect(buildTerminalModeArgs(support, "plan")).toEqual(["--plan-first"]);
+		expect(buildTerminalModeArgs(support, "bogus")).toEqual([]);
+		expect(getTerminalEfforts(support, "fixture-1").map((e) => e.id)).toEqual(
+			["brief", "deep"],
+		);
+		expect(terminalEffortEncodable(support, "deep", "fixture-1")).toBe(true);
+	});
+
+	it("accepts a well-formed unlisted model only because the provider lists models", () => {
+		expect(isTerminalLaunchableModel(support, "vendor/new-model")).toBe(true);
+		expect(isTerminalLaunchableModel(support, "bad id")).toBe(false);
+		const noListing = terminalSupportFromProvider({
+			...fixture,
+			capabilities: ["chat", "terminal"],
+		});
+		expect(isTerminalLaunchableModel(noListing, "vendor/new-model")).toBe(
+			false,
+		);
+		expect(buildTerminalModelArgs(noListing, "vendor/new-model")).toEqual([]);
+	});
+
+	it("gives a chat-only provider and a provider with no terminal block no support", () => {
+		expect(
+			terminalSupportFromProvider({
+				...fixture,
+				capabilities: ["chat", "models"],
+			}),
+		).toBeUndefined();
+		expect(
+			terminalSupportFromProvider({ id: "fixture.studio", terminal: undefined }),
+		).toBeUndefined();
+	});
+
+	it("carries the model in the env when the provider declares a model env", () => {
+		const envSupport = terminalSupportFromProvider({
+			...fixture,
+			terminal: { modelEnv: "FIXTURE_ACTIVE_MODEL" },
+		});
+		expect(buildTerminalModelArgs(envSupport, "fixture-1")).toEqual([]);
+		expect(buildTerminalModelEnv(envSupport, "fixture-1")).toEqual({
+			FIXTURE_ACTIVE_MODEL: "fixture-1",
+		});
+		expect(buildTerminalModelEnv(envSupport, "vendor/new-model")).toEqual({});
+	});
+
+	it("encodes a reasoning effort flag with per-model levels from the reported catalog", () => {
+		const reasoning = terminalSupportFromProvider({
+			id: "reasoning.fixture",
+			capabilities: ["chat", "terminal", "models"],
+			models: [
+				{ id: "big-1", label: "Big" },
+				{ id: "small-1", label: "Small" },
+			],
+			efforts: [
+				{ id: "high", label: "High" },
+				{ id: "max", label: "Max" },
+			],
+			terminal: { modelFlag: "--model", effortFlag: "--reasoning-effort" },
+		});
+		const bigEfforts = [
+			{ id: "high", label: "High" },
+			{ id: "max", label: "Max" },
+		];
+		const smallEfforts = [{ id: "high", label: "High" }];
+		expect(
+			buildTerminalEffortArgs(reasoning, "max", "big-1", bigEfforts),
+		).toEqual(["--reasoning-effort", "max"]);
+		expect(
+			buildTerminalEffortArgs(reasoning, "max", "small-1", smallEfforts),
+		).toEqual([]);
+		expect(
+			getTerminalEfforts(reasoning, "small-1", smallEfforts).map((e) => e.id),
+		).toEqual(["high"]);
+	});
+
+	it("sends the exact reported paired model for an effort, never a synthesized one", () => {
+		const paired = terminalSupportFromProvider({
+			id: "paired.fixture",
+			capabilities: ["chat", "terminal", "models"],
+			models: [{ id: "lead-a-medium-partner-b-medium", label: "Paired" }],
+			efforts: [
+				{ id: "medium", label: "Medium" },
+				{ id: "high", label: "High" },
+			],
+			terminal: { modelFlag: "--model", effortFlag: null },
+		});
+		const reported = [
+			{
+				id: "medium",
+				label: "Medium",
+				model: "lead-a-medium-partner-b-medium",
+			},
+			{
+				id: "high",
+				label: "High",
+				model: "lead-a-high-partner-b-medium",
+			},
+		];
+		expect(
+			buildTerminalModelArgs(
+				paired,
+				"lead-a-medium-partner-b-medium",
+				"high",
+				reported,
+			),
+		).toEqual(["--model", "lead-a-high-partner-b-medium"]);
+		expect(
+			buildTerminalEffortArgs(
+				paired,
+				"high",
+				"lead-a-medium-partner-b-medium",
+				reported,
+			),
+		).toEqual([]);
+		expect(
+			terminalEffortEncodable(
+				paired,
+				"high",
+				"lead-a-medium-partner-b-medium",
+				reported,
+			),
+		).toBe(true);
+		// Without the reported ladder there is no safe encoding: the effort
+		// is not encodable and the model launches at its own level.
+		expect(
+			terminalEffortEncodable(
+				paired,
+				"high",
+				"lead-a-medium-partner-b-medium",
+			),
+		).toBe(false);
+		expect(
+			buildTerminalModelArgs(paired, "lead-a-medium-partner-b-medium", "high"),
+		).toEqual(["--model", "lead-a-medium-partner-b-medium"]);
+	});
+
+	it("swaps sibling model ids from a declared variant table", () => {
+		const variants = terminalSupportFromProvider({
+			id: "variants.fixture",
+			capabilities: ["chat", "terminal", "models"],
+			models: [{ id: "engine-1-medium", label: "Engine" }],
+			efforts: [
+				{ id: "medium", label: "Medium" },
+				{ id: "xhigh", label: "XHigh" },
+			],
+			terminal: {
+				modelFlag: "--model",
+				effortFlag: null,
+				modelVariants: {
+					"engine-1-medium": {
+						medium: "engine-1-medium",
+						xhigh: "engine-1-xhigh",
+					},
+				},
+			},
+		});
+		expect(
+			buildTerminalModelArgs(variants, "engine-1-medium", "xhigh"),
+		).toEqual(["--model", "engine-1-xhigh"]);
+		expect(getTerminalEfforts(variants, "engine-1-medium").map((e) => e.id)).toEqual(
+			["medium", "xhigh"],
+		);
+		expect(getTerminalEfforts(variants)).toEqual([]);
+		expect(isTerminalLaunchableModel(variants, "engine-1-xhigh")).toBe(true);
+	});
+
+	it("bundled support mirrors the preset tables", () => {
+		const claude = bundledTerminalSupport("claude");
+		expect(claude?.modelFlag).toBe("--model");
+		expect(claude?.effortFlag).toBe("--effort");
+		expect(buildTerminalModelArgs(claude, "opus")).toEqual([
+			"--model",
+			"opus",
+		]);
+		expect(bundledTerminalSupport("unknown-preset")).toBeUndefined();
 	});
 });

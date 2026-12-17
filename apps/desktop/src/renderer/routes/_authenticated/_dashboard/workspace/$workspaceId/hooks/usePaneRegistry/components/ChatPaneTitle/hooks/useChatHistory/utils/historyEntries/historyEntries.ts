@@ -7,6 +7,9 @@ type SavedSession = Awaited<ReturnType<ChatTransport["listSessions"]>>[number];
 export interface HistoryEntry {
 	key: string;
 	presetId: string;
+	harness?: string;
+	/** The host agent config the chat runs under, kept apart from the preset. */
+	agentConfigId?: string;
 	harnessSessionId?: string;
 	sessionId: string | null;
 	terminalId?: string;
@@ -18,14 +21,21 @@ export function historyEntries(
 	saved: SavedSession[],
 	native: DiscoveredSession[],
 	harness: string,
+	current: { presetId?: string; agentConfigId?: string } = {},
 ): HistoryEntry[] {
-	const presetId = presetForAcpHarness(harness);
-	if (!presetId) return [];
+	// A journal stays listed when its provider is gone: the pane's own preset
+	// (or, failing everything, the harness id) names it until the provider's
+	// display record is back. Dropping the rows would hide readable history.
+	const presetId = current.presetId ?? presetForAcpHarness(harness) ?? harness;
 	const entries = new Map<string, HistoryEntry>();
 	for (const session of native) {
 		entries.set(session.sessionId, {
 			key: session.sessionId,
 			presetId,
+			harness,
+			...(current.agentConfigId
+				? { agentConfigId: current.agentConfigId }
+				: {}),
 			harnessSessionId: session.sessionId,
 			sessionId: null,
 			title: session.title,
@@ -46,6 +56,12 @@ export function historyEntries(
 		entries.set(key, {
 			key,
 			presetId,
+			harness,
+			...(session.agentConfigId
+				? { agentConfigId: session.agentConfigId }
+				: discovered?.agentConfigId
+					? { agentConfigId: discovered.agentConfigId }
+					: {}),
 			harnessSessionId: session.harnessSessionId ?? undefined,
 			sessionId: session.sessionId,
 			terminalId: session.terminalId ?? undefined,

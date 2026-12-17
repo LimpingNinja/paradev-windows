@@ -1,3 +1,4 @@
+import { selectionCategoryOf } from "@superset/chat/core";
 import type { SessionConfigOption } from "@superset/chat/protocol";
 
 export function isToggleOption(option: SessionConfigOption): boolean {
@@ -18,7 +19,7 @@ function toggleOptionWithId(
 export function fastOption(
 	options: readonly SessionConfigOption[],
 ): SessionConfigOption | undefined {
-	return toggleOptionWithId(options, "fast");
+	return options.find((option) => selectionCategoryOf(option) === "fast");
 }
 
 export function thinkingOption(

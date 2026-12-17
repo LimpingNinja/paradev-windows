@@ -1,9 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { Envelope, SessionStatus } from "@superset/chat/protocol";
 import type { LiveSession } from "@superset/chat-runtime";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { TerminalAgentStore } from "../terminal-agents";
 import type { HostServiceContext } from "../types";
-import { createChatAgentBridge } from "./chatAgentBridge";
+import { agentIdForHarness, createChatAgentBridge } from "./chatAgentBridge";
 
 const WORKSPACE = "workspace-1";
 const TERMINAL = "terminal-1";
@@ -327,6 +328,85 @@ describe("createChatAgentBridge", () => {
 			{ chatSessionId: "chat-2" },
 		]);
 		bridge.stopped("chat-2");
+	});
+
+	it("binds a dynamic provider chat under its provider id", () => {
+		const providers: ProviderDescriptor[] = [
+			{
+				id: "example.studio",
+				harness: "example-studio",
+				label: "Example Studio",
+				version: "1.0.0",
+				description: "",
+				publisher: "example",
+				capabilities: ["chat"],
+				access: [],
+				binary: "studio",
+				source: "installed",
+				state: "ready",
+				digest: "digest-1",
+			},
+		];
+		expect(agentIdForHarness("example-studio", providers) as string).toBe(
+			"example.studio",
+		);
+		const terminalAgentStore = new TerminalAgentStore();
+		const ctx = {
+			db: { query: { workspaces: { findFirst: () => ({ sync: () => undefined }) } } },
+			eventBus: {
+				broadcastAgentLifecycle: mock((_event: unknown) => {}),
+				broadcastAgentBindingsChanged: mock((_event: unknown) => {}),
+			},
+			terminalAgentStore,
+		} as unknown as HostServiceContext;
+		const bridge = createChatAgentBridge(ctx, {
+			detailBroadcastMs: 60_000,
+			resolveProviders: () => providers,
+		});
+		bridge.started({
+			sessionId: "chat-dynamic",
+			scopeId: WORKSPACE,
+			harness: "example-studio",
+			cwd: "/tmp",
+			terminalId: TERMINAL,
+		});
+		expect(
+			terminalAgentStore.listByWorkspace(WORKSPACE)[0]?.agentId as string,
+		).toBe("example.studio");
+		bridge.stopped("chat-dynamic");
+	});
+
+	it("still binds a chat whose harness is unknown to the registry", () => {
+		expect(agentIdForHarness("removed-acp", []) as string).toBe("removed-acp");
+		const terminalAgentStore = new TerminalAgentStore();
+		const ctx = {
+			db: { query: { workspaces: { findFirst: () => ({ sync: () => undefined }) } } },
+			eventBus: {
+				broadcastAgentLifecycle: mock((_event: unknown) => {}),
+				broadcastAgentBindingsChanged: mock((_event: unknown) => {}),
+			},
+			terminalAgentStore,
+		} as unknown as HostServiceContext;
+		const bridge = createChatAgentBridge(ctx, {
+			detailBroadcastMs: 60_000,
+			resolveProviders: () => [],
+		});
+		bridge.closedMidTurn({
+			sessionId: "chat-removed",
+			scopeId: WORKSPACE,
+			harness: "removed-acp",
+			harnessSessionId: "agent-1",
+			terminalId: TERMINAL,
+			interrupted: true,
+			prompts: [],
+			pausedPrompts: [],
+		});
+		expect(
+			terminalAgentStore.getChat(TERMINAL)?.agentId as string,
+		).toBe("removed-acp");
+		expect(terminalAgentStore.getChat(TERMINAL)?.chatSessionId).toBe(
+			"chat-removed",
+		);
 	});
 
 	it("does not bring back a chat its established replacement left behind", () => {

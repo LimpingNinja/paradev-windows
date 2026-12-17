@@ -28,22 +28,28 @@ import type { Hono, MiddlewareHandler } from "hono";
 import { trackChatAgentLaunched } from "../agent-launch-analytics";
 import type { HostDb } from "../db";
 import { reportAttachmentResolveFailure } from "../sentry";
-import { storedChatConfig } from "../trpc/router/agents/agents";
 import { importCloudAttachments } from "../trpc/router/attachments/attachments";
 import type { ApiClient } from "../types";
 import { cliFloor } from "./acpCatalogue";
 import { acpHarnessEntries } from "./acpHarnesses";
 import { resolveAgentCli } from "./agentCli";
 import { buildChatAgentEnv } from "./agentEnv";
+import { canRecoverAccount, currentIdentityRevision } from "./agentIdentity";
 import type { ChatAgentBridge } from "./chatAgentBridge";
-import { type ClosedMidTurnChat, createClosedMidTurn } from "./closedMidTurn";
+import {
+	type BlockedClosedChat,
+	type ClosedMidTurnChat,
+	createClosedMidTurn,
+} from "./closedMidTurn";
 import { createGitCheckpoints } from "./gitCheckpoints";
 import { nativeHarnesses } from "./nativeHarnesses";
+import { launchRegistry } from "./providers";
 import { createAttachmentResolver } from "./resolveAttachment";
 import { createResolveCwd } from "./resolveCwd";
 import {
 	type ClosedChat,
 	closedChatsOf,
+	dedupeClosedChats,
 	recordUnfinishedChats,
 	restoreClosedChats,
 	resumeUnfinishedChats,
@@ -131,7 +137,7 @@ function harnessRegistry(
 		...acpHarnessEntries(db, resolveAttachment, agents),
 		...nativeHarnesses(db, resolveAttachment),
 	];
-	return new Map(entries);
+	return launchRegistry(db, resolveAttachment, agents, new Map(entries));
 }
 
 export type ChatV3Mount = {
@@ -142,6 +148,15 @@ export type ChatV3Mount = {
 	recordUnfinished(): void;
 	resumeAfterUpdate(): void;
 	closedMidTurn(): ClosedMidTurnChat[];
+	/** Chats kept for recovery but not resumable yet, with the reason. */
+	blockedClosedMidTurn(): BlockedClosedChat[];
+	/** Retry one blocked chat; true only when a takeover was dispatched. */
+	retryClosedMidTurn(
+		sessionId: string,
+		resendConfirmed?: boolean,
+	): Promise<boolean>;
+	/** Drop one chat's recovery record, queued prompts included. */
+	discardClosedMidTurn(sessionId: string): boolean;
 	resumeClosedMidTurn(): Promise<number>;
 	keepClosedMidTurnPaused(): void;
 	dispose(): Promise<void>;
@@ -166,6 +181,20 @@ export function createChatV3Mount(options: {
 	);
 	const closedChatsPath = join(dirname(options.dbPath), CLOSED_CHATS_FILE);
 
+	const stampIdentity = (chat: ClosedChat): ClosedChat => {
+		if (chat.identityRevision || !built) return chat;
+		const revision = identityRevisionFor(chat.sessionId);
+		return revision ? { ...chat, identityRevision: revision } : chat;
+	};
+	const identityRevisionFor = (sessionId: string): string | null => {
+		const row = built?.sessions.get(sessionId);
+		return row && built
+			? built.operations.identityRevision(sessionId, row.epoch)
+			: null;
+	};
+	const identityRevision = (harness: string, agentConfigId: string | null) =>
+		currentIdentityRevision(options.db, harness, agentConfigId);
+
 	let recordTimer: ReturnType<typeof setTimeout> | null = null;
 	/**
 	 * The chats the next launch offers to resume: the ones still waiting from
@@ -175,16 +204,16 @@ export function createChatV3Mount(options: {
 	const recordClosed = () => {
 		if (recordTimer) clearTimeout(recordTimer);
 		recordTimer = null;
-		const chats = new Map<string, ClosedChat>();
-		for (const chat of closedChats.pending()) chats.set(chat.sessionId, chat);
-		for (const chat of built ? closedChatsOf(built) : [])
-			chats.set(chat.sessionId, chat);
+		const chats = dedupeClosedChats([
+			...closedChats.pending(),
+			...(built ? closedChatsOf(built) : []),
+		]).map(stampIdentity);
 		try {
-			writeClosedChats(closedChatsPath, [...chats.values()]);
+			writeClosedChats(closedChatsPath, chats);
 		} catch (error) {
 			console.warn("[chat-v3] could not record the chats to resume", error);
 		}
-		return chats.size;
+		return chats.length;
 	};
 	const recordSoon = () => {
 		if (recordTimer) return;
@@ -198,6 +227,7 @@ export function createChatV3Mount(options: {
 		},
 		published: (envelope, session) => {
 			options.agents?.published(envelope, session);
+			closedChats.reconcile();
 			if (!isDurableEnvelope(envelope)) return;
 			const { event } = envelope;
 			if (event.type !== "item" || event.item.kind === "user_message") {
@@ -206,6 +236,7 @@ export function createChatV3Mount(options: {
 		},
 		stopped: (sessionId) => {
 			options.agents?.stopped(sessionId);
+			closedChats.reconcile();
 			recordSoon();
 		},
 	};
@@ -213,6 +244,7 @@ export function createChatV3Mount(options: {
 	const runtime = (): ChatRuntime => {
 		if (built) return built;
 		built = createChatRuntime({
+			identityRevision,
 			dataDir: dirname(options.dbPath),
 			migrationsFolder: migrationsFolder(),
 			harnesses: harnessRegistry(
@@ -231,10 +263,31 @@ export function createChatV3Mount(options: {
 		return built;
 	};
 
+	const keepsAccount = (chat: ClosedChat, confirmedByUser = false): boolean => {
+		const row = runtime().sessions.get(chat.sessionId);
+		if (
+			!row ||
+			row.scopeId !== chat.scopeId ||
+			row.harness !== chat.harness ||
+			(row.harnessSessionId ?? "") !== chat.harnessSessionId ||
+			(chat.journalEpoch && chat.journalEpoch !== row.epoch)
+		)
+			return false;
+		const recorded =
+			identityRevisionFor(chat.sessionId) ?? chat.identityRevision;
+		const current = identityRevision(row.harness, row.agentConfigId);
+		return canRecoverAccount({ recorded, current, confirmedByUser });
+	};
+
 	const closedChats = createClosedMidTurn({
 		runtime,
 		resolveCwd: createResolveCwd(options.db),
 		onChange: recordSoon,
+		persist: () => {
+			recordClosed();
+		},
+		keepsAccount,
+		keepsAccountForRetry: (chat) => keepsAccount(chat, true),
 	});
 
 	return {
@@ -252,9 +305,15 @@ export function createChatV3Mount(options: {
 				markerPath,
 				runtime,
 				resolveCwd: createResolveCwd(options.db),
-				keepsAccount: (sessionId) => {
-					const row = runtime().sessions.get(sessionId);
-					return !row?.agentConfigId || storedChatConfig(options.db, row).keeps;
+				keepsAccount,
+				persistPending: (chats) => {
+					writeClosedChats(
+						closedChatsPath,
+						dedupeClosedChats([
+							...restoreClosedChats(closedChatsPath),
+							...chats,
+						]),
+					);
 				},
 			});
 			if (update.resumed > 0) {
@@ -262,23 +321,44 @@ export function createChatV3Mount(options: {
 					`[chat-v3] resumed ${update.resumed} chat(s) after the update`,
 				);
 			}
-			const waiting = [...restoreClosedChats(closedChatsPath), ...update.offer];
+			const restored = restoreClosedChats(closedChatsPath);
+			const waiting = dedupeClosedChats([
+				...restored,
+				...update.offer,
+				...update.claimed,
+			]);
+			const offered = new Set(
+				dedupeClosedChats([...restored, ...update.offer])
+					.filter((chat) => !chat.claim)
+					.map((chat) => chat.sessionId),
+			);
 			for (const chat of waiting) {
 				closedChats.add(chat);
-				options.agents?.closedMidTurn(chat);
+				if (offered.has(chat.sessionId)) options.agents?.closedMidTurn(chat);
 			}
-			if (waiting.length > 0) {
+			for (const chat of closedChats.syncRuntimeOffers()) {
+				if (!chat.claim) options.agents?.closedMidTurn(chat);
+			}
+			if (offered.size > 0) {
 				console.log(
-					`[chat-v3] ${waiting.length} chat(s) the last shutdown cut off wait for the launch prompt`,
+					`[chat-v3] ${offered.size} chat(s) the last shutdown cut off wait for the launch prompt`,
 				);
 			}
+			closedChats.reconcile();
 			recordClosed();
 		},
 		closedMidTurn: () => closedChats.list(),
+		blockedClosedMidTurn: () => closedChats.blocked(),
+		retryClosedMidTurn: (sessionId, resendConfirmed) =>
+			closedChats.retryBlocked(sessionId, resendConfirmed),
+		discardClosedMidTurn: (sessionId) => closedChats.discard(sessionId),
 		resumeClosedMidTurn: () => closedChats.resume(),
 		keepClosedMidTurnPaused: () => closedChats.keepPaused(),
 		recordUnfinished: () => {
-			if (!built || !recordUnfinishedChats(built, markerPath)) {
+			if (
+				!built ||
+				!recordUnfinishedChats(built, markerPath, identityRevisionFor)
+			) {
 				const recorded = recordClosed();
 				console.log(
 					`[chat-v3] shutdown: ${recorded} chat(s) to offer on the next launch`,

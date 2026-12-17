@@ -1,12 +1,27 @@
 import type { ToolCall } from "@superset/chat/protocol";
+import { isParadevSubagentCall } from "../../../../utils/linkedSubagents";
 import { useNestedItems } from "../../providers/NestedItemsProvider";
 import { subagentLines } from "../../utils/subagentLines";
 import { ChildItemsList } from "../ChildItemsList";
+import { LinkedSubagentRow } from "../LinkedSubagentRow";
 import { SubagentEventLine } from "../SubagentEventLine";
 import { ToolCallRow } from "../ToolCallRow";
 
 export function NestedToolCallRow({ item }: { item: ToolCall }) {
-	const { childrenByParent } = useNestedItems();
+	const { childrenByParent, linkedSubagents, openLinkedSubagent } =
+		useNestedItems();
+	const linked = isParadevSubagentCall(item)
+		? linkedSubagents?.get(item.id)
+		: undefined;
+	if (linked && openLinkedSubagent) {
+		return (
+			<LinkedSubagentRow
+				item={item}
+				linked={linked}
+				onOpen={() => openLinkedSubagent(linked)}
+			/>
+		);
+	}
 	const children = childrenByParent.get(item.id);
 	const lines = subagentLines(item, children);
 	if (lines)

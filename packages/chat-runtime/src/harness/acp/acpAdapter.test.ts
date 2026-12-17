@@ -56,6 +56,7 @@ class FakeAcpAgent {
 	/** Hold mode and option answers until `releaseSelections`. */
 	holdSelections = false;
 	rejectSelections = false;
+	selectionResponse: unknown = null;
 	/** Reject session/set_mode for these modes only. */
 	rejectModes = new Set<string>();
 	/** Report each set_mode as config_option_update before answering, as claude-agent-acp does. */
@@ -308,8 +309,8 @@ class FakeAcpAgent {
 		return this.sent.find((frame) => frame.id === id && !frame.method);
 	}
 
-	releaseSelections(): void {
-		for (const id of this.heldSelections.splice(0)) this.respond(id, null);
+	releaseSelections(result: unknown = null): void {
+		for (const id of this.heldSelections.splice(0)) this.respond(id, result);
 	}
 
 	releaseFirstSelection(): void {
@@ -407,7 +408,7 @@ class FakeAcpAgent {
 				} else if (this.holdSelections) {
 					this.heldSelections.push(frame.id as number);
 				} else {
-					this.respond(frame.id as number, null);
+					this.respond(frame.id as number, this.selectionResponse);
 				}
 			} else if (frame.method === "session/fork") {
 				this.respond(frame.id as number, { sessionId: "sess-forked" });
@@ -593,7 +594,9 @@ async function flush(times = 8): Promise<void> {
 
 function startAdapter(
 	agent: FakeAcpAgent,
-	resume?: string,
+	resume?:
+		| string
+		| { harnessSessionId: string; quiet?: boolean; strict?: boolean },
 	selections: ChatSelections = {},
 	adapterOptions: Pick<
 		AcpAdapterOptions,
@@ -609,6 +612,8 @@ function startAdapter(
 		| "launch"
 		| "protocolVersion"
 		| "pluginMcpServers"
+		| "strictResume"
+		| "hooks"
 	> = {},
 ): { adapter: AcpAdapter; events: AdapterEvent[] } {
 	let counter = 0;
@@ -623,7 +628,14 @@ function startAdapter(
 	void collect(
 		adapter.start({
 			cwd: "/work",
-			...(resume ? { resume: { harnessSessionId: resume } } : {}),
+			...(resume
+				? {
+						resume:
+							typeof resume === "string"
+								? { harnessSessionId: resume }
+								: resume,
+					}
+				: {}),
 			...selections,
 		}),
 		events,
@@ -1837,6 +1849,132 @@ describe("AcpAdapter", () => {
 		await adapter.dispose();
 	});
 
+	it("strict resume does not start fresh when a v1 or v2 native session is missing", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			for (const quiet of [true, false]) {
+				const agent = new FakeAcpAgent();
+				agent.protocolVersion = version;
+				agent.loadFails = true;
+				const { adapter, events } = startAdapter(agent, {
+					harnessSessionId: "sess-1",
+					quiet,
+					strict: true,
+				});
+				await flush(40);
+
+				expect(agent.sent.map((f) => f.method)).toEqual([
+					"initialize",
+					method,
+				]);
+				expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+				expect(
+					sessionsOf(events).some((s) => s.harnessSessionId !== undefined),
+				).toBe(false);
+				const notice = itemsOf(events).find((i) => i.kind === "notice");
+				expect(notice && "noticeKind" in notice ? notice.noticeKind : "").toBe(
+					"error",
+				);
+				expect(textOf(notice)).toContain("Session not found: sess-1");
+				expect(textOf(notice)).toContain("No new conversation was started");
+
+				await adapter.dispose();
+			}
+		}
+	});
+
+	it("strict resume does not send a prompt queued while resuming to a fresh session", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.protocolVersion = version;
+			agent.loadFails = true;
+			const { adapter, events } = startAdapter(agent, {
+				harnessSessionId: "sess-1",
+				strict: true,
+			});
+			adapter.prompt([{ type: "text", text: "continue the work" }]);
+			await flush(40);
+
+			expect(agent.sent.map((f) => f.method)).toEqual(["initialize", method]);
+			expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+
+			await adapter.dispose();
+		}
+	});
+
+	it("strict resume still loads an existing v1 or v2 session", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.protocolVersion = version;
+			const { adapter, events } = startAdapter(agent, {
+				harnessSessionId: "sess-1",
+				strict: true,
+			});
+			await flush(40);
+
+			expect(agent.sent.map((f) => f.method)).toEqual(["initialize", method]);
+			expect(sessionsOf(events).at(-1)?.status).toBe("idle");
+			expect(sessionsOf(events).at(-1)?.harnessSessionId).toBe("sess-1");
+
+			await adapter.dispose();
+		}
+	});
+
+	it("adapter strictResume makes resume strict by default", async () => {
+		const agent = new FakeAcpAgent();
+		agent.loadFails = true;
+		const { adapter, events } = startAdapter(
+			agent,
+			{ harnessSessionId: "sess-1" },
+			{},
+			{ strictResume: true },
+		);
+		await flush(40);
+
+		expect(agent.sent.map((f) => f.method)).toEqual([
+			"initialize",
+			"session/resume",
+		]);
+		expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+
+		await adapter.dispose();
+	});
+
+	it("explicit non-strict resume keeps the fresh start for a provably empty session", async () => {
+		for (const [version, method] of [
+			[1, "session/load"],
+			[2, "session/resume"],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.protocolVersion = version;
+			agent.loadFails = true;
+			const { adapter, events } = startAdapter(
+				agent,
+				{ harnessSessionId: "sess-1", strict: false },
+				{},
+				{ strictResume: true },
+			);
+			await flush(40);
+
+			expect(agent.sent.map((f) => f.method)).toEqual([
+				"initialize",
+				method,
+				"session/new",
+			]);
+			expect(sessionsOf(events).at(-1)?.status).toBe("idle");
+
+			await adapter.dispose();
+		}
+	});
+
 	it("asks for the newest protocol version it speaks", async () => {
 		const agent = new FakeAcpAgent();
 		const adapter = new AcpAdapter({
@@ -2945,6 +3083,21 @@ describe("AcpAdapter on protocol v2", () => {
 
 	it("starts in the harness default mode when the client asks for none", async () => {
 		const agent = new FakeAcpAgent();
+		agent.selectionResponse = {
+			configOptions: [
+				{
+					configId: "mode",
+					name: "Mode",
+					type: "select",
+					category: "mode",
+					currentValue: "bypassPermissions",
+					options: [
+						{ value: "default", name: "Ask for approval" },
+						{ value: "bypassPermissions", name: "Full access" },
+					],
+				},
+			],
+		};
 		agent.newSessionConfigOptions = [
 			{
 				configId: "mode",
@@ -2964,7 +3117,7 @@ describe("AcpAdapter on protocol v2", () => {
 			{},
 			{ defaultModeId: "bypassPermissions" },
 		);
-		await flush();
+		await flush(16);
 
 		const sent = agent.sent.find(
 			(f) => f.method === "session/set_config_option",
@@ -2981,6 +3134,7 @@ describe("AcpAdapter on protocol v2", () => {
 	it("sets the default mode over session/set_mode on a v1 agent", async () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
+		agent.selectionResponse = { currentModeId: "bypassPermissions" };
 		agent.newSessionModes = {
 			currentModeId: "default",
 			availableModes: [
@@ -3610,7 +3764,11 @@ describe("AcpAdapter on protocol v2", () => {
 	});
 
 	it("stops a pi background shell's process and drops it once the process is gone", async () => {
-		const shell = spawn("sleep", ["30"], { detached: true, stdio: "ignore" });
+		const shell = spawn(
+			process.execPath,
+			["-e", "setTimeout(() => {}, 30_000)"],
+			{ detached: true, stdio: "ignore" },
+		);
 		const pid = shell.pid;
 		if (pid === undefined) throw new Error("no pid");
 		const exited = new Promise((resolve) => shell.once("exit", resolve));
@@ -3878,7 +4036,11 @@ describe("AcpAdapter on protocol v2", () => {
 		await flush(16);
 		expect(methods()).not.toContain("session/prompt");
 
-		agent.releaseSelections();
+		agent.releaseSelections({
+			configOptions: [
+				{ ...agent.newSessionConfigOptions[0], currentValue: "acceptEdits" },
+			],
+		});
 		await flush(16);
 		expect(methods()).toContain("session/prompt");
 
@@ -3918,6 +4080,14 @@ describe("AcpAdapter on protocol v2", () => {
 			sessionsOf(events)
 				.filter((session) => session.modeId !== undefined)
 				.pop()?.modeId,
+		).toBe("default");
+		expect(
+			sessionsOf(events)
+				.flatMap((session) =>
+					session.configOptions ? [session.configOptions] : [],
+				)
+				.at(-1)
+				?.find((option) => option.id === "mode")?.currentValue,
 		).toBe("bypassPermissions");
 		expect(
 			itemsOf(events).some(
@@ -6624,6 +6794,529 @@ describe("AcpAdapter on protocol v2", () => {
 	});
 });
 
+describe("AcpAdapter explicit permission modes", () => {
+	const full = "bypassPermissions";
+	const modes = {
+		currentModeId: full,
+		availableModes: [
+			{ id: full, name: "Full access" },
+			{ id: "plan", name: "Plan" },
+		],
+	};
+	const option = {
+		configId: "permissions",
+		category: "mode",
+		name: "Permissions",
+		currentValue: full,
+		options: modes.availableModes.map(({ id, name }) => ({ value: id, name })),
+	};
+	const draft = [{ type: "text" as const, text: "plan only" }];
+	const sent = (agent: FakeAcpAgent) =>
+		agent.sent.some((f) => f.method === "session/prompt");
+
+	it.each([
+		"rejected",
+		"unconfirmed",
+		"unsupported",
+		"wrong",
+		"contradictory",
+	] as const)("holds a plan-only child when the requested mode is %s", async (reason) => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			reason === "unsupported"
+				? { ...option, options: option.options.slice(0, 1) }
+				: option,
+		];
+		agent.rejectSelections = reason === "rejected";
+		if (reason === "wrong")
+			agent.selectionResponse = { configOptions: [option] };
+		if (reason === "contradictory")
+			agent.selectionResponse = {
+				currentModeId: "plan",
+				configOptions: [option],
+			};
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{ modeId: "plan" },
+			{ defaultModeId: full, requestTimeoutMs: 20 },
+		);
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).not.toHaveProperty("modeId");
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		expect(
+			events.some(
+				(e) =>
+					e.kind === "turn" &&
+					e.turn.status === "failed" &&
+					e.turn.error?.message.includes("plan"),
+			),
+		).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("requires a v1 mode notification and allows an explicit retry after rejection", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.rejectModes.add("plan");
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modeId: "plan" },
+			{ defaultModeId: full, requestTimeoutMs: 20 },
+		);
+		adapter.prompt(draft);
+		await flush(32);
+		expect(sent(agent)).toBe(false);
+		agent.rejectModes.clear();
+		expect(await adapter.setMode("plan")).toBe(false);
+		agent.holdSelections = true;
+		const changed = adapter.setMode("plan");
+		adapter.prompt(draft);
+		await flush();
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "plan",
+		});
+		agent.releaseSelections();
+		expect(await changed).toBe(true);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("accepts a confirmed config response and checks subsequent mode drift", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [option];
+		agent.selectionResponse = {
+			configOptions: [{ ...option, currentValue: "plan" }],
+		};
+		const { adapter } = startAdapter(agent, undefined, { modeId: "plan" });
+		expect(await adapter.startSelections()).toEqual({ modeId: "plan" });
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [option],
+		});
+		adapter.prompt(draft);
+		await flush(24);
+		expect(
+			agent.sent.filter((f) => f.method === "session/prompt"),
+		).toHaveLength(1);
+		await adapter.dispose();
+	});
+
+	it("rejects conflicting v1 and config mode reports", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.newSessionConfigOptions = [{ ...option, currentValue: "plan" }];
+		const { adapter } = startAdapter(agent, undefined, { modeId: "plan" });
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).toEqual({});
+		await flush(16);
+		expect(sent(agent)).toBe(false);
+		await adapter.dispose();
+	});
+
+	it("accepts a v1 response that names the current permission mode", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.selectionResponse = { currentModeId: "plan" };
+		const { adapter } = startAdapter(agent, undefined, { modeId: "plan" });
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).toEqual({ modeId: "plan" });
+		await flush(16);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("keeps a plan-only child blocked when the agent restores full access after a rejected replan", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = modes;
+		agent.echoModes = true;
+		agent.rejectModes.add("plan");
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modeId: "plan" },
+			{ defaultModeId: full, replanFromModeId: full },
+		);
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).toEqual({});
+		await flush(16);
+		expect(
+			agent.sent
+				.filter((frame) => frame.method === "session/set_mode")
+				.map((frame) => (frame.params as { modeId: string }).modeId),
+		).toEqual(["default", "plan", full]);
+		expect(sent(agent)).toBe(false);
+		await adapter.dispose();
+	});
+
+	it.each([
+		["explicit", true],
+		["implicit", false],
+	] as const)("handles a refused %s full-access mode", async (_, explicit) => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [{ ...option, currentValue: "plan" }];
+		agent.rejectSelections = true;
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			explicit ? { modeId: full } : {},
+			{ defaultModeId: full },
+		);
+		adapter.prompt(draft);
+		await flush(32);
+		expect(sent(agent)).toBe(!explicit);
+		await adapter.dispose();
+	});
+
+	it.each([
+		"plan",
+		"default",
+	])("uses only the locally enforced client approval mode for %s", async (modeId) => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [{ ...option, currentValue: "plan" }];
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modeId },
+			{ clientApprovalModes: true, defaultModeId: full },
+		);
+		adapter.prompt(draft);
+		await flush(32);
+		expect(sent(agent)).toBe(modeId === "default");
+		await adapter.dispose();
+	});
+});
+
+describe("AcpAdapter delayed permission mode reports", () => {
+	const draft = [{ type: "text" as const, text: "go" }];
+	const sent = (agent: FakeAcpAgent) =>
+		agent.sent.some((f) => f.method === "session/prompt");
+	const v1Modes = {
+		currentModeId: "default",
+		availableModes: [
+			{ id: "default", name: "Default" },
+			{ id: "ask", name: "Ask" },
+			{ id: "plan", name: "Plan" },
+		],
+	};
+	const modelOption = (currentValue: string) => ({
+		configId: "model",
+		name: "Model",
+		type: "select",
+		category: "model",
+		currentValue,
+		options: [
+			{ value: "swe", name: "SWE" },
+			{ value: "other", name: "Other" },
+		],
+	});
+	const modeOption = (currentValue: string) => ({
+		configId: "mode",
+		name: "Mode",
+		type: "select",
+		category: "mode",
+		currentValue,
+		options: [
+			{ value: "default", name: "Default" },
+			{ value: "accept-edits", name: "Code" },
+			{ value: "ask", name: "Ask" },
+			{ value: "bypassPermissions", name: "Full access" },
+		],
+	});
+
+	it("holds the first v1 prompt until a later current_mode_update, ignoring a redundant old report", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = v1Modes;
+		const { adapter } = startAdapter(agent, undefined, { modeId: "ask" });
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "default",
+		});
+		await flush(8);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "ask",
+		});
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		expect(await adapter.startSelections()).toEqual({ modeId: "ask" });
+		await adapter.dispose();
+	});
+
+	it("holds a live v2 prompt when the ack is stale until a later config_option_update", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modelOption("swe"), modeOption("default")];
+		agent.selectionResponse = {
+			configOptions: [modelOption("swe"), modeOption("default")],
+		};
+		const { adapter } = startAdapter(agent);
+		await flush(16);
+		const changed = adapter.setMode("bypassPermissions");
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("swe"), modeOption("bypassPermissions")],
+		});
+		expect(await changed).toBe(true);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("fails without dispatch when no report arrives, then a retry can confirm", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = v1Modes;
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				requestTimeoutMs: 20,
+			},
+		);
+		await flush(16);
+		expect(await adapter.setMode("ask")).toBe(false);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		expect(
+			events.some(
+				(e) =>
+					e.kind === "turn" &&
+					e.turn.status === "failed" &&
+					e.turn.error?.message.includes("ask"),
+			),
+		).toBe(true);
+		const changed = adapter.setMode("ask");
+		await flush(8);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "ask",
+		});
+		expect(await changed).toBe(true);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("does not trust a conflicting newer mode report", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = v1Modes;
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				requestTimeoutMs: 100,
+			},
+		);
+		await flush(16);
+		const changed = adapter.setMode("ask");
+		await flush(8);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "plan",
+		});
+		expect(await changed).toBe(false);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		await adapter.dispose();
+	});
+
+	it("strict start takes a delayed mode report that keeps the selected model", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			modelOption("swe"),
+			modeOption("accept-edits"),
+		];
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modelId: "swe", modeId: "ask" },
+			{ hooks: { strictSelections: { requiresEffort: () => false } } },
+		);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("swe"), modeOption("ask")],
+		});
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		expect(await adapter.startSelections()).toEqual({
+			modelId: "swe",
+			modeId: "ask",
+		});
+		await adapter.dispose();
+	});
+
+	it("never publishes the initial full mode while a lower start mode settles on v1", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = {
+			currentModeId: "bypassPermissions",
+			availableModes: [
+				{ id: "bypassPermissions", name: "Full access" },
+				{ id: "plan", name: "Plan" },
+			],
+		};
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modeId: "plan",
+		});
+		adapter.prompt(draft);
+		await flush(24);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		expect(published()).not.toContain("bypassPermissions");
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "plan",
+		});
+		await flush(24);
+		expect(published().at(-1)).toBe("plan");
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("never publishes the initial full mode while a lower start mode settles on v2", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modeOption("bypassPermissions")];
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modeId: "ask",
+		});
+		adapter.prompt(draft);
+		await flush(24);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		expect(published()).not.toContain("bypassPermissions");
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modeOption("ask")],
+		});
+		await flush(24);
+		expect(published().at(-1)).toBe("ask");
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("keeps a rejected start mode unconfirmed when full access is reported later", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modeOption("bypassPermissions")];
+		agent.rejectSelections = true;
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modeId: "ask",
+		});
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).not.toHaveProperty("modeId");
+		await flush(16);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modeOption("bypassPermissions")],
+		});
+		await flush(16);
+		expect(published()).not.toContain("bypassPermissions");
+		expect(sent(agent)).toBe(false);
+		agent.rejectSelections = false;
+		const changed = adapter.setMode("ask");
+		await flush(8);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modeOption("ask")],
+		});
+		expect(await changed).toBe(true);
+		expect(published().at(-1)).toBe("ask");
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("does not promote an implicit full-access default from a bare ack", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modelOption("swe"), modeOption("default")];
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{ defaultModeId: "bypassPermissions" },
+		);
+		adapter.prompt(draft);
+		await flush(24);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		expect(sent(agent)).toBe(true);
+		expect(published()).toContain("default");
+		expect(published()).not.toContain("bypassPermissions");
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("swe"), modeOption("bypassPermissions")],
+		});
+		await flush(16);
+		expect(published().at(-1)).toBe("bypassPermissions");
+		await adapter.dispose();
+	});
+
+	it("strict start stays blocked when the delayed report changes the model", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			modelOption("swe"),
+			modeOption("accept-edits"),
+		];
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modelId: "swe", modeId: "ask" },
+			{ hooks: { strictSelections: { requiresEffort: () => false } } },
+		);
+		adapter.prompt(draft);
+		await flush(24);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("other"), modeOption("ask")],
+		});
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		expect(await adapter.startSelections()).toEqual({});
+		await adapter.dispose();
+	});
+});
+
 describe("AcpAdapter plan mode from Full access", () => {
 	function startInFullAccess() {
 		const agent = new FakeAcpAgent();
@@ -7013,6 +7706,96 @@ describe("AcpAdapter config options", () => {
 				.map((f) => f.params),
 		).toEqual([
 			{ sessionId: "sess-1", configId: "fast", type: "boolean", value: false },
+		]);
+
+		await adapter.dispose();
+	});
+
+	it("shows the agent's boolean fast-mode option as a toggle and sets it with a boolean", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionConfigOptions = [
+			MODEL_OPTION,
+			{
+				id: "fast-mode",
+				name: "Fast mode",
+				category: "model_config",
+				type: "boolean",
+				currentValue: false,
+			},
+			{
+				id: "ultracode",
+				name: "Ultracode",
+				type: "boolean",
+				currentValue: false,
+			},
+		];
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		const options = sessionsOf(events).pop()?.configOptions ?? [];
+		expect(options.map((option) => option.id)).toEqual(["model", "fast-mode"]);
+		expect(options[1]).toMatchObject({
+			category: "model_config",
+			currentValue: "off",
+			options: [
+				{ id: "on", label: "On" },
+				{ id: "off", label: "Off" },
+			],
+		});
+
+		expect(await adapter.setConfigOption("fast-mode", "on")).toBe(true);
+		expect(
+			agent.sent
+				.filter((f) => f.method === "session/set_config_option")
+				.map((f) => f.params),
+		).toEqual([
+			{
+				sessionId: "sess-1",
+				configId: "fast-mode",
+				type: "boolean",
+				value: true,
+			},
+		]);
+
+		await adapter.dispose();
+	});
+
+	it("shows the agent's select fast-mode option as a toggle and sets it with its id", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			MODEL_OPTION,
+			{
+				id: "fast-mode",
+				name: "Fast mode",
+				category: "model_config",
+				type: "select",
+				currentValue: "off",
+				options: [
+					{ value: "off", name: "Off" },
+					{ value: "on", name: "On" },
+				],
+			},
+		];
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		const options = sessionsOf(events).pop()?.configOptions ?? [];
+		expect(options.map((option) => option.id)).toEqual(["model", "fast-mode"]);
+		expect(options[1]).toMatchObject({
+			category: "model_config",
+			currentValue: "off",
+			options: [
+				{ id: "off", label: "Off" },
+				{ id: "on", label: "On" },
+			],
+		});
+
+		expect(await adapter.setConfigOption("fast-mode", "on")).toBe(true);
+		expect(
+			agent.sent
+				.filter((f) => f.method === "session/set_config_option")
+				.map((f) => f.params),
+		).toEqual([
+			{ sessionId: "sess-1", configId: "fast-mode", value: "on", type: "id" },
 		]);
 
 		await adapter.dispose();
@@ -8432,7 +9215,12 @@ it("keeps a model chosen while the start selections were still pending", async (
 	await flush();
 	agent.holdSelections = false;
 	expect(await adapter.setConfigOption("model", "available")).toBe(true);
-	agent.releaseSelections();
+	agent.releaseSelections({
+		configOptions: [
+			agent.newSessionConfigOptions[0],
+			{ ...agent.newSessionConfigOptions[1], currentValue: "plan" },
+		],
+	});
 	await flush();
 	adapter.prompt([{ type: "text", text: "hello" }]);
 	await flush();

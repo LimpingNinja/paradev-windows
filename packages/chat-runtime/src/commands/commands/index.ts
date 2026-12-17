@@ -7,6 +7,9 @@ export type {
 	CreateSessionResult,
 	DiscoverSessionsCommandInput,
 	GetSessionResult,
+	RecoveryOffer,
+	RecoveryPromptOffer,
+	ResumeRecoveredSessionInput,
 	ResumeSessionInput,
 } from "./commands";
 export { createCommands, createSessionCommandSchema } from "./commands";

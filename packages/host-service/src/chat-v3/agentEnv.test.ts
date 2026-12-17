@@ -115,6 +115,39 @@ describe("buildChatAgentEnv", () => {
 		expect(env.ANTHROPIC_API_KEY).toBeUndefined();
 	});
 
+	it("applies a dynamic provider config only to its own preset", async () => {
+		const db = createTestDb();
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: "00000000-0000-0000-0000-0000000000d1",
+				presetId: "example.studio",
+				label: "Studio work",
+				command: "studio",
+				argsJson: "[]",
+				promptTransport: "argv",
+				promptArgsJson: "[]",
+				envJson: JSON.stringify({ STUDIO_PROFILE: "work" }),
+				displayOrder: 1,
+			})
+			.run();
+		const own = await buildChatAgentEnv({
+			db,
+			cwd: home,
+			workspaceId: "missing-workspace",
+			presetId: "example.studio",
+			agentConfigId: "00000000-0000-0000-0000-0000000000d1",
+		});
+		expect(own.STUDIO_PROFILE).toBe("work");
+		const other = await buildChatAgentEnv({
+			db,
+			cwd: home,
+			workspaceId: "missing-workspace",
+			presetId: "claude",
+			agentConfigId: "00000000-0000-0000-0000-0000000000d1",
+		});
+		expect(other.STUDIO_PROFILE).toBeUndefined();
+	});
+
 	it("drops the sandbox sign-in when the config brings its own key", async () => {
 		process.env.SUPERSET_HOST_RUN_MODE = "sandbox";
 		await setManagedEnv({});

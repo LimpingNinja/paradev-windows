@@ -4,7 +4,12 @@ export type {
 	AcpImageStoreContext,
 	AcpStoredImage,
 } from "./acpAdapter";
-export { AcpAdapter, createAcpAdapter } from "./acpAdapter";
+export {
+	AcpAdapter,
+	AcpMissingNativeSessionError,
+	createAcpAdapter,
+} from "./acpAdapter";
+export type { AcpChildEvent, AcpHooks } from "./hooks";
 export type { AcpImageSource } from "./imageBlocks";
 export type {
 	AcpNotification,

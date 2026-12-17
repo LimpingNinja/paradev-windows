@@ -18,6 +18,8 @@ import type { CatalogEffort, CatalogVariant } from "./model-catalog";
  */
 
 export interface AgentModelOption {
+	facets?: { role: string; value: string }[];
+	supportsImages?: boolean;
 	id: string;
 	label: string;
 	/**
@@ -804,6 +806,261 @@ export function getAgentModeSupport(
 }
 
 /**
+ * Everything a terminal launch needs to carry a model, effort, and mode
+ * override for one agent, independent of where the metadata came from: the
+ * bundled tables above (`bundledTerminalSupport`) or an installed provider's
+ * manifest (`terminalSupportFromProvider`). The preset-keyed helpers below
+ * delegate to the support-based ones so both routes encode overrides the
+ * same way.
+ */
+export interface TerminalLaunchSupport {
+	presetId: string;
+	modelFlag: string | null;
+	modelEnv?: string;
+	models: AgentModelOption[];
+	/** `null` when effort has no flag and instead selects a sibling model id. */
+	effortFlag: string | null;
+	effortValuePrefix?: string;
+	efforts: AgentEffortOption[];
+	modelVariants?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+	requiresModel?: boolean;
+	modes: AgentModeOption[];
+	/**
+	 * The agent lists its own models (a CLI listing or a provider worker), so
+	 * any well-formed id may launch; the CLI decides whether it exists.
+	 */
+	acceptsUnlistedModels?: boolean;
+}
+
+/** The bundled tables for `presetId` as one terminal support record. */
+export function bundledTerminalSupport(
+	presetId: string,
+): TerminalLaunchSupport | undefined {
+	const models = getAgentModelSupport(presetId);
+	const efforts = getAgentEffortSupport(presetId);
+	const modes = getAgentModeSupport(presetId);
+	if (!models && !efforts && !modes) return undefined;
+	return {
+		presetId,
+		modelFlag: models?.modelFlag ?? null,
+		...(models?.modelEnv ? { modelEnv: models.modelEnv } : {}),
+		models: models?.models ?? [],
+		effortFlag: efforts?.effortFlag ?? null,
+		...(efforts?.effortValuePrefix
+			? { effortValuePrefix: efforts.effortValuePrefix }
+			: {}),
+		efforts: efforts?.efforts ?? [],
+		...(efforts?.modelVariants ? { modelVariants: efforts.modelVariants } : {}),
+		...(efforts?.requiresModel ? { requiresModel: true } : {}),
+		modes: modes?.modes ?? [],
+		acceptsUnlistedModels: getAgentModelListing(presetId) !== undefined,
+	};
+}
+
+export interface ProviderTerminalMode {
+	id: string;
+	label: string;
+	/** Exact argv for this mode. Takes precedence over `value`. */
+	args?: readonly string[];
+	/** Token after the terminal `modeFlag`; defaults to the mode id. */
+	value?: string;
+}
+
+/**
+ * The provider metadata a terminal launch can be built from. Structural on
+ * purpose: a host can pass a provider descriptor, a manifest, or a test
+ * fixture without this module importing the provider schema.
+ */
+export interface ProviderTerminalMetadata {
+	id: string;
+	capabilities?: readonly string[];
+	models?: readonly AgentModelOption[];
+	efforts?: readonly AgentEffortOption[];
+	terminal?: {
+		modelFlag?: string;
+		modelEnv?: string;
+		effortFlag?: string | null;
+		effortValuePrefix?: string;
+		modeFlag?: string;
+		modes?: readonly ProviderTerminalMode[];
+		modelVariants?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+		requiresModel?: boolean;
+	};
+}
+
+function launchToken(value: string | undefined): string | undefined {
+	return value && !/[\s\0]/.test(value) ? value : undefined;
+}
+
+/**
+ * Terminal support for an installed provider, or `undefined` when the
+ * provider does not declare a terminal surface. Chat start modes are not
+ * terminal modes: only modes the manifest declares for the terminal (with
+ * their own argv, or a value for its `modeFlag`) become launch modes, so a
+ * chat-only permission name can never be passed to a CLI that rejects it.
+ */
+export function terminalSupportFromProvider(
+	provider: ProviderTerminalMetadata,
+): TerminalLaunchSupport | undefined {
+	if (provider.capabilities && !provider.capabilities.includes("terminal")) {
+		return undefined;
+	}
+	const terminal = provider.terminal;
+	if (!terminal) return undefined;
+	const modeFlag = launchToken(terminal.modeFlag);
+	const modes: AgentModeOption[] = (terminal.modes ?? []).flatMap((mode) => {
+		const args = mode.args?.length
+			? [...mode.args]
+			: modeFlag
+				? [modeFlag, mode.value ?? mode.id]
+				: [];
+		return args.length ? [{ id: mode.id, label: mode.label, args }] : [];
+	});
+	const modelFlag = launchToken(terminal.modelFlag);
+	const effortFlag = launchToken(terminal.effortFlag ?? undefined) ?? null;
+	return {
+		presetId: provider.id,
+		modelFlag: modelFlag ?? null,
+		...(terminal.modelEnv ? { modelEnv: terminal.modelEnv } : {}),
+		models: [...(provider.models ?? [])],
+		effortFlag,
+		...(terminal.effortValuePrefix
+			? { effortValuePrefix: terminal.effortValuePrefix }
+			: {}),
+		efforts: [...(provider.efforts ?? [])],
+		...(terminal.modelVariants
+			? { modelVariants: terminal.modelVariants }
+			: {}),
+		...(terminal.requiresModel ? { requiresModel: true } : {}),
+		modes,
+		acceptsUnlistedModels: provider.capabilities?.includes("models") ?? false,
+	};
+}
+
+export function getTerminalEfforts(
+	support: TerminalLaunchSupport | undefined,
+	model?: string,
+	reported?: readonly CatalogEffort[],
+): AgentEffortOption[] {
+	if (!support) return [];
+	if (reported?.length) {
+		return reported
+			.filter((option) =>
+				option.model ? model && support.modelFlag : support.effortFlag,
+			)
+			.map(({ id, label }) => ({ id, label }));
+	}
+	const selected = support.models.some((option) => option.id === model)
+		? model
+		: undefined;
+	if (support.requiresModel && !selected) return [];
+	if (support.modelVariants) {
+		const variants = selected ? support.modelVariants[selected] : undefined;
+		if (!variants) return [];
+		return support.efforts.filter((effort) => effort.id in variants);
+	}
+	if (!support.effortFlag) return [];
+	return support.efforts.filter((effort) =>
+		selected
+			? !effort.models || effort.models.includes(selected)
+			: !effort.requiresKnownSupport,
+	);
+}
+
+export function buildTerminalEffortArgs(
+	support: TerminalLaunchSupport | undefined,
+	effort: string | undefined,
+	model?: string,
+	reported?: readonly CatalogEffort[],
+): string[] {
+	if (!effort || !support?.effortFlag) return [];
+	if (reported?.find((option) => option.id === effort)?.model) return [];
+	const efforts = getTerminalEfforts(support, model, reported);
+	if (!efforts.some((option) => option.id === effort)) return [];
+	return [support.effortFlag, `${support.effortValuePrefix ?? ""}${effort}`];
+}
+
+export function buildTerminalModeArgs(
+	support: TerminalLaunchSupport | undefined,
+	mode: string | undefined,
+): string[] {
+	if (!mode) return [];
+	const option = support?.modes.find((candidate) => candidate.id === mode);
+	return option ? [...option.args] : [];
+}
+
+export function isCuratedTerminalModel(
+	support: TerminalLaunchSupport | undefined,
+	model: string,
+): boolean {
+	if (!support) return false;
+	if (support.models.some((option) => option.id === model)) return true;
+	if (!support.modelVariants) return false;
+	return Object.values(support.modelVariants).some((ladder) =>
+		Object.values(ladder).includes(model),
+	);
+}
+
+export function isTerminalLaunchableModel(
+	support: TerminalLaunchSupport | undefined,
+	model: string,
+): boolean {
+	return (
+		isCuratedTerminalModel(support, model) ||
+		(support?.acceptsUnlistedModels === true &&
+			/^[^\s\p{Cc}]{1,200}$/u.test(model))
+	);
+}
+
+export function buildTerminalModelArgs(
+	support: TerminalLaunchSupport | undefined,
+	model: string | undefined,
+	effort?: string,
+	reported?: readonly CatalogEffort[],
+): string[] {
+	if (!model || !support?.modelFlag) return [];
+	if (!isTerminalLaunchableModel(support, model)) return [];
+	const variant = !effort
+		? undefined
+		: reported?.length
+			? reported.find((option) => option.id === effort)?.model
+			: support.modelVariants?.[model]?.[effort];
+	return [support.modelFlag, variant ?? model];
+}
+
+export function buildTerminalModelEnv(
+	support: TerminalLaunchSupport | undefined,
+	model: string | undefined,
+): Record<string, string> {
+	if (!model || !support?.modelEnv) return {};
+	if (!support.models.some((option) => option.id === model)) return {};
+	return { [support.modelEnv]: model };
+}
+
+/**
+ * Whether a launch can actually carry `effort`: an effort flag token, or a
+ * sibling model id from the reported ladder or the variant table. A caller
+ * that validates user input uses this to reject an effort the encoding
+ * would otherwise drop silently.
+ */
+export function terminalEffortEncodable(
+	support: TerminalLaunchSupport | undefined,
+	effort: string | undefined,
+	model?: string,
+	reported?: readonly CatalogEffort[],
+): boolean {
+	if (!effort) return true;
+	if (!support) return false;
+	if (buildTerminalEffortArgs(support, effort, model, reported).length > 0) {
+		return true;
+	}
+	if (!model || !support.modelFlag) return false;
+	return reported?.length
+		? reported.some((option) => option.id === effort && !!option.model)
+		: support.modelVariants?.[model]?.[effort] !== undefined;
+}
+
+/**
  * Efforts the given preset offers for `model` — the full curated list minus
  * any option the selected model rejects. An unset or unknown model keeps
  * levels that do not require a known model. Presets whose effort is a sibling
@@ -816,25 +1073,8 @@ export function getAgentEfforts(
 	model?: string,
 	reported?: readonly CatalogEffort[],
 ): AgentEffortOption[] {
-	const support = getAgentEffortSupport(presetId);
-	if (!support) return [];
-	if (reported?.length) return reported.map(({ id, label }) => ({ id, label }));
-	const selected = getAgentModelSupport(presetId)?.models.some(
-		(option) => option.id === model,
-	)
-		? model
-		: undefined;
-	if (support.requiresModel && !selected) return [];
-	if (support.modelVariants) {
-		const variants = selected ? support.modelVariants[selected] : undefined;
-		if (!variants) return [];
-		return support.efforts.filter((effort) => effort.id in variants);
-	}
-	return support.efforts.filter((effort) =>
-		selected
-			? !effort.models || effort.models.includes(selected)
-			: !effort.requiresKnownSupport,
-	);
+	if (!getAgentEffortSupport(presetId)) return [];
+	return getTerminalEfforts(bundledTerminalSupport(presetId), model, reported);
 }
 
 export function getAgentPickerEfforts({
@@ -871,13 +1111,13 @@ export function buildAgentEffortArgs(
 	model?: string,
 	reported?: readonly CatalogEffort[],
 ): string[] {
-	if (!effort) return [];
-	const support = getAgentEffortSupport(presetId);
-	if (!support?.effortFlag) return [];
-	if (reported?.find((option) => option.id === effort)?.model) return [];
-	const efforts = getAgentEfforts(presetId, model, reported);
-	if (!efforts.some((option) => option.id === effort)) return [];
-	return [support.effortFlag, `${support.effortValuePrefix ?? ""}${effort}`];
+	if (!getAgentEffortSupport(presetId)?.effortFlag) return [];
+	return buildTerminalEffortArgs(
+		bundledTerminalSupport(presetId),
+		effort,
+		model,
+		reported,
+	);
 }
 
 /**
@@ -888,10 +1128,7 @@ export function buildAgentModeArgs(
 	presetId: string,
 	mode: string | undefined,
 ): string[] {
-	if (!mode) return [];
-	const support = getAgentModeSupport(presetId);
-	const option = support?.modes.find((candidate) => candidate.id === mode);
-	return option ? [...option.args] : [];
+	return buildTerminalModeArgs(bundledTerminalSupport(presetId), mode);
 }
 
 /**
@@ -902,14 +1139,8 @@ export function buildAgentModeArgs(
  * pass any level id directly.
  */
 export function isCuratedAgentModel(presetId: string, model: string): boolean {
-	const support = getAgentModelSupport(presetId);
-	if (!support) return false;
-	if (support.models.some((option) => option.id === model)) return true;
-	const variants = getAgentEffortSupport(presetId)?.modelVariants;
-	if (!variants) return false;
-	return Object.values(variants).some((ladder) =>
-		Object.values(ladder).includes(model),
-	);
+	if (!getAgentModelSupport(presetId)) return false;
+	return isCuratedTerminalModel(bundledTerminalSupport(presetId), model);
 }
 
 export type AgentModelListing =
@@ -951,11 +1182,7 @@ export function isLaunchableAgentModel(
 	presetId: string,
 	model: string,
 ): boolean {
-	return (
-		isCuratedAgentModel(presetId, model) ||
-		(getAgentModelListing(presetId) !== undefined &&
-			/^[^\s\p{Cc}]{1,200}$/u.test(model))
-	);
+	return isTerminalLaunchableModel(bundledTerminalSupport(presetId), model);
 }
 
 /**
@@ -974,16 +1201,12 @@ export function buildAgentModelArgs(
 	effort?: string,
 	reported?: readonly CatalogEffort[],
 ): string[] {
-	if (!model) return [];
-	const support = getAgentModelSupport(presetId);
-	if (!support?.modelFlag) return [];
-	if (!isLaunchableAgentModel(presetId, model)) return [];
-	const variant = !effort
-		? undefined
-		: reported?.length
-			? reported.find((option) => option.id === effort)?.model
-			: getAgentEffortSupport(presetId)?.modelVariants?.[model]?.[effort];
-	return [support.modelFlag, variant ?? model];
+	return buildTerminalModelArgs(
+		bundledTerminalSupport(presetId),
+		model,
+		effort,
+		reported,
+	);
 }
 
 /**
@@ -996,9 +1219,5 @@ export function buildAgentModelEnv(
 	presetId: string,
 	model: string | undefined,
 ): Record<string, string> {
-	if (!model) return {};
-	const support = getAgentModelSupport(presetId);
-	if (!support?.modelEnv) return {};
-	if (!support.models.some((option) => option.id === model)) return {};
-	return { [support.modelEnv]: model };
+	return buildTerminalModelEnv(bundledTerminalSupport(presetId), model);
 }

@@ -10,7 +10,21 @@ export const QUOTA_AGENT_ORDER = [
 	"opencode",
 ] as const satisfies readonly UsageAccount["agent"][];
 
-export const QUOTA_AGENT_LABELS = {
+export const QUOTA_AGENT_LABELS: Record<string, string> = {
 	...pick(BUILTIN_AGENT_LABELS, [...QUOTA_AGENT_ORDER, "pdev"] as const),
 	claude: "Claude Code",
-} satisfies Record<UsageAccount["agent"] | "pdev", string>;
+	muse: "Muse Code",
+	devin: "Devin",
+};
+
+export function quotaAgentLabel(
+	agent: string,
+	descriptors?: readonly { id: string; harness: string; label: string }[],
+): string {
+	const descriptor = descriptors?.find(
+		(entry) => entry.id === agent || entry.harness === agent,
+	);
+	return descriptor?.label ?? QUOTA_AGENT_LABELS[agent] ?? agent;
+}
+
+export type QuotaAgentLabelAccount = Pick<UsageAccount, "agent">;

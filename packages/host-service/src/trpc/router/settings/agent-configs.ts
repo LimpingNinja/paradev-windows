@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PromptTransport } from "@superset/shared/agent-prompt-launch";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import {
 	getDefaultSeedPresets,
 	getPresetById,
@@ -145,6 +146,69 @@ export function seedDefaultsIfEmpty(db: HostDb): HostAgentConfigRow[] {
 	if (seeds.length === 0) return existing;
 	db.insert(hostAgentConfigs).values(seeds).run();
 	return listOrdered(db);
+}
+
+function rowFromProvider(
+	provider: ProviderDescriptor,
+	displayOrder: number,
+): typeof hostAgentConfigs.$inferInsert {
+	const terminal = provider.capabilities.includes("terminal")
+		? provider.terminal
+		: undefined;
+	if (!terminal) {
+		const preset = getPresetById(provider.id);
+		if (preset) return rowFromPreset(preset, displayOrder);
+	}
+	const iconId =
+		provider.iconUrl?.startsWith("data:") && provider.iconUrl.length <= 256 * 1024
+			? provider.iconUrl
+			: null;
+	return {
+		id: randomUUID(),
+		presetId: provider.id,
+		iconId,
+		label: provider.label,
+		command: provider.binary,
+		argsJson: JSON.stringify(terminal?.args ?? []),
+		promptTransport: terminal?.promptTransport ?? "argv",
+		promptArgsJson: JSON.stringify(terminal?.promptArgs ?? []),
+		resumeArgsJson: JSON.stringify(terminal?.resumeArgs ?? []),
+		forkArgsJson: JSON.stringify(terminal?.forkArgs ?? []),
+		envJson: JSON.stringify(terminal?.env ?? {}),
+		displayOrder,
+	};
+}
+
+export function reconcileProviderConfigs(
+	db: HostDb,
+	providers: readonly ProviderDescriptor[],
+): void {
+	const existing = seedDefaultsIfEmpty(db);
+	const seen = new Set(existing.map((row) => row.presetId.toLowerCase()));
+	let nextOrder = Math.max(-1, ...existing.map((row) => row.displayOrder)) + 1;
+	const inserts: Array<typeof hostAgentConfigs.$inferInsert> = [];
+	for (const provider of providers) {
+		if (provider.source === "catalog") continue;
+		if (
+			provider.state !== "ready" &&
+			provider.state !== "disabled" &&
+			provider.state !== "signed-out"
+		) {
+			continue;
+		}
+		if (
+			!provider.capabilities.includes("chat") &&
+			!provider.capabilities.includes("terminal")
+		) {
+			continue;
+		}
+		const key = provider.id.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		inserts.push(rowFromProvider(provider, nextOrder));
+		nextOrder += 1;
+	}
+	if (inserts.length > 0) db.insert(hostAgentConfigs).values(inserts).run();
 }
 
 export function ensurePresetRow(db: HostDb, presetId: string): void {

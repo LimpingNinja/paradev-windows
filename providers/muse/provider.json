@@ -1,0 +1,81 @@
+{
+	"format": 1,
+	"api": 1,
+	"id": "muse",
+	"harness": "muse-msp",
+	"version": "1.0.0",
+	"label": "Muse Code",
+	"description": "Meta's terminal coding agent with persistent subagents and worktree fan-out, driven natively over MSP.",
+	"publisher": "paradev",
+	"binary": "muse",
+	"minVersion": "1.4.28",
+	"loginArgs": ["login"],
+	"capabilities": [
+		"chat",
+		"terminal",
+		"models",
+		"quota",
+		"history",
+		"resume",
+		"fork",
+		"steer",
+		"tools",
+		"images",
+		"nativeChildren",
+		"controls",
+		"delegate"
+	],
+	"access": [
+		"workspace",
+		"workspaceWrite",
+		"login",
+		"usage",
+		"managedTools",
+		"process",
+		"vendorNetwork",
+		"delegation"
+	],
+	"engine": { "kind": "worker", "entry": "worker.mjs" },
+	"models": [
+		{ "id": "muse-wonder-1.0", "label": "Muse Wonder 1.0" },
+		{ "id": "muse-wonder-full-1.0", "label": "Muse Wonder Full 1.0" },
+		{ "id": "muse-ember-1.1", "label": "Muse Ember 1.1" },
+		{ "id": "muse-ember-1.0", "label": "Muse Ember 1.0" },
+		{ "id": "muse-spark-1.3", "label": "Muse Spark 1.3" },
+		{ "id": "muse-spark-1.2", "label": "Muse Spark 1.2" }
+	],
+	"efforts": [
+		{ "id": "minimal", "label": "Minimal" },
+		{ "id": "low", "label": "Low" },
+		{ "id": "medium", "label": "Medium" },
+		{ "id": "high", "label": "High" },
+		{ "id": "xhigh", "label": "xHigh" },
+		{
+			"id": "max",
+			"label": "Max",
+			"models": [
+				"muse-wonder-1.0",
+				"muse-wonder-full-1.0",
+				"muse-ember-1.1",
+				"muse-ember-1.0",
+				"muse-spark-1.3"
+			]
+		}
+	],
+	"startModes": {
+		"modes": [
+			{ "id": "onRequest", "label": "Default" },
+			{ "id": "promptUnmatched", "label": "Ask for approval" },
+			{ "id": "denyUnmatched", "label": "Deny unless allowed" },
+			{ "id": "allowAll", "label": "Full access", "fullAccess": true }
+		],
+		"defaultModeId": "onRequest"
+	},
+	"terminal": {
+		"args": [],
+		"modelFlag": "--model",
+		"effortFlag": "--reasoning-effort",
+		"resumeArgs": ["resume"],
+		"promptArgs": ["exec"]
+	}
+}

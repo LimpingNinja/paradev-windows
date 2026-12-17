@@ -76,9 +76,9 @@ export function NewCustomAgentDetail({
 			<AgentDetailHeader
 				iconId={iconId}
 				presetId="custom"
-				title={trimmedLabel || t({ message: "New agent" })}
+				title={trimmedLabel || t({ message: "Add custom console agent" })}
 				subtitle={t({
-					message: "Add your own terminal agent to this device.",
+					message: "Add your own custom console agent to this device.",
 				})}
 			/>
 
@@ -142,7 +142,7 @@ export function NewCustomAgentDetail({
 						<Trans>Cancel</Trans>
 					</Button>
 					<Button type="submit" size="sm" disabled={!canCreate}>
-						<Trans>Add agent</Trans>
+						<Trans>Add custom console agent</Trans>
 					</Button>
 				</div>
 			</form>

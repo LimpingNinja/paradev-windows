@@ -1,8 +1,8 @@
 import { Trans } from "@lingui/react/macro";
 import { useNavigate } from "@tanstack/react-router";
 import type { UsageHistory } from "../../../../hooks/useHostUsageHistory";
-import { AGENT_CHART_CONFIG } from "../../constants";
 import { formatTokens, formatUsd } from "../../utils/formatUsage";
+import { historyAgentColor } from "../../utils/historyAgents";
 
 const MAX_ROWS = 6;
 
@@ -47,7 +47,7 @@ export function UsageModelTable({ history }: { history: UsageHistory }) {
 								<span
 									className="size-1.5 shrink-0 rounded-[2px]"
 									style={{
-										background: AGENT_CHART_CONFIG[row.agent]?.color,
+										background: historyAgentColor(row.agent),
 									}}
 								/>
 								<span className="truncate" title={row.model}>

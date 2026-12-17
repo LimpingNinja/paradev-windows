@@ -1,5 +1,9 @@
-import { describe, expect, test } from "bun:test";
-import type { PtyDaemonManifest } from "@superset/host-service/daemon-manifest";
+import { describe, expect, mock, test } from "bun:test";
+import { resolveAppHomeDir } from "@superset/agent-setup/paths";
+import {
+	type PtyDaemonManifest,
+	ptyDaemonSocketPath,
+} from "@superset/host-service/daemon-manifest";
 import { type StopPtyDaemonsDeps, stopPtyDaemons } from "./stop-pty-daemons";
 
 function daemonManifest(
@@ -8,6 +12,7 @@ function daemonManifest(
 ): PtyDaemonManifest {
 	return {
 		pid,
+		homeDir: resolveAppHomeDir(),
 		socketPath: `/tmp/${organizationId}.sock`,
 		protocolVersions: [1],
 		startedAt: 0,
@@ -40,6 +45,22 @@ function createHarness(overrides: Partial<StopPtyDaemonsDeps> = {}) {
 }
 
 describe("stopPtyDaemons", () => {
+	test("custom-home cleanup skips the production socket even with a local stamp", async () => {
+		const socketPath = ptyDaemonSocketPath("org-a", {});
+		const legacy = { ...daemonManifest("org-a", 500), socketPath };
+		const probe = mock(async () => ({ daemonVersion: "1", daemonPid: 500 }));
+		const h = createHarness({
+			listManifests: () => [legacy, { ...legacy, homeDir: undefined }],
+			probe,
+		});
+
+		await stopPtyDaemons([], h.deps);
+
+		expect(probe).not.toHaveBeenCalled();
+		expect(h.signals).toEqual([]);
+		expect(h.removed).toEqual([]);
+	});
+
 	test("waits for the host-services to exit before it signals a daemon", async () => {
 		const h = createHarness({
 			listManifests: () => [daemonManifest("org-a", 500)],

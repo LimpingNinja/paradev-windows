@@ -33,10 +33,10 @@ export function moveLegacyAppHome(env: NodeJS.ProcessEnv = process.env): {
 	move: LegacyHomeMove | "custom-home" | "test-runner";
 } {
 	if (env.NODE_ENV === "test" || env.NODE_TEST_CONTEXT !== undefined) {
-		return {
-			homeDir: readPublicEnv("HOME_DIR", env)?.trim() || defaultAppHomeDir(),
-			move: "test-runner",
-		};
+		const explicit = readPublicEnv("HOME_DIR", env)?.trim();
+		const homeDir = explicit ? path.resolve(explicit) : defaultAppHomeDir();
+		if (explicit) Object.assign(env, publicEnvPair("HOME_DIR", homeDir));
+		return { homeDir, move: "test-runner" };
 	}
 	const homeDir = defaultAppHomeDir();
 	const legacyHomeDir = path.join(
@@ -45,7 +45,9 @@ export function moveLegacyAppHome(env: NodeJS.ProcessEnv = process.env): {
 	);
 	const explicit = readPublicEnv("HOME_DIR", env)?.trim();
 	if (explicit && ![homeDir, legacyHomeDir].includes(path.resolve(explicit))) {
-		return { homeDir: explicit, move: "custom-home" };
+		const customHome = path.resolve(explicit);
+		Object.assign(env, publicEnvPair("HOME_DIR", customHome));
+		return { homeDir: customHome, move: "custom-home" };
 	}
 	const move = moveHome(legacyHomeDir, homeDir);
 	const inUse = move === "failed" ? legacyHomeDir : homeDir;

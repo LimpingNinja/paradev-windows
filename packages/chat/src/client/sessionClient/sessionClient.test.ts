@@ -18,7 +18,7 @@ import type { Envelope } from "../../protocol/envelope";
 import { isDurableEnvelope } from "../../protocol/envelope";
 import { createMemoryStreamServer } from "../../testing/memoryStream";
 import type { ChatTransport } from "./sessionClient";
-import { createSessionClient } from "./sessionClient";
+import { createSessionClient, listRecoveryOffers } from "./sessionClient";
 
 function turnScript(
 	turnId: string,
@@ -59,6 +59,47 @@ async function idle(runtime: ChatRuntime, sessionId: string): Promise<void> {
 }
 
 describe("createSessionClient", () => {
+	test("a prompt cannot overtake a mode change or a lost reply across transports", async () => {
+		const first = Promise.withResolvers<void>();
+		const second = Promise.withResolvers<void>();
+		let sent = 0;
+		const client = createSessionClient({
+			sessionId: randomUUID(),
+			streamBaseUrl: "ws://test/chat-v3",
+			transport: {
+				setMode: () => first.promise,
+				setConfigOption: () => second.promise,
+				prompt: async () => {
+					sent++;
+					return { itemId: "item", queued: false };
+				},
+			} as ChatTransport,
+		});
+		const draft = {
+			clientId: "client",
+			content: [{ type: "text" as const, text: "draft" }],
+		};
+		const changing = client.setMode("review");
+		const pending = client.prompt(draft);
+		expect(sent).toBe(0);
+		const rejected = Promise.allSettled([changing, pending]);
+		first.reject(new Error("reply lost"));
+		expect(await rejected).toEqual([
+			{ status: "rejected", reason: new Error("reply lost") },
+			{ status: "rejected", reason: new Error("reply lost") },
+		]);
+		await expect(client.prompt(draft)).rejects.toThrow("reply lost");
+		expect(sent).toBe(0);
+		const retry = client.setConfigOption("mode", "review");
+		const next = client.prompt(draft);
+		expect(sent).toBe(0);
+		second.resolve();
+		await retry;
+		await next;
+		expect(sent).toBe(1);
+		client.close();
+	});
+
 	test("only a client that nests subagents reads a subagent's own items", async () => {
 		const { runtime, transport, server } = startStack({
 			turns: [
@@ -362,6 +403,60 @@ describe("createSessionClient", () => {
 		await expect(
 			failing.backgroundSubagent("subagent:child-1"),
 		).rejects.toThrow("socket closed");
+
+		client.close();
+		await runtime.dispose();
+	});
+
+	test("recovery calls work on a new host and read unsupported on an older one", async () => {
+		const { runtime, transport, server } = startStack();
+		const created = await transport.createSession({
+			commandId: randomUUID(),
+			workspaceId: "workspace-1",
+			harness: FAKE_HARNESS,
+		});
+		const makeClient = (clientTransport: ChatTransport) =>
+			createSessionClient({
+				sessionId: created.sessionId,
+				transport: clientTransport,
+				streamBaseUrl: "ws://test/chat-v3",
+				createSocket: server.createSocket,
+			});
+
+		expect(await listRecoveryOffers(transport, "workspace-1")).toEqual([]);
+		const client = makeClient(transport);
+		expect(
+			await client.discardRecoveryOperation("missing-operation"),
+		).toBeNull();
+
+		const olderHost: ChatTransport = new Proxy(transport, {
+			get: (target, prop, receiver) =>
+				prop === "listRecoveryOffers" ||
+				prop === "discardRecoveryOperation" ||
+				prop === "resumeRecoveredSession"
+					? () =>
+							Promise.reject(
+								new Error(`No procedure found on path "${String(prop)}"`),
+							)
+					: Reflect.get(target, prop, receiver),
+		});
+		expect(await listRecoveryOffers(olderHost, "workspace-1")).toBe(
+			"unsupported",
+		);
+		const olderClient = makeClient(olderHost);
+		expect(
+			await olderClient.resumeRecovered({
+				workspaceId: "workspace-1",
+				accountConfirmed: true,
+			}),
+		).toBe("unsupported");
+		expect(await olderClient.discardRecoveryOperation("op-1")).toBe(
+			"unsupported",
+		);
+
+		const bareTransport = { ...transport } as ChatTransport;
+		delete bareTransport.listRecoveryOffers;
+		expect(await listRecoveryOffers(bareTransport)).toBe("unsupported");
 
 		client.close();
 		await runtime.dispose();

@@ -6,18 +6,26 @@ import {
 } from "renderer/assets/app-icons/preset-icons";
 import { QuotaWindowRow } from "renderer/components/QuotaWindowRow";
 import type { CliUsageAccount } from "renderer/hooks/host-service/useHostUsageQuota";
-import { cliQuotaProvider } from "renderer/utils/usage/cliQuotaProviders";
+import {
+	type CliQuotaProvider,
+	cliQuotaProvider,
+} from "renderer/utils/usage/cliQuotaProviders";
+import { quotaAgentLabel } from "renderer/utils/usage/quotaAgentLabels";
 
 export function LocalQuotaSectionView({
 	account,
+	quotaProviders,
 	focused,
 	hideEmails,
 }: {
 	account: CliUsageAccount;
+	quotaProviders?: readonly CliQuotaProvider[];
 	focused?: boolean;
 	hideEmails?: boolean;
 }) {
-	const provider = cliQuotaProvider(account.agent);
+	const provider = quotaProviders
+		? cliQuotaProvider(account.agent, quotaProviders)
+		: cliQuotaProvider(account.agent);
 	const icon = getPresetIcon(account.agent, useIsDarkTheme());
 	const section = useRef<HTMLElement>(null);
 	useEffect(() => {
@@ -28,7 +36,9 @@ export function LocalQuotaSectionView({
 			<div className="flex items-center gap-1.5">
 				{icon && <img src={icon} alt="" className="size-3.5" />}
 				<span className="text-xs font-medium">
-					{provider?.label ?? account.agent}
+					{provider?.label && provider.label !== account.agent
+						? provider.label
+						: quotaAgentLabel(account.agent)}
 				</span>
 			</div>
 			<div className="rounded-lg border bg-card/40 p-2.5">

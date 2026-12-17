@@ -38,6 +38,7 @@ import {
 	CHAT_SCROLLER_GUTTER_CLASSNAME,
 } from "../../constants";
 import type { ChatForkTarget } from "../../types";
+import { isParadevSubagentCall } from "../../utils/linkedSubagents";
 import { ReplySelectionToolbar } from "./components/ReplySelectionToolbar";
 import { TranscriptFindBar } from "./components/TranscriptFindBar";
 import { TranscriptRowItem } from "./components/TranscriptRowItem";
@@ -230,7 +231,7 @@ export function Transcript({
 		return ids;
 	}, [approvals, snapshot.items]);
 
-	const { childrenByParent } = useNestedItems();
+	const { childrenByParent, linkedSubagents } = useNestedItems();
 	const { rows, inlineReplyKeys } = useMemo(
 		() =>
 			replyFooters(
@@ -242,7 +243,9 @@ export function Transcript({
 					commandsInApprovals,
 					(tool) =>
 						subagentLines(tool, childrenByParent.get(tool.id)) !== null ||
-						pluginConnectCall(tool) !== null,
+						pluginConnectCall(tool) !== null ||
+						(isParadevSubagentCall(tool) &&
+							(linkedSubagents?.has(tool.id) ?? false)),
 				),
 			),
 		[
@@ -251,6 +254,7 @@ export function Transcript({
 			pendingApprovalTargets,
 			commandsInApprovals,
 			childrenByParent,
+			linkedSubagents,
 		],
 	);
 

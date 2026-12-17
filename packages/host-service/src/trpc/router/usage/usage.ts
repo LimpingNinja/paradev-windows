@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { resolveAppHomeDir } from "@superset/agent-setup";
 import { MAX_BACKFILL_DAYS } from "@superset/trpc/leaderboard-periods";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -79,6 +80,7 @@ import {
 	discoverCodexHomes,
 	readCodexProfileKind,
 } from "./profiles";
+import { mergeProviderAccounts, providerQuotaReader } from "./provider-quota";
 import { validateSessionAccount } from "./session-account/session-account";
 import type { UsageAccount } from "./types";
 
@@ -97,23 +99,84 @@ const quotaCache = new Map<
 	FetchAccounts,
 	{ promise: Promise<UsageAccount[]>; cachedAt: number }
 >();
+const quotaLastGood = new Map<FetchAccounts, UsageAccount[]>();
+const quotaGenerations = new Map<FetchAccounts, number>();
+let quotaEpoch = 0;
 
-function cachedAccounts(reader: FetchAccounts, forceRefresh: boolean) {
+export function invalidateQuotaCache() {
+	quotaEpoch++;
+	quotaCache.clear();
+	quotaLastGood.clear();
+}
+
+export function cachedAccounts(
+	reader: FetchAccounts,
+	forceRefresh: boolean,
+	now: () => number = Date.now,
+) {
 	const cached = quotaCache.get(reader);
-	if (
-		!forceRefresh &&
-		cached &&
-		Date.now() - cached.cachedAt < QUOTA_CACHE_TTL_MS
-	)
+	if (!forceRefresh && cached && now() - cached.cachedAt < QUOTA_CACHE_TTL_MS)
 		return cached.promise;
-	const promise = reader();
-	const entry = { promise, cachedAt: Date.now() };
+	const generation = (quotaGenerations.get(reader) ?? 0) + 1;
+	quotaGenerations.set(reader, generation);
+	const epoch = quotaEpoch;
+	let usedLastGood = false;
+	const promise = reader().then(
+		(accounts) => {
+			if (quotaGenerations.get(reader) === generation && epoch === quotaEpoch)
+				quotaLastGood.set(reader, accounts);
+			return accounts;
+		},
+		(error: unknown) => {
+			const lastGood = quotaLastGood.get(reader);
+			if (lastGood) {
+				usedLastGood = true;
+				return lastGood;
+			}
+			throw error;
+		},
+	);
+	const entry = { promise, cachedAt: now() };
 	quotaCache.set(reader, entry);
-	promise.catch(() => {
-		if (quotaCache.get(reader) === entry) quotaCache.delete(reader);
-	});
+	void promise.then(
+		() => {
+			if (usedLastGood && quotaCache.get(reader) === entry)
+				quotaCache.delete(reader);
+		},
+		() => {
+			if (quotaCache.get(reader) === entry) quotaCache.delete(reader);
+		},
+	);
 	return promise;
 }
+async function getQuota(
+	forceRefresh: boolean,
+	additional: FetchAccounts[] = [],
+	db?: Parameters<typeof providerQuotaReader>[0],
+): Promise<UsageAccount[]> {
+	const readers = [
+		fetchClaudeAccounts,
+		fetchCodexAccounts,
+		fetchGrokAccounts,
+		fetchAgyAccounts,
+		fetchOpencodeAccounts,
+		...additional,
+	];
+	const results = await Promise.allSettled(
+		readers.map((reader) => cachedAccounts(reader, forceRefresh)),
+	);
+	const base = results.flatMap((result) =>
+		result.status === "fulfilled" ? result.value : [],
+	);
+	if (!db) return base;
+	const [dynamic] = await Promise.allSettled([
+		cachedAccounts(providerQuotaReader(db), forceRefresh),
+	]);
+	return dynamic.status === "fulfilled"
+		? mergeProviderAccounts(base, dynamic.value)
+		: base;
+}
+
 async function provisionAccount(
 	agent: "claude" | "codex",
 	selection: string,
@@ -171,25 +234,6 @@ async function applyAccountOrder(
 	}
 }
 
-async function getQuota(
-	forceRefresh: boolean,
-	additional: FetchAccounts[] = [],
-): Promise<UsageAccount[]> {
-	const readers = [
-		fetchClaudeAccounts,
-		fetchCodexAccounts,
-		fetchGrokAccounts,
-		fetchAgyAccounts,
-		fetchOpencodeAccounts,
-		...additional,
-	];
-	const results = await Promise.allSettled(
-		readers.map((reader) => cachedAccounts(reader, forceRefresh)),
-	);
-	return results.flatMap((result) =>
-		result.status === "fulfilled" ? result.value : [],
-	);
-}
 const offUsageWorker = createOffLoop(getUsageWorkerPool);
 
 /** offLoop on the usage worker. A crashed worker and a paused pool reach the
@@ -241,7 +285,7 @@ export const usageRouter = router({
 			const dir =
 				existing ??
 				(await createLocalClaudeProfile(input, provisionClaudeAccount));
-			quotaCache.clear();
+			invalidateQuotaCache();
 			if (input.makeDefault) {
 				setDefaultAccountSelection(ctx.db, "claude", dir);
 				moveAccountToFront("claude", localOrderKey(dir));
@@ -285,6 +329,7 @@ export const usageRouter = router({
 			const loading = getQuota(
 				input?.forceRefresh ?? false,
 				requestedCliReaders(input),
+				ctx.db,
 			);
 			const accounts = await loading;
 			if (orderAppliedTo !== loading) {
@@ -506,7 +551,7 @@ export const usageRouter = router({
 			forgetAccount(localOrderKey(input.selection), input.agent);
 			// The quota cache still lists the removed account; drop it so the
 			// next query re-discovers.
-			quotaCache.clear();
+			invalidateQuotaCache();
 			return { success: true as const };
 		}),
 
@@ -600,7 +645,11 @@ export const usageRouter = router({
 							};
 						}),
 					].filter((label) => label.prefix);
-					return { days: input.days, cwdLabels };
+					return {
+						days: input.days,
+						cwdLabels,
+						providerHome: resolveAppHomeDir(),
+					};
 				},
 				options: ({ input }) => ({
 					dedupeKey: `usage-history:${input.days}`,
@@ -639,5 +688,6 @@ export type {
 	UsageAccount,
 	UsageAccountCredentialKind,
 	UsageAgent,
+	UsageHistoryAgent,
 	UsageQuotaWindow,
 } from "./types";

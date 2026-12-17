@@ -123,7 +123,7 @@ describe("commands.continueSession", () => {
 			expect(runtime.live.get(SESSION)).not.toBeNull();
 			await Bun.sleep(0);
 			expect(started).toEqual([
-				{ harnessSessionId: "claude-session", quiet: true },
+				{ harnessSessionId: "claude-session", quiet: true, strict: true },
 			]);
 		} finally {
 			await runtime.dispose();

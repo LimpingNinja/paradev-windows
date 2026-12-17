@@ -140,6 +140,10 @@ msgstr "{0, plural, other {채팅 #개를 닫았습니다}}"
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, other {채팅 #개를 옮기지 못했습니다. 열어서 다시 시도하세요.}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, other {주의가 필요한 채팅 #개}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {코멘트 #개 첨부됨} other {코멘트 #개 첨부됨}}"
@@ -539,9 +543,17 @@ msgstr "{0}에서 호스트 서비스 {1}을(를) 실행 중입니다 — 이 �
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0}이(가) 이 컴퓨터에는 설정되어 있지만 계정에는 없습니다"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0}은(는) 이 호스트에 스테이징되었지만 아직 실행되지 않습니다. 채팅 에이전트 마켓플레이스에서 승인하면 설치할 수 있습니다. 설치 후 할당량, 모델, 권한 세부 정보가 여기에 표시됩니다."
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0}이(가) 작업 중입니다"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0}은(는) 현재 이 호스트에서 사용할 수 없습니다"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -581,6 +593,10 @@ msgstr "본인 계정 {0}, 회사 키 {1}, Paradev 부담 {2}"
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "{0} 옵션"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} 이상"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1179,6 +1195,9 @@ msgstr "{kindLabel} 테마"
 msgid "{label} access to {pluginName}"
 msgstr "{label}의 {pluginName} 접근 권한"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label}은(는) 현재 이 호스트에서 사용할 수 없습니다. 이 채팅은 계속 읽을 수 있으며, 새 메시지는 돌아올 때까지 대기합니다."
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "{label} 사용한 할당량: {summary}. 사용량 설정 열기"
 
@@ -1630,6 +1649,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor}에서 지금 다운로드를 제한하고 있습니다. 잠시 후 다시 시도하세요."
 
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, other {프롬프트 #개가 저장되어 대기 중입니다.}}"
+
 msgid "{waiting} Waiting"
 msgstr "{waiting}명 대기 중"
 
@@ -2077,8 +2099,14 @@ msgstr "추가할 사람의 접근 권한"
 msgid "Access for this person"
 msgstr "이 사람의 접근 권한"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "액세스는 호스트가 제공자에게 전달하는 항목을 제한합니다. 워커는 이 호스트에서 신뢰받는 코드이며, 운영체제 샌드박스가 아닙니다."
+
 msgid "Access the page debugger backend"
 msgstr "페이지 디버거 백엔드에 액세스"
+
+msgid "Access this provider declares"
+msgstr "이 제공자가 선언한 액세스"
 
 msgid "Access your email address"
 msgstr "이메일 주소 접근"
@@ -2236,9 +2264,6 @@ msgstr "계정을 추가하고, 로그인하고, 새 에이전트가 사용하�
 msgid "Add address or domain…"
 msgstr "주소 또는 도메인 추가…"
 
-msgid "Add agent"
-msgstr "에이전트 추가"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "나중에 공개하고 싶은 에이전트 설정을 여기에 추가하세요."
 
@@ -2275,6 +2300,9 @@ msgstr "첨부 파일 추가"
 msgid "Add back"
 msgstr "다시 추가"
 
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "에이전트를 실행하는 호스트에 채팅 에이전트를 추가하세요. 각 설치에는 해당 호스트에서의 승인이 필요합니다."
+
 msgid "Add command"
 msgstr "명령 추가"
 
@@ -2283,6 +2311,9 @@ msgstr "코멘트 추가"
 
 msgid "Add custom audio"
 msgstr "사용자 지정 오디오 추가"
+
+msgid "Add custom console agent"
+msgstr "사용자 지정 콘솔 에이전트 추가"
 
 msgid "Add description..."
 msgstr "설명 추가..."
@@ -2345,6 +2376,9 @@ msgstr "플러그인 추가"
 msgid "Add port"
 msgstr "포트 추가"
 
+msgid "Add preset agent"
+msgstr "프리셋 에이전트 추가"
+
 msgid "Add project"
 msgstr "프로젝트 추가"
 
@@ -2356,6 +2390,9 @@ msgstr "폴더에서 프로젝트 추가..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "프롬프트를 추가하세요. 예: $sentry에서 크래시 찾기"
+
+msgid "Add providers from a catalog"
+msgstr "카탈로그에서 제공자 추가"
 
 msgid "Add rate limits to the public API"
 msgstr "공개 API에 속도 제한 추가"
@@ -2442,8 +2479,8 @@ msgstr "내 Devs 추가"
 msgid "Add your first project"
 msgstr "첫 프로젝트 추가"
 
-msgid "Add your own terminal agent to this device."
-msgstr "이 기기에 직접 만든 터미널 에이전트를 추가합니다."
+msgid "Add your own custom console agent to this device."
+msgstr "이 기기에 직접 만든 사용자 지정 콘솔 에이전트를 추가합니다."
 
 msgid "Add your repos"
 msgstr "저장소 추가"
@@ -3686,6 +3723,9 @@ msgstr "클라우드 워크스페이스에서 사용 가능"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "사용 가능한 플러그인은 각 역할의 플러그인 페이지에 표시됩니다. 설치된 플러그인은 해당 역할의 모든 사람에게 설치되며, 비활성화할 수는 있지만 제거할 수는 없습니다."
 
+msgid "Available to install"
+msgstr "설치 가능"
+
 msgid "Available when the agent is idle."
 msgstr "에이전트가 대기 중일 때 사용할 수 있습니다."
 
@@ -3724,6 +3764,9 @@ msgstr "뒤로"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "뒤로"
+
+msgid "Back to {parent}"
+msgstr "{parent}(으)로 돌아가기"
 
 msgid "Back to {parentTitle}"
 msgstr "{parentTitle}(으)로 돌아가기"
@@ -4105,8 +4148,14 @@ msgstr "플러그인을 만드셨나요? 여기에서 제출하세요."
 msgid "Built in Paradev"
 msgstr "Paradev로 개발합니다"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "Paradev에 내장되어 있습니다. 프로필은 에이전트 목록에서 관리하세요."
+
 msgid "Built to be driven by agents"
 msgstr "에이전트가 구동하도록 만들어졌습니다"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "기본 제공 및 설치된 제공자가 여기에 표시됩니다. 이 호스트가 아직 다운로드 가능한 제공자를 제공하지 않아도 목록의 기존 에이전트는 계속 작동합니다."
 
 msgid "builtin"
 msgstr "기본 제공"
@@ -4390,6 +4439,9 @@ msgstr "채용"
 msgid "Carousel"
 msgstr "캐러셀"
 
+msgid "Catalog expires:"
+msgstr "카탈로그 만료:"
+
 msgid "Category"
 msgstr "카테고리"
 
@@ -4525,6 +4577,15 @@ msgstr "채팅"
 
 msgid "Chat ({unreadChats} unread)"
 msgstr "채팅(읽지 않음 {unreadChats}개)"
+
+msgid "Chat Agent Marketplace"
+msgstr "채팅 에이전트 마켓플레이스"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "채팅 에이전트 마켓플레이스는 이 호스트에서 아직 사용할 수 없습니다"
+
+msgid "Chat Agents"
+msgstr "채팅 에이전트"
 
 msgid "Chat closed"
 msgstr "채팅을 닫았습니다"
@@ -4745,6 +4806,15 @@ msgstr "프로젝트를 선택하면 해당 이슈를 검색할 수 있습니다
 
 msgid "Choose a project to search its pull requests"
 msgstr "프로젝트를 선택하면 해당 풀 리퀘스트를 검색할 수 있습니다"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "이 컴퓨터에서 제공자 팩 파일을 선택하세요. 네트워크가 필요 없습니다. 호스트가 팩을 검증하여 스테이징할 내용을 정확히 보여주며, 실행되기 전에 액세스를 직접 승인해야 합니다."
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "이름이 .pack.json으로 끝나는 제공자 팩 파일을 선택하세요."
+
+msgid "Choose a provider pack file."
+msgstr "제공자 팩 파일을 선택하세요."
 
 msgid "Choose a provider."
 msgstr "제공업체를 선택하세요."
@@ -5801,6 +5871,9 @@ msgstr "동의가 부여되지 않았습니다. 테넌트 관리자가 승인해
 msgid "Consider alternatives"
 msgstr "대안을 검토해 주세요"
 
+msgid "Console-only Agents"
+msgstr "콘솔 전용 에이전트"
+
 msgid "Constraints"
 msgstr "제약 조건"
 
@@ -5867,6 +5940,7 @@ msgid "Continue update"
 msgstr "업데이트 계속"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "{0}(으)로 계속하기"
 
@@ -6870,6 +6944,9 @@ msgstr "파일 스테이징을 해제하지 못했습니다"
 msgid "Couldn't update pull request"
 msgstr "풀 리퀘스트를 업데이트하지 못했습니다"
 
+msgid "Couldn't update that setting"
+msgstr "해당 설정을 업데이트할 수 없었습니다"
+
 msgid "Couldn't update the Chat setting"
 msgstr "채팅 설정을 업데이트할 수 없습니다"
 
@@ -7243,6 +7320,9 @@ msgstr "현재"
 msgid "Current access"
 msgstr "현재 접근 권한"
 
+msgid "Current host"
+msgstr "현재 호스트"
+
 msgid "Current level"
 msgstr "현재 단계"
 
@@ -7269,9 +7349,6 @@ msgstr "커서 모양"
 
 msgid "Custom"
 msgstr "사용자 지정"
-
-msgid "Custom agent…"
-msgstr "사용자 지정 에이전트…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "shadcn 세트를 넘어선 커스텀 컴포넌트"
@@ -7914,6 +7991,9 @@ msgstr "새 탭에서 차이"
 msgid "Diff opens when the workspace wakes up"
 msgstr "워크스페이스가 깨어나면 차이를 엽니다"
 
+msgid "Digest"
+msgstr "다이제스트"
+
 msgid "Digital Product Designer"
 msgstr "디지털 제품 디자이너"
 
@@ -7937,6 +8017,9 @@ msgstr "비활성화됨"
 
 msgid "Disabled in agent config"
 msgstr "에이전트 설정에서 비활성화됨"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "이 호스트에서 비활성화되어 있습니다. 기존 채팅은 계속 읽을 수 있지만, 활성화하기 전까지 이 제공자로 새 채팅을 시작할 수 없습니다."
 
 msgid "Disabled toggle"
 msgstr "비활성화된 토글"
@@ -7974,6 +8057,9 @@ msgstr "\"{discardBasename}\"의 변경 사항을 버릴까요?"
 
 msgid "Discard changes?"
 msgstr "변경 사항을 버릴까요?"
+
+msgid "Discard chat"
+msgstr "채팅 버리기"
 
 msgid "Discard recording"
 msgstr "녹음 버리기"
@@ -8595,8 +8681,14 @@ msgstr "통화 종료 중"
 msgid "Ensure no regression"
 msgstr "회귀가 없는지 확인해 주세요"
 
+msgid "Enter a catalog address."
+msgstr "카탈로그 주소를 입력하세요."
+
 msgid "Enter a command."
 msgstr "명령을 입력하세요."
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "https://example.com/catalog.json 과 같은 전체 카탈로그 주소를 입력하세요."
 
 msgid "Enter a full email address"
 msgstr "전체 이메일 주소를 입력하세요"
@@ -8612,6 +8704,9 @@ msgstr "{hostName}의 경로를 입력하세요"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "1~65535 사이의 포트를 입력하세요."
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "서명된 HTTPS 카탈로그 주소를 입력하면 검증된 제공자를 볼 수 있습니다. 카탈로그 검사는 아무것도 설치하지 않으며 게시자를 신뢰하지 않습니다. 스테이징은 검증된 패키지를 이 호스트로 다운로드만 하며, 실행되기 전에 액세스를 직접 승인해야 합니다."
 
 msgid "Enter a URL into the search bar above."
 msgstr "위 검색 바에 URL을 입력하세요."
@@ -9386,6 +9481,9 @@ msgstr "로고를 업데이트하지 못했습니다"
 
 msgid "Failed to update name"
 msgstr "이름을 업데이트하지 못했습니다"
+
+msgid "Failed to update provider"
+msgstr "제공자를 업데이트하지 못했습니다"
 
 msgid "Failed to update role"
 msgstr "역할을 업데이트하지 못했습니다"
@@ -10755,6 +10853,9 @@ msgstr "카페에서 커피를 마시는 동안에도 작업은 계속 진행됩
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "아이디어 하나로 아침 산책을 시작하고, 풀 리퀘스트 하나로 마무리합니다."
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "이 게시자를 신뢰하며, 이 제공자가 위의 액세스로 이 호스트에서 코드를 실행한다는 점을 이해합니다."
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "에이전트 사용량 {tokens} 토큰으로 {company} 리더보드 {rank}위입니다."
 
@@ -10893,6 +10994,9 @@ msgstr "파일에서 가져오기"
 
 msgid "Import from v1"
 msgstr "v1에서 가져오기"
+
+msgid "Import provider package"
+msgstr "제공자 패키지 가져오기"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "가져오기는 worktree를 현재 커밋의 새 브랜치로 전환해 옮길 수 있게 합니다. 파일은 바뀌지 않습니다."
@@ -11106,12 +11210,18 @@ msgstr "병렬 코딩 에이전트와 개발자 생산성에 대한 Paradev 팀�
 msgid "Inspect branches and run SQL"
 msgstr "브랜치 확인 및 SQL 실행"
 
+msgid "Inspect catalog"
+msgstr "카탈로그 검사"
+
 msgid "Inspect tables and apply migrations"
 msgstr "테이블 확인 및 마이그레이션 적용"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "{0} 검사 중"
+
+msgid "Inspecting..."
+msgstr "검사 중..."
 
 msgid "Install"
 msgstr "설치"
@@ -11185,6 +11295,10 @@ msgstr "업데이트를 설치합니다. 세션은 계속 실행됩니다"
 msgid "Install them in any coding agent:"
 msgstr "어떤 코딩 에이전트에든 설치하세요:"
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "버전 {0} 설치"
+
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "모든 워크스페이스의 MCP 서버를 한곳에서 설치하고, 인증하고, 범위를 지정하세요. OAuth도 중앙에서 관리합니다."
 
@@ -11215,6 +11329,9 @@ msgstr "다른 방법으로 설치했나요? 다시 확인을 클릭하세요."
 
 msgid "Installed on {appAccountLogin}"
 msgstr "{appAccountLogin}에 설치됨"
+
+msgid "Installed or custom provider profile"
+msgstr "설치됨 또는 사용자 지정 제공자 프로필"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11633,6 +11750,9 @@ msgstr "계속 기다리기"
 
 msgid "Keep working"
 msgstr "계속 작업"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "채팅을 일시 정지 상태로 유지하면 대기 중인 프롬프트가 저장되어, 다음에 Paradev를 열 때 다시 제안받을 수 있습니다."
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "새 파일을 유지했습니다, 생성 후 내용이 바뀌었습니다"
@@ -13001,6 +13121,9 @@ msgstr "모델"
 msgid "Models used"
 msgstr "사용한 모델"
 
+msgid "Models:"
+msgstr "모델:"
+
 msgid "Moderate reasoning effort"
 msgstr "적당한 추론"
 
@@ -13065,6 +13188,9 @@ msgstr "추가 작업"
 #. placeholder {0}: issue.identifier
 msgid "More actions for {0}"
 msgstr "{0}에 대한 추가 작업"
+
+msgid "More agent actions"
+msgstr "에이전트 추가 작업"
 
 msgid "More create options"
 msgstr "추가 생성 옵션"
@@ -13349,9 +13475,6 @@ msgstr "새 항목"
 msgid "New {providerLabel} agents will use {accountLabel}."
 msgstr "새 {providerLabel} 에이전트는 {accountLabel}을(를) 사용합니다."
 
-msgid "New agent"
-msgstr "새 에이전트"
-
 msgid "New agent launches use your accounts in this order. Drag to change it."
 msgstr "새로 실행하는 에이전트는 이 순서대로 계정을 사용합니다. 드래그하여 변경하세요."
 
@@ -13584,7 +13707,7 @@ msgstr "야간 점검"
 msgid "No"
 msgstr "아니요"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "이 호스트에 {0} 로그인이 없습니다. 로그인하면 사용량이 여기에 표시됩니다."
 
@@ -13631,8 +13754,8 @@ msgstr "{0}에 설정된 에이전트가 없습니다"
 msgid "No agents configured on this machine"
 msgstr "이 컴퓨터에 구성된 에이전트가 없습니다"
 
-msgid "No agents match \"{q}\"."
-msgstr "\"{q}\"과(와) 일치하는 에이전트가 없습니다."
+msgid "No agents match \"{trimmed}\"."
+msgstr "\"{trimmed}\"과(와) 일치하는 에이전트가 없습니다."
 
 msgid "No agents yet"
 msgstr "아직 에이전트가 없습니다"
@@ -13688,6 +13811,9 @@ msgstr "아직 이 브랜치에 변경 사항이 없습니다."
 
 msgid "No changes to display."
 msgstr "표시할 변경 사항이 없습니다."
+
+msgid "No chat agents yet."
+msgstr "아직 채팅 에이전트가 없습니다."
 
 msgid "No chats found"
 msgstr "채팅을 찾을 수 없습니다"
@@ -13745,6 +13871,9 @@ msgstr "풀 리퀘스트를 만들 커밋이 없습니다"
 
 msgid "No comparisons yet."
 msgstr "아직 비교가 없습니다."
+
+msgid "No console agents yet."
+msgstr "아직 콘솔 에이전트가 없습니다."
 
 msgid "No contributors found."
 msgstr "기여자를 찾을 수 없습니다."
@@ -13846,6 +13975,9 @@ msgstr "기록 없음"
 msgid "No history yet"
 msgstr "아직 기록이 없습니다"
 
+msgid "No host connected"
+msgstr "연결된 호스트 없음"
+
 msgid "No host is available for this port"
 msgstr "이 포트에 사용할 수 있는 호스트가 없습니다"
 
@@ -13860,6 +13992,9 @@ msgstr "아이콘 없음"
 
 msgid "No icons match."
 msgstr "일치하는 아이콘이 없습니다."
+
+msgid "No install action is available for this provider on this host."
+msgstr "이 호스트에서는 이 제공자에 대한 설치 작업이 제공되지 않습니다."
 
 msgid "No installed agent can be opened as a chat"
 msgstr "채팅으로 열 수 있는 설치된 에이전트가 없습니다"
@@ -14099,8 +14234,17 @@ msgstr "지난 30일 동안 삭제된 프로젝트가 없습니다."
 msgid "No projects yet."
 msgstr "아직 프로젝트가 없습니다."
 
+msgid "No prompts are waiting."
+msgstr "대기 중인 프롬프트가 없습니다."
+
 msgid "No prompts found."
 msgstr "프롬프트를 찾을 수 없습니다."
+
+msgid "No providers match \"{query}\"."
+msgstr "\"{query}\"와(과) 일치하는 제공자가 없습니다."
+
+msgid "No providers on this host yet"
+msgstr "이 호스트에 아직 제공자가 없습니다"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "아직 공개된 에이전트 설정이 없습니다. 이 경로는 앞으로 에이전트 설정 목록을 받을 준비가 되어 있습니다."
@@ -14418,6 +14562,9 @@ msgstr "내가 리뷰하지 않음"
 msgid "Not sent"
 msgstr "전송되지 않음"
 
+msgid "Not set"
+msgstr "설정 안 됨"
+
 msgid "not set up"
 msgstr "설정 안 됨"
 
@@ -14490,6 +14637,12 @@ msgstr "아직 열 내용이 없습니다. 먼저 메시지를 보내세요."
 
 msgid "Nothing was missed"
 msgstr "놓친 실행이 없습니다"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "스테이징된 것이 없으며, 그 게시자는 신뢰되지 않았습니다."
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "스테이징된 것이 없으며, 이 게시자는 신뢰되지 않았습니다."
 
 msgid "Nothing yet."
 msgstr "아직 없습니다."
@@ -14622,6 +14775,9 @@ msgstr "리뷰 요청 시"
 msgid "on the board"
 msgstr "순위표 등록"
 
+msgid "On this host"
+msgstr "이 호스트에서"
+
 msgid "On this pace"
 msgstr "이 속도라면"
 
@@ -14702,6 +14858,12 @@ msgstr "현재 접속 중"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "{organizationName} 관리자만 새 사람을 초대할 수 있습니다"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "이 호스트의 로컬 관리 사용자만 카탈로그에서 제공자를 추가할 수 있습니다. 아래 제공자는 계속 볼 수 있습니다."
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "이 호스트의 로컬 관리 사용자만 제공자 패키지를 가져올 수 있습니다. 아래 제공자는 계속 볼 수 있습니다."
 
 msgid "Only an organization owner can change the plan."
 msgstr "플랜은 조직 소유자만 변경할 수 있습니다."
@@ -14884,6 +15046,9 @@ msgstr "{displayName} 열기"
 msgid "Open {filePath}"
 msgstr "{filePath} 열기"
 
+msgid "Open {name}"
+msgstr "{name} 열기"
+
 msgid "Open {parentLabel}"
 msgstr "{parentLabel} 열기"
 
@@ -14952,6 +15117,9 @@ msgstr "변경 열기"
 
 msgid "Open Chat"
 msgstr "채팅 열기"
+
+msgid "Open Chat Agent Marketplace"
+msgstr "채팅 에이전트 마켓플레이스 열기"
 
 msgid "Open ChatGPT settings"
 msgstr "ChatGPT 설정 열기"
@@ -15604,6 +15772,9 @@ msgstr "모든 PTY 세션을 소유하며 앱을 다시 시작해도 살아 있�
 msgid "Package"
 msgstr "패키지"
 
+msgid "Package digest"
+msgstr "패키지 다이제스트"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · 컴포넌트 레지스트리"
 
@@ -15745,6 +15916,9 @@ msgstr "Paradev가 일부 v1 프로젝트 또는 워크스페이스를 옮기지
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradev가 로그인을 완료하지 못했습니다. 다시 시도해 주세요."
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradev는 마지막 프롬프트가 에이전트에 도달했는지 확인할 수 없었습니다."
+
 msgid "Paradev CPU"
 msgstr "Paradev CPU"
 
@@ -15759,6 +15933,9 @@ msgstr "Paradev 디자인 시스템"
 
 msgid "Paradev desktop app"
 msgstr "Paradev 데스크톱 앱"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradev는 이 에이전트를 제공하지 않으므로 번들된 기본값이 없습니다. 이 프로필은 이 호스트에 저장되며, 여기서 실행 설정을 편집할 수 있습니다."
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev에 \"{name}\"을(를) 읽을 권한이 없습니다."
@@ -15927,6 +16104,9 @@ msgstr "개발자당 병렬 세션 수가 7개월마다 두 배로 늘어나며 
 
 msgid "Parameters"
 msgstr "매개변수"
+
+msgid "Parent chat"
+msgstr "상위 채팅"
 
 msgid "Parent directory"
 msgstr "상위 디렉터리"
@@ -16775,6 +16955,18 @@ msgstr "속성"
 msgid "Provide either id or slug"
 msgstr "id 또는 슬러그 중 하나를 제공하세요"
 
+msgid "Provider"
+msgstr "제공자"
+
+msgid "Provider not installed on this host"
+msgstr "이 호스트에 제공자가 설치되지 않음"
+
+msgid "Provider package file (.pack.json)"
+msgstr "제공자 패키지 파일 (.pack.json)"
+
+msgid "Provider updated"
+msgstr "제공자가 업데이트되었습니다"
+
 msgid "Providers"
 msgstr "제공업체"
 
@@ -16819,6 +17011,9 @@ msgstr "페이지 게시 완료"
 
 msgid "Published version 1."
 msgstr "버전 1을 게시했습니다."
+
+msgid "Publisher"
+msgstr "게시자"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "토큰 수와 모델 이름만 공개하며, 리포지토리 이름이나 파일 경로, 프롬프트는 절대 공개하지 않습니다. 언제든 탈퇴할 수 있고, 탈퇴하면 공개한 내용이 모두 삭제됩니다."
@@ -17480,6 +17675,10 @@ msgstr "이 에이전트의 전역 구성에 라이프사이클 훅을 등록해
 msgid "Reinstall {name}"
 msgstr "{name} 다시 설치"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "버전 {0} 다시 설치"
+
 msgid "Related comparisons"
 msgstr "관련 비교"
 
@@ -17969,6 +18168,9 @@ msgstr "필수"
 
 msgid "Required"
 msgstr "필수"
+
+msgid "Required program"
+msgstr "필요한 프로그램"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "필요한 버전: {minimumVersion} 이상"
@@ -18487,6 +18689,10 @@ msgstr "역할을 변경했습니다"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "에이전트 세션을 어떤 체크포인트로든 되돌립니다. 대화와 파일 변경을 함께 되돌립니다."
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "{0}(으)로 롤백"
 
 msgid "Rotate"
 msgstr "회전"
@@ -19071,6 +19277,12 @@ msgstr "프로젝트 검색..."
 msgid "Search projects…"
 msgstr "프로젝트 검색…"
 
+msgid "Search providers"
+msgstr "제공자 검색"
+
+msgid "Search providers..."
+msgstr "제공자 검색..."
+
 msgid "Search pull requests"
 msgstr "풀 리퀘스트 검색"
 
@@ -19423,6 +19635,12 @@ msgstr "셀프 호스팅"
 msgid "Send"
 msgstr "보내기"
 
+msgid "Send again"
+msgstr "다시 보내기"
+
+msgid "Send again…"
+msgstr "다시 보내기…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "{organizationName}에 참여하도록 초대를 보냅니다. 48시간 후 만료됩니다."
 
@@ -19485,6 +19703,9 @@ msgstr "메시지 보내는 중"
 
 msgid "Sending a message to {what}"
 msgstr "{what}에 메시지 보내는 중"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "다시 보내면 같은 프롬프트가 두 번 실행될 수 있습니다. Paradev는 첫 전송이 도달했는지 알 수 없기 때문입니다."
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20087,6 +20308,9 @@ msgstr "받아쓰기를 사용하려면 다시 로그인하세요"
 msgid "Sign in as Local Admin (dev)"
 msgstr "로컬 관리자로 로그인 (dev)"
 
+msgid "Sign in on that machine with"
+msgstr "해당 머신에서 다음 명령으로 로그인하세요:"
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "한 번만 로그인하세요. 연결은 Paradev가 유지합니다."
 
@@ -20212,6 +20436,9 @@ msgstr "가입 완료율"
 
 msgid "Sign-up steps"
 msgstr "가입 단계"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "서명된 카탈로그 주소(HTTPS)"
 
 msgid "signed in"
 msgstr "로그인됨"
@@ -20430,6 +20657,9 @@ msgstr "SOC 2 Type II 보고서"
 
 msgid "Some chat history could not be loaded."
 msgstr "일부 채팅 기록을 불러오지 못했습니다."
+
+msgid "Some chats could not resume"
+msgstr "일부 채팅을 재개할 수 없었습니다"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "일부 파일이 허용되지 않는 형식이라 추가되지 않았습니다."
@@ -20671,14 +20901,39 @@ msgstr "스택"
 msgid "Staff Software Engineer, Vori"
 msgstr "스태프 소프트웨어 엔지니어, Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "{0} 버전 {1} 스테이징"
+
 msgid "Stage all"
 msgstr "모두 스테이징"
 
 msgid "Stage file"
 msgstr "파일 스테이징"
 
+msgid "Stage this pack"
+msgstr "이 팩 스테이징"
+
+msgid "Stage this version"
+msgstr "이 버전 스테이징"
+
 msgid "Staged"
 msgstr "스테이징됨"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "이 호스트에 스테이징되었습니다. 아직 활성화되지 않았으니 아래에서 찾아 액세스를 승인해 설치하세요."
+
+msgid "Staged versions on this host"
+msgstr "이 호스트에 스테이징된 버전"
+
+msgid "Staged, not installed yet"
+msgstr "스테이징됨, 아직 설치되지 않음"
+
+msgid "Staging..."
+msgstr "스테이징 중..."
 
 msgid "Standard action strip for pane headers"
 msgstr "패널 헤더용 표준 동작 스트립"
@@ -21029,6 +21284,9 @@ msgstr "구조화된 진행 상황: 생각의 흐름, 작업, 계획"
 
 msgid "Subagent"
 msgstr "서브 에이전트"
+
+msgid "Subagent chat"
+msgstr "서브 에이전트 채팅"
 
 msgid "Subagents"
 msgstr "서브 에이전트"
@@ -21398,6 +21656,9 @@ msgstr "목표일"
 msgid "Target host is offline"
 msgstr "대상 호스트가 오프라인입니다"
 
+msgid "Target version"
+msgstr "대상 버전"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostId가 워크스페이스의 호스트와 일치하지 않습니다"
 
@@ -21514,6 +21775,9 @@ msgstr "터미널"
 
 msgid "Terminal"
 msgstr "터미널"
+
+msgid "Terminal agent"
+msgstr "터미널 에이전트"
 
 msgid "Terminal agent launch configuration"
 msgstr "터미널 에이전트 실행 구성"
@@ -21657,8 +21921,14 @@ msgstr "해당 플러그인 소스가 없습니다"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "해당 실행은 건너뛰며 재시도하지 않습니다. 나중에 지금 실행으로 시작하세요."
 
+msgid "That setting was not applied"
+msgstr "해당 설정이 적용되지 않았습니다"
+
 msgid "The 2026 bet"
 msgstr "2026년의 베팅"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "이 채팅이 사용한 계정 또는 에이전트 프로필을 더 이상 사용할 수 없습니다. 복원하거나 다시 로그인한 후 다시 시도하세요."
 
 msgid "The account reached its usage or spend limit, so this request stopped. Wait for the limit to reset, ask your provider or admin to raise it, or switch to another account."
 msgstr "계정이 사용량 또는 지출 한도에 도달하여 이 요청이 중지되었습니다. 한도가 재설정될 때까지 기다리거나, 제공업체 또는 관리자에게 한도를 높여 달라고 요청하거나, 다른 계정으로 전환하세요."
@@ -21686,6 +21956,9 @@ msgstr "에이전트가 대화를 복사하고 분기는 새 탭에서 열립니
 
 msgid "The agent crashed"
 msgstr "에이전트가 비정상 종료되었습니다"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "이 채팅의 에이전트는 이 호스트에서 사용할 수 없습니다. 제공자를 설치하거나 다시 활성화한 뒤 다시 시도하세요."
 
 msgid "The agent is signed out"
 msgstr "에이전트가 로그아웃되었습니다"
@@ -21755,6 +22028,9 @@ msgstr "변경은 바로 적용됩니다. 남은 기간에 대한 차액만 결�
 
 msgid "The chat gets a reminder then"
 msgstr "그때 채팅에 알림이 옵니다"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "이 에이전트의 채팅 제공자가 이 호스트에 설치되어 있지 않아 할당량, 모델, 권한 세부 정보가 표시되지 않습니다. 이 프로필과 기존 채팅은 여기에 남아 있으며, 실행 설정은 계속 편집할 수 있습니다."
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "채팅은 그대로 유지됩니다. 이 턴 이후 누군가 편집한 파일은 그대로 두고 목록에 표시합니다."
@@ -21900,6 +22176,9 @@ msgstr "저희 팀을 후원하는 펀드와 엔젤 투자자입니다."
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "호스트가 {targetVersion}이(가) 아닌 {0}(으)로 돌아왔습니다."
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "호스트는 항목을 표시하기 전에 카탈로그 서명을 검사합니다. 신뢰할 수 없는 게시자는 거부되며 이 화면에서는 절대 신뢰되지 않습니다."
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "호스트가 15분 이내에 다시 연결되지 않았습니다."
@@ -22086,6 +22365,9 @@ msgstr "복구 기간이 끝났습니다. support@paradev.com로 문의하세요
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "원격 브랜치가 갈라졌습니다. 계속하기 전에 pull하세요."
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "다시 연 창이 이 채팅인지 확인할 수 없었습니다. 채팅을 열고 다시 시도하세요."
+
 msgid "The request failed."
 msgstr "요청이 실패했습니다."
 
@@ -22227,11 +22509,17 @@ msgstr "{name}을(를) 설치할 디스크 공간이 부족합니다. 공간을 
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "베이스 브랜치로 연결되어 있어 각각 바로 아래 항목에 머지됩니다. GitHub 스택은 한 번에 모두 머지합니다."
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Paradev가 종료될 때 이 채팅들은 끝나지 않은 상태였으며, 재개하기 전에 무언가를 수정해야 합니다."
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "이 폴더들에는 아직 파일이 있지만 새 Paradev로 자동으로 옮겨지지 않았습니다."
 
 msgid "These ports are still in use"
 msgstr "이 포트들은 아직 사용 중입니다"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "이 버전들은 다운로드 및 검증되었지만, 액세스를 승인하기 전에는 실행되지 않습니다."
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "이미 가지고 있는 구독과 키로 실행됩니다."
@@ -22286,6 +22574,9 @@ msgstr "이 에이전트는 선택한 기기에 더 이상 존재하지 않습�
 msgid "This agent only shows chats saved in Paradev."
 msgstr "이 에이전트는 Paradev에 저장된 채팅만 표시합니다."
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "이 에이전트는 이 호스트의 터미널에서 실행됩니다. 여기에 채팅 제공자가 없으므로 할당량, 모델, 권한 세부 정보를 사용할 수 없습니다."
+
 msgid "This also:"
 msgstr "다음 작업도 함께 수행됩니다:"
 
@@ -22323,6 +22614,15 @@ msgstr "30분 이상 걸릴 수 있습니다. 여기서 기다리지 않아도 �
 msgid "This cannot be undone."
 msgstr "되돌릴 수 없습니다."
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "이 카탈로그를 검증할 수 없었습니다. 주소를 확인하고 다시 시도하세요."
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "이 카탈로그는 만료되어 해당 버전을 스테이징할 수 없습니다. 대신 최신 카탈로그를 살펴보세요."
+
+msgid "This catalog was not accepted"
+msgstr "이 카탈로그는 허용되지 않았습니다"
+
 msgid "This channel is archived"
 msgstr "이 채널은 보관되었습니다"
 
@@ -22349,6 +22649,9 @@ msgstr "대화가 터미널에서 계속되어 이 채팅이 중지되었습니�
 
 msgid "This chat was stopped."
 msgstr "이 채팅이 중지되었습니다."
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "이 채팅은 다시 제안되지 않으며 저장된 프롬프트는 전송되지 않습니다."
 
 msgid "This chat's rules"
 msgstr "이 채팅의 규칙"
@@ -22424,6 +22727,9 @@ msgstr "이 환경의 현재 빌드에는 새 워크스페이스용 템플릿이
 msgid "this file"
 msgstr "이 파일"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "이 파일을 제공자 팩으로 검증할 수 없었습니다. 파일을 확인하고 다시 시도하세요."
+
 msgid "This file is empty or was deleted."
 msgstr "이 파일은 비어 있거나 삭제되었습니다."
 
@@ -22432,6 +22738,15 @@ msgstr "이 GitHub 설치는 이미 다른 Paradev 조직에 연결되어 있습
 
 msgid "This host"
 msgstr "이 호스트"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "이 호스트는 아직 카탈로그 스테이징을 지원하지 않습니다. 이 방법으로 제공자를 추가하려면 호스트를 업데이트하세요. 기존 에이전트는 계속 작동합니다."
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "이 호스트는 아직 다운로드 가능한 제공자를 지원하지 않습니다. 채팅 에이전트 마켓플레이스를 사용하려면 호스트를 업데이트하세요."
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "이 호스트는 아직 제공자 팩 가져오기를 지원하지 않습니다. 이 방법으로 제공자를 추가하려면 호스트를 업데이트하세요. 기존 에이전트는 계속 작동합니다."
 
 msgid "This host has not reported a version yet."
 msgstr "이 호스트는 아직 버전을 보고하지 않았습니다."
@@ -22459,6 +22774,15 @@ msgstr "평소보다 오래 걸리고 있습니다. 세션이 이미 준비되�
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "평소보다 오래 걸리고 있습니다. 워크스페이스가 이미 준비되었을 수 있으니 다시 로드하면 반영될 수 있습니다."
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "이것은 실제로 되돌릴 버전입니다. 그 게시자, 패키지 및 접근 권한은 아래에 표시되어 있으며, 지금 실행 중인 버전과 다를 수 있습니다."
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "에이전트 설정에서 사용하는 호스트와 같습니다. 제공자는 이 호스트에만 설치됩니다."
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "에이전트 설정에서 사용하는 호스트와 같습니다. 제공자를 볼 수는 있지만 설치하거나 변경할 수 있는 사람은 이 호스트의 소유자뿐입니다."
 
 msgid "This issue link is invalid."
 msgstr "이 이슈 링크가 올바르지 않습니다."
@@ -22520,6 +22844,21 @@ msgstr "이 조직은 이미 다른 AWS Marketplace 구독에 연결되어 있�
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "이 조직은 Free 플랜을 사용 중입니다. {appName} Mobile은 Pro 플랜 조직에서 사용할 수 있습니다."
 
+msgid "This pack could not be staged. Try again."
+msgstr "이 팩을 스테이징할 수 없었습니다. 다시 시도해 보세요."
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "이 팩은 {MAX_PACK_FILE_BYTES}바이트보다 커서 여기에서 가져올 수 없습니다."
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "이 팩은 서명되지 않았습니다. 이 게시자를 신뢰하며, 이 제공자가 위의 액세스로 이 호스트에서 코드를 실행한다는 점을 이해합니다."
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "이 팩은 이 호스트가 이미 신뢰하는 게시자 키로 서명되어 있습니다."
+
+msgid "This pack was not accepted"
+msgstr "이 팩이 수락되지 않았습니다"
+
 msgid "This page could not be loaded"
 msgstr "이 페이지를 불러올 수 없습니다"
 
@@ -22580,6 +22919,33 @@ msgstr "이 프로젝트는 아직 이전 config.json을 사용합니다. 계속
 msgid "This project's host is offline"
 msgstr "이 프로젝트의 호스트가 오프라인입니다"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "이 제공자는 검토하는 사이에 변경되어 아무것도 적용되지 않았습니다. 목록이 새로고침되었으니 다시 시도하기 전에 현재 버전을 검토하세요."
+
+msgid "This provider declares no extra access."
+msgstr "이 제공자는 추가적인 액세스를 선언하지 않습니다."
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "이 제공자는 이 호스트에서 비활성화되어 있습니다. 기존 채팅은 계속 읽을 수 있지만, 채팅 에이전트 마켓플레이스에서 활성화하기 전까지 새 채팅을 시작할 수 없습니다."
+
+msgid "This provider is installed and ready on this host."
+msgstr "이 제공자는 이 호스트에 설치되어 준비가 되었습니다."
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "이 제공자는 이 호스트에서 사용할 수 없습니다. 이 프로필을 계속 편집하고 기존 채팅을 읽을 수 있습니다."
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "이 제공자는 이 호스트와 호환되지 않습니다. 이 프로필을 계속 편집하고 기존 채팅을 읽을 수 있습니다."
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "이 제공자는 이 호스트에 스테이징되었지만 아직 실행되지 않습니다. 채팅 에이전트 마켓플레이스에서 승인하면 설치할 수 있습니다."
+
+msgid "This provider needs sign-in on this host."
+msgstr "이 제공자는 이 호스트에서 로그인이 필요합니다."
+
+msgid "This publisher is not trusted on this host"
+msgstr "이 호스트에서는 이 게시자를 신뢰하지 않습니다"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "이 풀 리퀘스트를 처리할 GitHub 접근 권한이 없습니다."
 
@@ -22621,6 +22987,9 @@ msgstr "이 일정은 유효하지 않습니다."
 
 msgid "This screen doesn't exist"
 msgstr "이 화면은 존재하지 않습니다"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "이 화면은 새 게시자를 절대로 신뢰하지 않으므로 이 팩은 여기에서 스테이징할 수 없습니다."
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "이 Slack 워크스페이스는 이미 {owner}이(가) 연결했습니다. 먼저 연결을 해제해 달라고 요청하세요."
@@ -22678,6 +23047,12 @@ msgstr "이 사용자는 이 기기의 호스트 서비스를 실행 중이므�
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "이 사용자는 이 기기의 호스트 서비스를 실행 중이므로 소유자로 남아야 합니다."
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "이 검증된 카탈로그에는 스테이징할 수 있는 제공자 버전이 없습니다."
+
+msgid "This version could not be staged. Try again."
+msgstr "이 버전을 스테이징할 수 없었습니다. 다시 시도해 보세요."
 
 msgid "This view hit an error"
 msgstr "이 화면에서 오류가 발생했습니다"
@@ -22824,6 +23199,9 @@ msgstr "에이전트 대화를 재개하려면 해당 폴더에서 다음을 실
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "다른 에이전트 대화를 재개하려면 해당 폴더에서 다음을 실행하세요:"
+
+msgid "To sign in, run this on the host:"
+msgstr "로그인하려면 호스트에서 이것을 실행하세요:"
 
 msgid "Toast (Sonner)"
 msgstr "토스트 (Sonner)"
@@ -23503,6 +23881,10 @@ msgstr "최신 상태"
 msgid "Update"
 msgstr "업데이트"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "{0} 업데이트 사용 가능"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "파일을 첨부하려면 이 컴퓨터에서 {appName}을 업데이트하세요"
 
@@ -23590,6 +23972,11 @@ msgstr "서브 에이전트에게 메시지를 보내려면 이 호스트를 업
 
 msgid "Update this host to move subagents to the background"
 msgstr "서브 에이전트를 백그라운드로 옮기려면 이 호스트를 업데이트하세요"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "{0}(으)로 업데이트"
 
 msgid "Updated"
 msgstr "업데이트됨"
@@ -23744,6 +24131,9 @@ msgstr "워크스페이스 기준 상대 경로나 절대 경로 폴더를 사�
 msgid "Use an API key"
 msgstr "API 키 사용"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "HTTPS 카탈로그 주소를 사용하세요. 일반 HTTP는 허용되지 않습니다."
+
 msgid "Use another account to connect {connectorName}"
 msgstr "다른 계정으로 {connectorName} 연결"
 
@@ -23889,11 +24279,17 @@ msgstr "값"
 msgid "Variables"
 msgstr "변수"
 
+msgid "Vendor program"
+msgstr "벤더 프로그램"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway에서 이 키를 거부했습니다."
 
 msgid "Verification code"
 msgstr "인증 코드"
+
+msgid "Verified publisher:"
+msgstr "인증된 게시자:"
 
 msgid "Verified through sign-in"
 msgstr "로그인으로 확인됨"
@@ -23906,6 +24302,12 @@ msgstr "이것을 확인해 주세요"
 
 msgid "Verify your identity"
 msgstr "신원 확인"
+
+msgid "Verifying pack..."
+msgstr "팩 검증 중..."
+
+msgid "version"
+msgstr "버전"
 
 msgid "Version"
 msgstr "버전"
@@ -24156,6 +24558,9 @@ msgstr "경고"
 msgid "Warning occurred."
 msgstr "경고가 발생했습니다."
 
+msgid "Was mid-turn. "
+msgstr "턴이 중간에 있었습니다. "
+
 msgid "Watch a design review go from comment to new version."
 msgstr "디자인 리뷰가 댓글에서 새 버전으로 이어지는 과정을 확인하세요."
 
@@ -24345,6 +24750,9 @@ msgstr "Paradev란?"
 
 msgid "What is wrong?"
 msgstr "무엇이 문제인가요?"
+
+msgid "What it can do"
+msgstr "할 수 있는 작업"
 
 msgid "What it can use as you."
 msgstr "나를 대신해 사용할 수 있는 것."
@@ -24905,6 +25313,9 @@ msgstr "대화하기 전에 우리가 일하는 방식을 직접 볼 수 있습�
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "공개 저장소는 계속 클론할 수 있습니다. 비공개 저장소와 풀 리퀘스트에는 GitHub 연결이 필요합니다. 나중에 설정 → Git 및 worktree에서 연결할 수 있습니다."
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "여기에서 제공자를 볼 수 있습니다. 이 호스트를 실행하는 머신에서 설치하고 변경하세요."
+
 msgid "You can view this page but not change it"
 msgstr "이 페이지를 볼 수는 있지만 변경할 수는 없습니다"
 
@@ -25073,6 +25484,9 @@ msgstr "다운로드가 자동으로 시작됩니다."
 
 msgid "Your email (optional)"
 msgstr "이메일 주소 (선택)"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "기존 에이전트는 계속 작동합니다. 에이전트 목록을 사용해 평소처럼 에이전트를 추가, 편집, 삭제하세요."
 
 msgid "Your first agent"
 msgstr "첫 번째 에이전트"

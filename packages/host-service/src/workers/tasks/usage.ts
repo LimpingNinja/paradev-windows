@@ -12,11 +12,12 @@ import { computeLeaderboardPayload } from "../../trpc/router/usage/history/leade
 import { defineWorkerTask } from "../define-worker-task.ts";
 
 export const usageHistoryTask = defineWorkerTask<
-	{ days: number; cwdLabels: CwdLabel[] },
+	{ days: number; cwdLabels: CwdLabel[]; providerHome?: string },
 	UsageHistory
 >({
 	type: "usage/history",
-	handler: ({ days, cwdLabels }) => computeUsageHistory(days, cwdLabels),
+	handler: ({ days, cwdLabels, providerHome }) =>
+		computeUsageHistory(days, cwdLabels, { providerHome }),
 });
 
 export const leaderboardPayloadTask = defineWorkerTask<

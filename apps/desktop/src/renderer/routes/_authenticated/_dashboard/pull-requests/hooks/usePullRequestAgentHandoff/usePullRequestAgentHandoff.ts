@@ -49,7 +49,7 @@ export function usePullRequestAgentHandoff(
 	};
 	useQuery({ ...linkedWorkspaceQuery, enabled: target !== null });
 	const { submit: submitWorkspaceCreate } = useWorkspaceCreates();
-	const resolveOpenAsChat = useResolveOpenAsChat();
+	const resolveOpenAsChat = useResolveOpenAsChat(target?.hostUrl ?? null);
 
 	const mutation = useMutation({
 		mutationFn: async (prompt: string) => {

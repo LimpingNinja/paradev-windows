@@ -71,6 +71,8 @@ test("stopped-session replacement preserves unsent text without flushing on tran
 		respondToUsageLimit: async () => {},
 		setMode: async () => {},
 		setConfigOption: async () => {},
+		resumeRecovered: async () => "unsupported",
+		discardRecoveryOperation: async () => "unsupported",
 		subscribe: (options) => {
 			connections.set(sessionId, (status) => options.onStatusChange?.(status));
 			queueMicrotask(() => options.onStatusChange?.("open"));

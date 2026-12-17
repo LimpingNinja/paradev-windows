@@ -644,8 +644,19 @@ describe("chat commands", () => {
 			harnesses: new Map([
 				[
 					FAKE_HARNESS,
-					() =>
+					({ resume }) =>
 						new CuttingHarness({
+							start: resume
+								? [
+										{
+											kind: "session",
+											session: {
+												status: "idle",
+												harnessSessionId: resume.harnessSessionId,
+											},
+										},
+									]
+								: [],
 							turns: [reply("t1", "msg_1"), reply("t2", "msg_2")],
 						}),
 				],
@@ -684,6 +695,7 @@ describe("chat commands", () => {
 		expect(resumes.at(-1)).toEqual({
 			harnessSessionId: "agent-forked",
 			quiet: true,
+			strict: true,
 		});
 		await waitFor(() => sent.length === 3);
 		expect(sent.at(-1)).toEqual([{ type: "text", text: "second, edited" }]);
@@ -830,7 +842,7 @@ describe("chat commands", () => {
 			harnesses: new Map([
 				[
 					FAKE_HARNESS,
-					() =>
+					({ resume }) =>
 						new (class extends FakeHarness {
 							async fork() {
 								statusesAtFork.push(runtime.sessions.get(sourceId)?.status);
@@ -840,7 +852,14 @@ describe("chat commands", () => {
 							...SCRIPT,
 							start: [
 								{ kind: "session", session: { modeId: "default" } },
-								{ kind: "session", session: { status: "idle" }, delayMs: 20 },
+								{
+									kind: "session",
+									session: {
+										status: "idle",
+										harnessSessionId: resume?.harnessSessionId,
+									},
+									delayMs: 20,
+								},
 							],
 						}),
 				],

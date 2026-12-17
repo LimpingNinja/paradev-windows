@@ -1,7 +1,7 @@
-import { acpHarnessForPreset } from "@superset/chat/core";
 import { useTerminalAgentBinding } from "renderer/hooks/host-service/useTerminalAgentBindings";
 import { useWorkspaceHostUrl } from "renderer/hooks/host-service/useWorkspaceHostUrl";
 import { useAgentConfigs } from "renderer/hooks/useAgentConfigs";
+import { useChatProviders } from "renderer/hooks/useChatProviders";
 import type { ChatPaneData, TerminalPaneData } from "../../../../types";
 import type { SurfaceForkSource } from "../useSurfaceFork";
 
@@ -19,13 +19,18 @@ export function useSurfaceForkSource(
 	const binding = useTerminalAgentBinding(workspaceId, pane.data.terminalId);
 	const hostUrl = useWorkspaceHostUrl(workspaceId);
 	const { data: configs = [] } = useAgentConfigs(hostUrl);
+	const { byPreset } = useChatProviders(hostUrl);
 
 	if (pane.kind === "chat") {
 		const { agent } = pane.data;
 		if (!agent?.sessionId) return null;
-		const config = configs.find(
-			(entry) => entry.presetId === agent.id && entry.forkArgs?.length,
-		);
+		const config =
+			configs.find(
+				(entry) => entry.id === agent.configId && entry.forkArgs?.length,
+			) ??
+			configs.find(
+				(entry) => entry.presetId === agent.id && entry.forkArgs?.length,
+			);
 		if (!config) return null;
 		return {
 			into: "cli",
@@ -38,7 +43,7 @@ export function useSurfaceForkSource(
 		!binding?.agentSessionId ||
 		binding.endedAt ||
 		LOCKED_WHILE_CLI_RUNS.has(binding.agentId) ||
-		!acpHarnessForPreset(binding.agentId)
+		!byPreset(binding.agentId)?.harness
 	) {
 		return null;
 	}

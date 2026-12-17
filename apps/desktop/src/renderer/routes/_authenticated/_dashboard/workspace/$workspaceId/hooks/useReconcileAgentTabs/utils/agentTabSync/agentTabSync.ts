@@ -1,4 +1,4 @@
-import { presetForAcpHarness } from "@superset/chat/core";
+import { presetForAnyHarness } from "@superset/chat/core";
 import type { WorkspaceState, WorkspaceStore } from "@superset/panes";
 import { getTerminalBackgroundMarkerIdsKey } from "renderer/lib/terminal/terminal-background-intents";
 import type { StoreApi } from "zustand/vanilla";
@@ -38,6 +38,8 @@ type HostAnswer =
 export interface AgentTabSync {
 	openedEmpty: boolean | null;
 	host: HostAnswer;
+	/** Set by the hook from the workspace host's provider snapshot. */
+	presetFor: (harness: string) => string;
 }
 
 export interface HostLists {
@@ -53,7 +55,13 @@ interface ReadArgs<T> {
 }
 
 export function createAgentTabSync(): AgentTabSync {
-	return { openedEmpty: null, host: { kind: "awaited" } };
+	return {
+		openedEmpty: null,
+		host: { kind: "awaited" },
+		// A journal whose provider is gone still gets its tab back, named by
+		// its harness until the host's snapshot can name it properly.
+		presetFor: (harness) => presetForAnyHarness(harness) ?? harness,
+	};
 }
 
 export async function showStoredChats(
@@ -69,7 +77,10 @@ export async function showStoredChats(
 	}
 	apply(
 		stores,
-		reconcileAgentTabs({ ...baseInput(stores, workspaceId, true), chats }),
+		reconcileAgentTabs({
+			...baseInput(sync, stores, workspaceId, true),
+			chats,
+		}),
 	);
 	sync.host = {
 		kind: "showedStored",
@@ -90,7 +101,7 @@ export async function syncWithHost<Lists extends HostLists>(
 	const stored =
 		sync.host.kind === "showedStored" ? sync.host.sessionIds : null;
 	const result = reconcileAgentTabs({
-		...baseInput(stores, workspaceId, sync.openedEmpty === true),
+		...baseInput(sync, stores, workspaceId, sync.openedEmpty === true),
 		chats,
 		terminals,
 		...(chats && stored?.size ? { shownFromStoredChats: stored } : {}),
@@ -113,6 +124,7 @@ function noteWorkspaceOpened(
 }
 
 function baseInput(
+	sync: AgentTabSync,
 	stores: WorkspacePaneStores,
 	workspaceId: string,
 	openedEmpty: boolean,
@@ -120,7 +132,7 @@ function baseInput(
 	return {
 		main: layoutOf(stores.main),
 		linked: stores.linked.map(layoutOf),
-		presetFor: presetForAcpHarness,
+		presetFor: sync.presetFor,
 		hiding: hidingIn(workspaceId),
 		openedEmpty,
 	};

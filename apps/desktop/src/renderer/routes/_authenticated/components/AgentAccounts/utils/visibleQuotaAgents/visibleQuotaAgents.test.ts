@@ -42,6 +42,19 @@ describe("visibleQuotaAgents", () => {
 		]);
 	});
 
+	it("shows unknown providers once they have a login, after known agents", () => {
+		expect(visibleQuotaAgents([{ agent: "acme" }])).toEqual([
+			"claude",
+			"codex",
+			"acme",
+		]);
+		expect(visibleQuotaAgents([{ agent: "acme" }], ["acme", "muse"])).toEqual([
+			"claude",
+			"codex",
+			"acme",
+		]);
+	});
+
 	it("orders every section by display order, not by account order", () => {
 		expect(
 			visibleQuotaAgents([

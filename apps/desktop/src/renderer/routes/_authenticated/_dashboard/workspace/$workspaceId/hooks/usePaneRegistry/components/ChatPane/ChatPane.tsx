@@ -1,4 +1,4 @@
-import type { RendererContext } from "@superset/panes";
+import type { RendererContext, WorkspaceStore } from "@superset/panes";
 import { useCallback, useMemo, useRef } from "react";
 import { LinkHoverHint } from "renderer/lib/clickPolicy";
 import type { OpenReviewDiff } from "renderer/routes/_authenticated/_dashboard/workspace/$workspaceId/hooks/useReviewCommentNavigation";
@@ -14,6 +14,13 @@ import {
 	isCloudLaunchHeld,
 	releaseCloudLaunch,
 } from "renderer/stores/workspace-creates/pendingCloudLaunch";
+import type { StoreApi } from "zustand/vanilla";
+import { focusChatSession } from "../../../../utils/focusChatSession";
+import { focusLinkedParent } from "../../../../utils/focusLinkedParent";
+import {
+	type LinkedSubagent,
+	linkedPresetId,
+} from "../../components/ChatSession/utils/linkedSubagents";
 import { useLinkClickHint } from "../../hooks/useLinkClickHint";
 import { chatDraftKey } from "../../utils/chatDraftKey";
 import { openChatHistory } from "../../utils/chatHistoryOpen";
@@ -22,6 +29,7 @@ import { hasComposerDraft } from "../ChatSession/components/Composer/hooks/useCo
 import type { OpenDiff } from "../ChatSession/providers/ChatPaneActionsProvider";
 import { AcpChatPane } from "./components/AcpChatPane";
 import { AgentChatPane } from "./components/AgentChatPane";
+import { LinkedParentBreadcrumb } from "./components/LinkedParentBreadcrumb";
 import { useOpenChatLink } from "./hooks/useOpenChatLink";
 import { useOpenChatPage } from "./hooks/useOpenChatPage";
 import {
@@ -37,12 +45,15 @@ export function ChatPane({
 	onOpenFile,
 	onRevealPath,
 	workspaceId,
+	linkedStores,
 }: {
 	ctx: RendererContext<PaneViewerData>;
 	workspaceId: string;
 	onOpenDiff: OpenReviewDiff;
 	onOpenFile: OpenFile;
 	onRevealPath: (path: string, options?: { isDirectory?: boolean }) => void;
+	/** Pane stores beside this one, where the parent or child chat may already be open. */
+	linkedStores?: readonly StoreApi<WorkspaceStore<PaneViewerData>>[];
 }) {
 	const data = ctx.pane.data as ChatPaneData;
 	const openPage = useOpenChatPage(ctx.store);
@@ -70,6 +81,8 @@ export function ChatPane({
 		[onOpenDiff],
 	);
 	const agentId = data.agent?.id;
+	const agentConfigId = data.agent?.configId;
+	const agentHarness = data.agent?.harness;
 	const store = ctx.store;
 	const onNewChat = useCallback(
 		(label: string | undefined) => {
@@ -81,15 +94,84 @@ export function ChatPane({
 						data: {
 							terminalId: crypto.randomUUID(),
 							sessionId: null,
-							agent: { id: agentId },
+							agent: {
+								id: agentId,
+								...(agentConfigId ? { configId: agentConfigId } : {}),
+								...(agentHarness ? { harness: agentHarness } : {}),
+							},
 							...(label ? { chatTitle: label } : {}),
 						} satisfies ChatPaneData,
 					},
 				],
 			});
 		},
-		[agentId, store],
+		[agentId, agentConfigId, agentHarness, store],
 	);
+	const parentTitle = data.chatTitle ?? "";
+	const parentPresetId = data.agent?.id;
+	const parentConfigId = data.agent?.configId;
+	const paneStores = useMemo(
+		() => [store, ...(linkedStores ?? [])],
+		[store, linkedStores],
+	);
+	const onOpenLinkedSubagent = useCallback(
+		(child: LinkedSubagent) => {
+			focusChatSession({
+				store,
+				linkedStores,
+				session: {
+					sessionId: child.childSessionId,
+					// `agent` may be a config UUID; only the preset names the pane.
+					presetId: linkedPresetId(child),
+					...(child.agentConfigId
+						? { agentConfigId: child.agentConfigId }
+						: {}),
+					title: child.title || undefined,
+					linkedParent: {
+						sessionId: child.parentSessionId,
+						title: parentTitle,
+						itemId: child.parentItemId,
+						...(parentPresetId ? { presetId: parentPresetId } : {}),
+						...(parentConfigId ? { agentConfigId: parentConfigId } : {}),
+					},
+				},
+			});
+		},
+		[store, linkedStores, parentTitle, parentPresetId, parentConfigId],
+	);
+	const linkedParent = data.linkedParent;
+	const onOpenLinkedParent = useCallback(() => {
+		if (!linkedParent) return;
+		if (focusLinkedParent(paneStores, linkedParent.sessionId)) return;
+		focusChatSession({
+			store,
+			linkedStores,
+			session: {
+				sessionId: linkedParent.sessionId,
+				presetId: linkedParent.presetId ?? parentPresetId ?? "",
+				...((linkedParent.agentConfigId ?? parentConfigId)
+					? {
+							agentConfigId: linkedParent.agentConfigId ?? parentConfigId,
+						}
+					: {}),
+				title: linkedParent.title || undefined,
+			},
+		});
+	}, [
+		linkedParent,
+		paneStores,
+		store,
+		linkedStores,
+		parentPresetId,
+		parentConfigId,
+	]);
+	const breadcrumb = linkedParent ? (
+		<LinkedParentBreadcrumb
+			childTitle={data.chatTitle ?? ""}
+			onBack={onOpenLinkedParent}
+			parentTitle={linkedParent.title}
+		/>
+	) : null;
 	const { pendingPrompt, pendingAttachments, queuedPrompts } = data;
 	const pendingPrompts = useMemo(
 		() =>
@@ -145,6 +227,7 @@ export function ChatPane({
 
 	return (
 		<>
+			{breadcrumb}
 			<AcpChatPane
 				key={`${data.draftId ?? data.terminalId}:${data.agent?.id}`}
 				agent={data.agent}
@@ -204,7 +287,15 @@ export function ChatPane({
 					latest.current = next;
 					ctx.actions.updateData(next);
 				}}
-				onSwitchAgent={({ presetId, label, model, modeId, handoffPrompt }) => {
+				onSwitchAgent={({
+					presetId,
+					configId,
+					harness,
+					label,
+					model,
+					modeId,
+					handoffPrompt,
+				}) => {
 					if (ctx.pane.titleOverride) {
 						ctx.store.getState().setPaneTitleOverride({
 							tabId: ctx.tab.id,
@@ -214,7 +305,11 @@ export function ChatPane({
 					}
 					ctx.actions.updateData(
 						restartedChatPaneData(data, {
-							agent: { id: presetId },
+							agent: {
+								id: presetId,
+								...(configId ? { configId } : {}),
+								...(harness ? { harness } : {}),
+							},
 							chatTitle: label,
 							...(model ? { chatModelId: model.id } : {}),
 							...(modeId ? { chatModeId: modeId } : {}),
@@ -222,7 +317,15 @@ export function ChatPane({
 						}),
 					);
 				}}
-				onOpenAgentChat={({ presetId, label, model, modeId, handoffPrompt }) =>
+				onOpenAgentChat={({
+					presetId,
+					configId,
+					harness,
+					label,
+					model,
+					modeId,
+					handoffPrompt,
+				}) =>
 					ctx.store.getState().addTab({
 						panes: [
 							{
@@ -230,7 +333,11 @@ export function ChatPane({
 								data: {
 									terminalId: crypto.randomUUID(),
 									sessionId: null,
-									agent: { id: presetId },
+									agent: {
+										id: presetId,
+										...(configId ? { configId } : {}),
+										...(harness ? { harness } : {}),
+									},
 									chatTitle: label,
 									...(model ? { chatModelId: model.id } : {}),
 									...(modeId ? { chatModeId: modeId } : {}),
@@ -258,7 +365,15 @@ export function ChatPane({
 						latest.current;
 					ctx.actions.updateData(
 						restartedChatPaneData(latest.current, {
-							...(agent ? { agent: { id: agent.id } } : {}),
+							...(agent
+								? {
+										agent: {
+											id: agent.id,
+											...(agent.configId ? { configId: agent.configId } : {}),
+											...(agent.harness ? { harness: agent.harness } : {}),
+										},
+									}
+								: {}),
 							...(chatModelId ? { chatModelId } : {}),
 							...(chatEffortId ? { chatEffortId } : {}),
 							...(chatModeId ? { chatModeId } : {}),
@@ -290,6 +405,7 @@ export function ChatPane({
 				getOpenFilePaths={getOpenFilePaths}
 				onOpenHistory={onOpenHistory}
 				onNewChat={agentId ? onNewChat : undefined}
+				onOpenLinkedSubagent={onOpenLinkedSubagent}
 				sessionId={data.sessionId}
 				terminalId={data.terminalId}
 				workspaceId={workspaceId}

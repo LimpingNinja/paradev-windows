@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { claudeProjectDirName } from "@superset/agent-setup/claude-project-links";
 import type { AgentModelCatalog } from "@superset/shared/agent-models";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import type { HostDb } from "../../../db";
 import * as schema from "../../../db/schema";
+import type { DescriptorWithTerminal } from "../../../model-catalog/provider-models";
 import { recordTerminalCatalog } from "../../../model-catalog/reported";
 import { TerminalAgentStore } from "../../../terminal-agents";
 import type { HostServiceContext } from "../../../types";
@@ -27,8 +29,10 @@ import {
 	buildTerminalAgentLaunch,
 	chatContinuationTarget,
 	chatLaunchTarget,
+	chatPresetForHarness,
 	continuationTarget,
 	continueAgent,
+	storedChatConfig,
 	validateAgentEffortSelection,
 	validateAgentForkSelection,
 	validateAgentLaunchOptions,
@@ -90,6 +94,47 @@ describe("buildAgentCommandString", () => {
 			),
 		).toBe(
 			"claude --dangerously-skip-permissions --model sonnet 'do the thing'",
+		);
+	});
+
+	it("replaces every saved occurrence of an overridden long flag in either syntax", () => {
+		const config = {
+			...argvConfig,
+			args: [
+				"--model",
+				"old model",
+				"--mode=old",
+				"--model=older",
+				"--profile",
+				"work account",
+				"--model-cache=keep",
+			],
+		};
+		expect(
+			buildAgentCommandString(config, "", ["--model=new", "--mode", "smart"]),
+		).toBe(
+			"claude --profile 'work account' --model-cache=keep --model=new --mode smart",
+		);
+	});
+
+	it("keeps unrelated positional args and flags after the end of options", () => {
+		const config = {
+			...argvConfig,
+			args: ["--quiet", "action", "--model", "old", "--", "--model", "literal"],
+		};
+		expect(
+			buildAgentCommandString(config, "-prompt", ["--quiet", "--model", "new"]),
+		).toBe("claude action --quiet --model new -- --model literal -prompt");
+	});
+
+	it("keeps a saved executable literal when all its saved flags are replaced", () => {
+		const config = {
+			...argvConfig,
+			command: "agent|name",
+			args: ["--model=old"],
+		};
+		expect(buildAgentCommandString(config, "", ["--model=new"])).toBe(
+			"'agent|name' --model=new",
 		);
 	});
 
@@ -673,6 +718,230 @@ describe("buildTerminalAgentLaunch", () => {
 	});
 });
 
+describe("provider terminal launches", () => {
+	const providerConfigId = "00000000-0000-0000-0000-0000000000f1";
+	const providers: DescriptorWithTerminal[] = [
+		{
+			id: "fixture.studio",
+			harness: "fixture-studio",
+			label: "Fixture Studio",
+			version: "1.0.0",
+			description: "",
+			publisher: "fixture",
+			capabilities: ["chat", "terminal", "models"],
+			access: ["workspace"],
+			binary: "fixture-agent",
+			models: [
+				{ id: "fixture-1", label: "Fixture One" },
+				{ id: "lead-medium-partner-medium", label: "Paired" },
+			],
+			efforts: [
+				{ id: "brief", label: "Brief" },
+				{ id: "deep", label: "Deep" },
+			],
+			source: "installed",
+			state: "ready",
+			digest: "fixture-digest",
+			terminal: {
+				args: [],
+				modelFlag: "--fixture-model",
+				effortFlag: "--thinking",
+				modeFlag: "--access",
+				modes: [
+					{ id: "ask", label: "Ask" },
+					{ id: "full", label: "Full access", value: "unrestricted" },
+				],
+			},
+		},
+	];
+
+	function seedProviderConfig(db: ReturnType<typeof createTestDb>) {
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: providerConfigId,
+				presetId: "fixture.studio",
+				label: "Fixture Studio",
+				command: "fixture-agent",
+				argsJson: JSON.stringify(["--access", "ask"]),
+				promptTransport: "argv",
+				promptArgsJson: "[]",
+				resumeArgsJson: "[]",
+				forkArgsJson: "[]",
+				envJson: "{}",
+				displayOrder: 0,
+			})
+			.run();
+	}
+
+	it("carries provider model, effort, and permission mode overrides", () => {
+		const db = createTestDb();
+		seedProviderConfig(db);
+		const launch = buildTerminalAgentLaunch(
+			db,
+			{
+				workspaceId: "workspace",
+				agent: "fixture.studio",
+				prompt: "p",
+				model: "fixture-1",
+				effort: "deep",
+				mode: "full",
+			},
+			providers,
+		);
+		expect(launch.fullCommand).toBe(
+			"fixture-agent --fixture-model fixture-1 --thinking deep --access unrestricted p",
+		);
+	});
+
+	it("passes a live-discovered unlisted model to a models-capable provider", () => {
+		const db = createTestDb();
+		seedProviderConfig(db);
+		const launch = buildTerminalAgentLaunch(
+			db,
+			{
+				workspaceId: "workspace",
+				agent: "fixture.studio",
+				prompt: "p",
+				model: "fixture-live-2",
+			},
+			providers,
+		);
+		expect(launch.fullCommand).toContain("--fixture-model fixture-live-2");
+	});
+
+	it("preflights provider overrides and rejects unknown values", () => {
+		const db = createTestDb();
+		seedProviderConfig(db);
+		expect(() =>
+			validateAgentLaunchOptions(
+				db,
+				{ agent: "fixture.studio", model: "fixture-1", effort: "deep", mode: "full" },
+				providers,
+			),
+		).not.toThrow();
+		expect(() =>
+			buildTerminalAgentLaunch(
+				db,
+				{
+					workspaceId: "workspace",
+					agent: "fixture.studio",
+					prompt: "p",
+					model: "bad id",
+				},
+				providers,
+			),
+		).toThrow(/Unsupported model/);
+		expect(() =>
+			buildTerminalAgentLaunch(
+				db,
+				{
+					workspaceId: "workspace",
+					agent: "fixture.studio",
+					prompt: "p",
+					model: "fixture-1",
+					effort: "bogus",
+				},
+				providers,
+			),
+		).toThrow(/Unsupported reasoning effort "bogus"/);
+		expect(() =>
+			buildTerminalAgentLaunch(
+				db,
+				{
+					workspaceId: "workspace",
+					agent: "fixture.studio",
+					prompt: "p",
+					mode: "yolo",
+				},
+				providers,
+			),
+		).toThrow(/Unsupported launch mode "yolo"/);
+	});
+
+	it("sends the exact reported paired model id for an effort", () => {
+		const db = createTestDb();
+		seedProviderConfig(db);
+		const pairedProviders = providers.map((provider) => ({
+			...provider,
+			terminal: { args: [], modelFlag: "--fixture-model", effortFlag: null },
+		}));
+		recordTerminalCatalog(db, providerConfigId, {
+			availability: "reported",
+			models: [
+				{
+					id: "lead-medium-partner-medium",
+					label: "Paired",
+					efforts: [
+						{
+							id: "deep",
+							label: "Deep",
+							model: "lead-deep-partner-medium",
+						},
+					],
+				},
+			],
+		});
+		const launch = buildTerminalAgentLaunch(
+			db,
+			{
+				workspaceId: "workspace",
+				agent: "fixture.studio",
+				prompt: "p",
+				model: "lead-medium-partner-medium",
+				effort: "deep",
+			},
+			pairedProviders,
+		);
+		expect(launch.fullCommand).toContain(
+			"--fixture-model lead-deep-partner-medium",
+		);
+		expect(launch.fullCommand).not.toContain("--thinking");
+	});
+
+	it("rejects an effort the terminal launch cannot encode", () => {
+		const db = createTestDb();
+		seedProviderConfig(db);
+		const pairedProviders = providers.map((provider) => ({
+			...provider,
+			terminal: { args: [], modelFlag: "--fixture-model", effortFlag: null },
+		}));
+		expect(() =>
+			buildTerminalAgentLaunch(
+				db,
+				{
+					workspaceId: "workspace",
+					agent: "fixture.studio",
+					prompt: "p",
+					model: "lead-medium-partner-medium",
+					effort: "deep",
+				},
+				pairedProviders,
+			),
+		).toThrow(/does not support a reasoning effort override/);
+	});
+
+	it("gives a chat-only provider no terminal model override", () => {
+		const db = createTestDb();
+		seedProviderConfig(db);
+		const chatOnly = providers.map((provider) => ({
+			...provider,
+			capabilities: ["chat", "models"] as DescriptorWithTerminal["capabilities"],
+		}));
+		expect(() =>
+			buildTerminalAgentLaunch(
+				db,
+				{
+					workspaceId: "workspace",
+					agent: "fixture.studio",
+					prompt: "p",
+					model: "fixture-1",
+				},
+				chatOnly,
+			),
+		).toThrow(/does not support a model override/);
+	});
+});
+
 describe("buildTerminalAgentLaunch default account env", () => {
 	// tmpdir always exists, which is all resolveDefaultAccountEnv checks.
 	const existingDir = tmpdir();
@@ -781,6 +1050,42 @@ describe("buildTerminalAgentLaunch default account env", () => {
 			prompt: "hi",
 		});
 		expect(launch.fullCommand).toBe("amp hi");
+	});
+
+	it("scopes the Codex default to Codex and preserves its saved profile and config overrides", () => {
+		const db = createTestDb();
+		setDefaultAccountSelection(db, "claude", existingDir);
+		setDefaultAccountSelection(db, "codex", supersetHome);
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: "00000000-0000-0000-0000-00000000000e",
+				presetId: "codex",
+				label: "Codex",
+				command: "codex",
+				argsJson: JSON.stringify([
+					"--model=old",
+					"--profile",
+					"work",
+					"-c",
+					"sandbox_mode=read-only",
+				]),
+				promptTransport: "argv",
+				promptArgsJson: "[]",
+				envJson: "{}",
+				displayOrder: 0,
+			})
+			.run();
+		const launch = buildTerminalAgentLaunch(db, {
+			workspaceId: "11111111-1111-1111-1111-111111111111",
+			agent: "codex",
+			prompt: "hi",
+			model: "gpt-6-astra",
+			effort: "high",
+		});
+		expect(launch.fullCommand).not.toContain("CLAUDE_CONFIG_DIR");
+		expect(launch.fullCommand).toContain(
+			` CODEX_HOME='${supersetHome}' SUPERSET_DEFAULT_CODEX_HOME='${supersetHome}' codex --profile work -c sandbox_mode=read-only --model gpt-6-astra -c model_reasoning_effort=high hi`,
+		);
 	});
 
 	it("clearing the default (null) restores the system login", () => {
@@ -1003,6 +1308,53 @@ describe("validateAgentLaunchOptions", () => {
 		).toThrow('Unsupported launch mode "review" for Claude');
 	});
 
+	it("does not reject a live-discovered model absent from the provider manifest", () => {
+		const db = createTestDb();
+		db.insert(schema.hostAgentConfigs)
+			.values({
+				id: "00000000-0000-0000-0000-0000000000f1",
+				presetId: "muse",
+				label: "Muse Code",
+				command: "muse",
+				argsJson: "[]",
+				promptTransport: "argv",
+				promptArgsJson: "[]",
+				envJson: "{}",
+				displayOrder: 0,
+			})
+			.run();
+		const providers: ProviderDescriptor[] = [
+			{
+				id: "muse",
+				harness: "muse-msp",
+				label: "Muse Code",
+				version: "1.0.0",
+				description: "",
+				publisher: "paradev",
+				capabilities: ["chat", "models"],
+				access: [],
+				binary: "muse",
+				source: "installed",
+				state: "ready",
+				digest: "digest-1",
+				models: [{ id: "muse-wonder-1.0", label: "Muse Wonder 1.0" }],
+				efforts: [{ id: "high", label: "High" }],
+			},
+		];
+		expect(() =>
+			validateAgentLaunchOptions(
+				db,
+				{
+					agent: "muse",
+					model: "muse-wonder-2.0-live",
+					effort: "xhigh",
+					surface: "chat",
+				},
+				providers,
+			),
+		).not.toThrow();
+	});
+
 	it("keeps rejecting a chat mode on a terminal launch", () => {
 		const db = createTestDb();
 		seedClaude(db);
@@ -1084,6 +1436,32 @@ describe("validateChatLaunchOptions", () => {
 		await expect(check({ model: "default", effort: "ultra" })).rejects.toThrow(
 			'Unsupported reasoning effort "ultra" for Claude.',
 		);
+	});
+
+	it("accepts a live-reported model and checks its own reported efforts", async () => {
+		const live: AgentModelCatalog = {
+			availability: "reported",
+			models: [
+				{
+					id: "muse-wonder-2.0-live",
+					label: "Muse Wonder 2.0",
+					efforts: [{ id: "xhigh", label: "xHigh" }],
+				},
+			],
+			defaultModel: { id: "opus", label: "Opus" },
+			defaultEfforts: [{ id: "low", label: "Low" }],
+		};
+		await expect(
+			check({ model: "muse-wonder-2.0-live", effort: "xhigh" }, live),
+		).resolves.toBeUndefined();
+		await expect(
+			check({ model: "muse-wonder-2.0-live", effort: "low" }, live),
+		).rejects.toThrow(
+			'Unsupported reasoning effort "low" for Claude with model muse-wonder-2.0-live. Choose one of: xhigh.',
+		);
+		await expect(
+			check({ model: "muse-wonder-9.9", effort: "xhigh" }, live),
+		).rejects.toThrow('Unsupported model "muse-wonder-9.9" for Claude.');
 	});
 
 	it("skips a terminal launch and a catalog the chat did not report", async () => {
@@ -1416,6 +1794,116 @@ describe("continuationTarget", () => {
 			chatLaunchTarget(db, { ...launch, surface: "chat", effort: "high" }),
 		).toEqual(claudeChat);
 		expect(chatLaunchTarget(db, launch)).toBeNull();
+	});
+
+	it("chats as a dynamic provider only through its explicit preset binding", () => {
+		const db = createTestDb();
+		const providers: ProviderDescriptor[] = [
+			{
+				id: "example.studio",
+				harness: "example-studio",
+				label: "Example Studio",
+				version: "1.0.0",
+				description: "",
+				publisher: "example",
+				capabilities: ["chat"],
+				access: [],
+				binary: "studio",
+				source: "installed",
+				state: "ready",
+				digest: "digest-1",
+				startModes: {
+					modes: [{ id: "ask", label: "Ask" }],
+					defaultModeId: "ask",
+				},
+			},
+		];
+		const seed = (id: string, presetId: string, command: string, order: number) =>
+			db
+				.insert(schema.hostAgentConfigs)
+				.values({
+					id,
+					presetId,
+					label: "Studio",
+					command,
+					argsJson: "[]",
+					promptTransport: "argv",
+					promptArgsJson: "[]",
+					envJson: "{}",
+					displayOrder: order,
+				})
+				.run();
+		seed("00000000-0000-0000-0000-0000000000d1", "example.studio", "studio", 1);
+		seed("00000000-0000-0000-0000-0000000000d2", "custom", "studio", 2);
+		const launch = { workspaceId, prompt: "", surface: "chat" as const };
+
+		expect(
+			chatLaunchTarget(
+				db,
+				{ ...launch, agent: "00000000-0000-0000-0000-0000000000d1", mode: "ask" },
+				providers,
+			),
+		).toEqual({
+			harness: "example-studio",
+			label: "Studio",
+			agentConfigId: "00000000-0000-0000-0000-0000000000d1",
+			attachments: [],
+		});
+		expect(
+			chatLaunchTarget(
+				db,
+				{ ...launch, agent: "example.studio" },
+				providers,
+			)?.agentConfigId,
+		).toBe("00000000-0000-0000-0000-0000000000d1");
+		expect(
+			chatLaunchTarget(
+				db,
+				{ ...launch, agent: "00000000-0000-0000-0000-0000000000d2" },
+				providers,
+			),
+		).toBeNull();
+		expect(
+			chatLaunchTarget(
+				db,
+				{ ...launch, agent: "example.studio" },
+				providers.map((p) => ({ ...p, state: "disabled" as const })),
+			),
+		).toBeNull();
+		expect(() =>
+			chatLaunchTarget(
+				db,
+				{ ...launch, agent: "example.studio", mode: "yolo" },
+				providers,
+			),
+		).toThrow("Unsupported launch mode");
+		expect(chatPresetForHarness(db, "example-studio", providers)).toBe(
+			"example.studio",
+		);
+		expect(
+			chatPresetForHarness(
+				db,
+				"example-studio",
+				providers.map((p) => ({ ...p, state: "unavailable" as const })),
+			),
+		).toBe("example.studio");
+		expect(
+			storedChatConfig(
+				db,
+				{
+					harness: "example-studio",
+					agentConfigId: "00000000-0000-0000-0000-0000000000d1",
+				},
+				providers.map((p) => ({ ...p, state: "unavailable" as const })),
+			).keeps,
+		).toBe(true);
+		expect(() =>
+			validateAgentLaunchOptions(
+				db,
+				{ agent: "00000000-0000-0000-0000-0000000000d2", surface: "chat" },
+				providers,
+			),
+		).toThrow("No terminal was launched");
 	});
 
 	it("chats as a custom agent that runs the claude or codex CLI", () => {

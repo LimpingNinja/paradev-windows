@@ -28,6 +28,8 @@ export type CatalogVariant = {
 } & Record<ModelTrait, boolean>;
 
 export type CatalogModel = {
+	facets?: { role: string; value: string }[];
+	supportsImages?: boolean;
 	id: string;
 	label: string;
 	description?: string;

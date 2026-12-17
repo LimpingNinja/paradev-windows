@@ -1,3 +1,4 @@
+import type { ChartConfig } from "@superset/ui/chart";
 import {
 	ChartContainer,
 	ChartTooltip,
@@ -14,14 +15,12 @@ import {
 } from "recharts";
 import type { UsageHistory } from "../../../../hooks/useHostUsageHistory";
 import type { HistoryMetric } from "../../constants";
-import { AGENT_CHART_CONFIG, AGENT_ORDER } from "../../constants";
 import {
 	formatDayLabel,
 	formatTokens,
 	formatUsd,
 } from "../../utils/formatUsage";
-
-type Agent = (typeof AGENT_ORDER)[number];
+import { historySeriesKey } from "../../utils/historyAgents";
 
 /**
  * Layered (NOT stacked) per-agent areas, each measured from zero — a
@@ -32,36 +31,40 @@ type Agent = (typeof AGENT_ORDER)[number];
 export function UsageAreaChart({
 	history,
 	metric,
+	agents,
+	chartConfig,
 	hiddenAgents,
 	selectedDay,
 	onSelectDay,
 }: {
 	history: UsageHistory;
 	metric: HistoryMetric;
-	hiddenAgents: ReadonlySet<Agent>;
+	agents: readonly string[];
+	chartConfig: ChartConfig;
+	hiddenAgents: ReadonlySet<string>;
 	selectedDay: string | null;
 	onSelectDay: (day: string | null) => void;
 }) {
 	const data = useMemo(
 		() =>
 			history.buckets.map((bucket) => {
-				const values: Partial<Record<Agent, number>> = {};
-				for (const agent of AGENT_ORDER) {
-					values[agent] = bucket.agents[agent]?.[metric] ?? 0;
+				const values: Record<string, number> = {};
+				for (const agent of agents) {
+					values[historySeriesKey(agent)] = bucket.agents[agent]?.[metric] ?? 0;
 				}
 				return { day: bucket.day, ...values };
 			}),
-		[history, metric],
+		[history, metric, agents],
 	);
 
 	// Agents with no usage in range draw nothing — nine flat baselines
 	// would read as noise.
 	const presentAgents = useMemo(
 		() =>
-			AGENT_ORDER.filter((agent) =>
+			agents.filter((agent) =>
 				history.buckets.some((bucket) => bucket.agents[agent]),
 			),
-		[history],
+		[history, agents],
 	);
 
 	const formatValue = metric === "usd" ? formatUsd : formatTokens;
@@ -78,7 +81,7 @@ export function UsageAreaChart({
 
 	return (
 		<ChartContainer
-			config={AGENT_CHART_CONFIG}
+			config={chartConfig}
 			className="aspect-auto h-full min-h-36 w-full cursor-pointer"
 		>
 			<AreaChart
@@ -120,11 +123,7 @@ export function UsageAreaChart({
 										style={{ background: item.color }}
 									/>
 									<span className="text-muted-foreground">
-										{
-											AGENT_CHART_CONFIG[
-												name as keyof typeof AGENT_CHART_CONFIG
-											]?.label
-										}
+										{chartConfig[String(name)]?.label ?? String(name)}
 									</span>
 									<span className="ml-auto font-mono tabular-nums">
 										{formatValue(Number(value))}
@@ -144,19 +143,22 @@ export function UsageAreaChart({
 				)}
 				{presentAgents
 					.filter((agent) => !hiddenAgents.has(agent))
-					.map((agent) => (
-						<Area
-							key={agent}
-							dataKey={agent}
-							type="monotone"
-							stroke={`var(--color-${agent})`}
-							fill={`var(--color-${agent})`}
-							strokeWidth={2}
-							fillOpacity={0.12}
-							dot={false}
-							isAnimationActive={false}
-						/>
-					))}
+					.map((agent) => {
+						const seriesKey = historySeriesKey(agent);
+						return (
+							<Area
+								key={agent}
+								dataKey={seriesKey}
+								type="monotone"
+								stroke={`var(--color-${seriesKey})`}
+								fill={`var(--color-${seriesKey})`}
+								strokeWidth={2}
+								fillOpacity={0.12}
+								dot={false}
+								isAnimationActive={false}
+							/>
+						);
+					})}
 			</AreaChart>
 		</ChartContainer>
 	);

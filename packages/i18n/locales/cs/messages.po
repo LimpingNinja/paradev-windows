@@ -140,6 +140,10 @@ msgstr "{0, plural, one {# chat zavřen} few {# chaty zavřeny} many {# chatů z
 msgid "{0, plural, one {# chat could not move. Open it to try again.} other {# chats could not move. Open them to try again.}}"
 msgstr "{0, plural, one {# chat se nepodařilo přesunout. Otevřete ho a zkuste to znovu.} few {# chaty se nepodařilo přesunout. Otevřete je a zkuste to znovu.} many {# chatu se nepodařilo přesunout. Otevřete je a zkuste to znovu.} other {# chatů se nepodařilo přesunout. Otevřete je a zkuste to znovu.}}"
 
+#. placeholder {0}: chats.length
+msgid "{0, plural, one {# chat needs attention} other {# chats need attention}}"
+msgstr "{0, plural, one {# chat vyžaduje pozornost} few {# chaty vyžadují pozornost} many {# chatu vyžaduje pozornost} other {# chatů vyžaduje pozornost}}"
+
 #. placeholder {0}: comments.length
 msgid "{0, plural, one {# comment attached} other {# comments attached}}"
 msgstr "{0, plural, one {# připojený komentář} few {# připojené komentáře} many {# připojeného komentáře} other {# připojených komentářů}}"
@@ -539,9 +543,17 @@ msgstr "{0} běží na host service {1} — tato aplikace potřebuje {2} nebo no
 msgid "{0} is set up on this machine, but not on your account"
 msgstr "{0} je nastaven na tomto počítači, ale ne ve vašem účtu"
 
+#. placeholder {0}: stagedProvider.label
+msgid "{0} is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it. Its quota, model and permission details appear here after install."
+msgstr "{0} je na tomto hostu zatím připraven, ale ještě se nespouští. Schvalte ho v Tržišti chatovacích agentů, aby se nainstaloval. Po instalaci se zde zobrazí podrobnosti o jeho kvótě, modelu a oprávněních."
+
 #. placeholder {0}: dev.name
 msgid "{0} is working on it"
 msgstr "{0} na tom pracuje"
+
+#. placeholder {0}: provider.label
+msgid "{0} isn't available on this host right now"
+msgstr "{0} na tomto hostu právě není k dispozici"
 
 #. placeholder {0}: matches.length - VISIBLE_LIMIT
 msgid "{0} more. Refine your search"
@@ -581,6 +593,10 @@ msgstr "{0} na vlastních účtech, {1} na firemních klíčích, {2} hradí Par
 #. placeholder {0}: plugin.interface.displayName
 msgid "{0} options"
 msgstr "Možnosti {0}"
+
+#. placeholder {0}: preview.minVersion
+msgid "{0} or newer"
+msgstr "{0} nebo novější"
 
 #. placeholder {0}: normalizedProjectIds.length
 msgid "{0} projects"
@@ -1179,6 +1195,9 @@ msgstr "{kindLabel} motiv"
 msgid "{label} access to {pluginName}"
 msgstr "Přístup role {label} k {pluginName}"
 
+msgid "{label} isn't available on this host right now. This chat stays readable, and new messages wait until it is back."
+msgstr "{label} právě není na tomto hostu k dispozici. Tento chat zůstává čitelný a nové zprávy počkají, dokud nebude zpět."
+
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "Využitá kvóta {label}: {summary}. Otevřít nastavení využití"
 
@@ -1630,6 +1649,9 @@ msgstr "{vcpuCount} vCPU · {memory} GB"
 msgid "{vendor} is limiting downloads right now. Wait a minute and try again."
 msgstr "{vendor} teď omezuje stahování. Počkejte minutu a zkuste to znovu."
 
+msgid "{waiting, plural, one {# prompt is saved and waiting.} other {# prompts are saved and waiting.}}"
+msgstr "{waiting, plural, one {# prompt je uložený a čeká.} few {# prompty jsou uložené a čekají.} many {# promptu je uloženo a čeká.} other {# promptů je uloženo a čeká.}}"
+
 msgid "{waiting} Waiting"
 msgstr "Čeká: {waiting}"
 
@@ -2077,8 +2099,14 @@ msgstr "Přístup pro lidi, které přidáte"
 msgid "Access for this person"
 msgstr "Přístup této osoby"
 
+msgid "Access limits what the host passes to the provider. A worker is trusted code on this host, so this is not an operating-system sandbox."
+msgstr "Přístup omezuje, co host předává poskytovateli. Worker je na tomto hostu důvěryhodný kód, takže se nejedná o sandbox operačního systému."
+
 msgid "Access the page debugger backend"
 msgstr "Přistupovat k back-endu ladicího nástroje stránky"
+
+msgid "Access this provider declares"
+msgstr "Přístup, který tento poskytovatel deklaruje"
 
 msgid "Access your email address"
 msgstr "číst vaši e-mailovou adresu"
@@ -2236,9 +2264,6 @@ msgstr "Přidávejte účty, přihlašujte se a nastavte pořadí, které použ�
 msgid "Add address or domain…"
 msgstr "Přidat adresu nebo doménu…"
 
-msgid "Add agent"
-msgstr "Přidat agenta"
-
 msgid "Add agent configs here later when you want to publish them."
 msgstr "Konfigurace agentů sem přidejte později, až je budete chtít zveřejnit."
 
@@ -2275,6 +2300,9 @@ msgstr "Přidat přílohu"
 msgid "Add back"
 msgstr "Přidat zpět"
 
+msgid "Add chat agents to the host that runs your agents. Each install needs your approval on that host."
+msgstr "Přidejte chatovací agenty na host, který spouští vaše agenty. Každá instalace potřebuje vaše schválení na daném hostu."
+
 msgid "Add command"
 msgstr "Přidat příkaz"
 
@@ -2283,6 +2311,9 @@ msgstr "Přidat komentář"
 
 msgid "Add custom audio"
 msgstr "Přidat vlastní zvuk"
+
+msgid "Add custom console agent"
+msgstr "Přidat vlastního konzolového agenta"
 
 msgid "Add description..."
 msgstr "Přidat popis..."
@@ -2345,6 +2376,9 @@ msgstr "Přidat pluginy"
 msgid "Add port"
 msgstr "Přidat port"
 
+msgid "Add preset agent"
+msgstr "Přidat přednastaveného agenta"
+
 msgid "Add project"
 msgstr "Přidat projekt"
 
@@ -2356,6 +2390,9 @@ msgstr "Přidat projekt ze složky..."
 
 msgid "Add prompt e.g. look for crashes in $sentry"
 msgstr "Přidejte prompt, např. hledej pády v $sentry"
+
+msgid "Add providers from a catalog"
+msgstr "Přidat poskytovatele z katalogu"
 
 msgid "Add rate limits to the public API"
 msgstr "Přidej omezení počtu požadavků do veřejného API"
@@ -2442,8 +2479,8 @@ msgstr "Přidat vaše Devs"
 msgid "Add your first project"
 msgstr "Přidejte svůj první projekt"
 
-msgid "Add your own terminal agent to this device."
-msgstr "Přidejte na toto zařízení vlastního terminálového agenta."
+msgid "Add your own custom console agent to this device."
+msgstr "Přidejte na toto zařízení vlastního konzolového agenta."
 
 msgid "Add your repos"
 msgstr "Přidejte své repozitáře"
@@ -3686,6 +3723,9 @@ msgstr "Dostupné v cloudových pracovních prostorech"
 msgid "Available plugins show on each role's Plugins page. Installed plugins are installed for everyone in the role, who can disable but not remove them."
 msgstr "Dostupné pluginy se zobrazí na stránce Pluginy dané role. Nainstalované pluginy se nainstalují všem v roli; mohou je zakázat, ale ne odebrat."
 
+msgid "Available to install"
+msgstr "K dispozici k instalaci"
+
 msgid "Available when the agent is idle."
 msgstr "K dispozici, když agent nepracuje."
 
@@ -3724,6 +3764,9 @@ msgstr "Zpět"
 msgctxt "Android back button"
 msgid "Back"
 msgstr "Zpět"
+
+msgid "Back to {parent}"
+msgstr "Zpět na {parent}"
 
 msgid "Back to {parentTitle}"
 msgstr "Zpět na {parentTitle}"
@@ -4105,8 +4148,14 @@ msgstr "Vytvořili jste plugin? Odešlete ho sem."
 msgid "Built in Paradev"
 msgstr "Vytvořeno v Paradev"
 
+msgid "Built into Paradev. Manage its profile in the agent list."
+msgstr "Součást Paradev. Jeho profil spravujte v seznamu agentů."
+
 msgid "Built to be driven by agents"
 msgstr "Stvořeno k tomu, aby ho řídili agenti"
+
+msgid "Built-in and installed providers will appear here. Your existing agents in the list still work if this host does not offer downloadable providers yet."
+msgstr "Zde se objeví vestavění a nainstalovaní poskytovatelé. Vaši stávající agenti v seznamu dál fungují, pokud tento host zatím nenabízí poskytovatele ke stažení."
 
 msgid "builtin"
 msgstr "vestavěný"
@@ -4390,6 +4439,9 @@ msgstr "Kariéra"
 msgid "Carousel"
 msgstr "Karusel"
 
+msgid "Catalog expires:"
+msgstr "Platnost katalogu končí:"
+
 msgid "Category"
 msgstr "Kategorie"
 
@@ -4525,6 +4577,15 @@ msgstr "Chat"
 
 msgid "Chat ({unreadChats} unread)"
 msgstr "Chat (nepřečtené: {unreadChats})"
+
+msgid "Chat Agent Marketplace"
+msgstr "Tržiště chatovacích agentů"
+
+msgid "Chat Agent Marketplace is not available on this host yet"
+msgstr "Tržiště chatovacích agentů na tomto hostu zatím není dostupné"
+
+msgid "Chat Agents"
+msgstr "Chatovací agenti"
 
 msgid "Chat closed"
 msgstr "Chat zavřen"
@@ -4745,6 +4806,15 @@ msgstr "Vyberte projekt pro hledání v jeho issues"
 
 msgid "Choose a project to search its pull requests"
 msgstr "Vyberte projekt pro hledání v jeho pull requestech"
+
+msgid "Choose a provider pack file from this computer. No network is needed. The host verifies the pack and shows exactly what it would stage, and you still approve its access before it can run."
+msgstr "Vyberte soubor balíčku poskytovatele z tohoto počítače. Síť není potřeba. Host balíček ověří a přesně ukáže, co by připravil, a jeho přístup stále schvalujete vy, než se bude moct spustit."
+
+msgid "Choose a provider pack file whose name ends in .pack.json."
+msgstr "Vyberte soubor balíčku poskytovatele, jehož název končí na .pack.json."
+
+msgid "Choose a provider pack file."
+msgstr "Vyberte soubor balíčku poskytovatele."
 
 msgid "Choose a provider."
 msgstr "Vyberte poskytovatele."
@@ -5801,6 +5871,9 @@ msgstr "Souhlas nebyl udělen. Musí ho schválit administrátor tenantu."
 msgid "Consider alternatives"
 msgstr "Zvaž alternativy"
 
+msgid "Console-only Agents"
+msgstr "Pouze konzoloví agenti"
+
 msgid "Constraints"
 msgstr "Omezení"
 
@@ -5867,6 +5940,7 @@ msgid "Continue update"
 msgstr "Pokračovat v aktualizaci"
 
 #. placeholder {0}: PROVIDER_NAME[provider]
+#. placeholder {0}: other.label
 msgid "Continue with {0}"
 msgstr "Pokračovat přes {0}"
 
@@ -6870,6 +6944,9 @@ msgstr "Nepodařilo se zrušit přípravu souboru"
 msgid "Couldn't update pull request"
 msgstr "Pull request se nepodařilo aktualizovat"
 
+msgid "Couldn't update that setting"
+msgstr "Toto nastavení se nepodařilo aktualizovat"
+
 msgid "Couldn't update the Chat setting"
 msgstr "Nastavení Chat se nepodařilo aktualizovat"
 
@@ -7243,6 +7320,9 @@ msgstr "Aktuální"
 msgid "Current access"
 msgstr "Aktuální přístup"
 
+msgid "Current host"
+msgstr "Aktuální host"
+
 msgid "Current level"
 msgstr "Aktuální úroveň"
 
@@ -7269,9 +7349,6 @@ msgstr "Styl kurzoru"
 
 msgid "Custom"
 msgstr "Vlastní"
-
-msgid "Custom agent…"
-msgstr "Vlastní agent…"
 
 msgid "Custom components beyond the shadcn set"
 msgstr "Vlastní komponenty nad rámec sady shadcn"
@@ -7914,6 +7991,9 @@ msgstr "rozdíl na nové kartě"
 msgid "Diff opens when the workspace wakes up"
 msgstr "Diff se otevře, až se pracovní prostor probudí"
 
+msgid "Digest"
+msgstr "Digest"
+
 msgid "Digital Product Designer"
 msgstr "Designér digitálních produktů"
 
@@ -7937,6 +8017,9 @@ msgstr "Vypnuto"
 
 msgid "Disabled in agent config"
 msgstr "Vypnuto v konfiguraci agenta"
+
+msgid "Disabled on this host. Existing chats stay readable, but new chats cannot start with this provider until you enable it."
+msgstr "Na tomto hostu je vypnutý. Stávající chaty zůstávají čitelné, ale nové chaty s tímto poskytovatelem nelze zahájit, dokud ho nezapnete."
 
 msgid "Disabled toggle"
 msgstr "Vypnutý přepínač"
@@ -7974,6 +8057,9 @@ msgstr "Zahodit změny v souboru „{discardBasename}“?"
 
 msgid "Discard changes?"
 msgstr "Zahodit změny?"
+
+msgid "Discard chat"
+msgstr "Zahodit chat"
 
 msgid "Discard recording"
 msgstr "Zahodit nahrávku"
@@ -8595,8 +8681,14 @@ msgstr "Ukončuje se hovor"
 msgid "Ensure no regression"
 msgstr "Zajisti žádnou regresi"
 
+msgid "Enter a catalog address."
+msgstr "Zadejte adresu katalogu."
+
 msgid "Enter a command."
 msgstr "Zadejte příkaz."
+
+msgid "Enter a complete catalog address, such as https://example.com/catalog.json."
+msgstr "Zadejte úplnou adresu katalogu, například https://example.com/catalog.json."
 
 msgid "Enter a full email address"
 msgstr "Zadejte celou e-mailovou adresu"
@@ -8612,6 +8704,9 @@ msgstr "Zadejte cestu na {hostName}"
 
 msgid "Enter a port from 1 to 65535."
 msgstr "Zadejte port od 1 do 65535."
+
+msgid "Enter a signed HTTPS catalog address to see its verified providers. Inspecting a catalog installs nothing and does not trust its publisher. Staging only downloads a verified package to this host, and you still approve its access before it can run."
+msgstr "Zadejte adresu podepsaného katalogu HTTPS a zobrazí se jeho ověření poskytovatelé. Prohlídka katalogu nic neinstaluje ani nedůvěřuje jeho vydavateli. Příprava (staging) pouze stáhne ověřený balíček na tohoto hosta a jeho přístup stále schvalujete vy, než se bude moct spustit."
 
 msgid "Enter a URL into the search bar above."
 msgstr "Zadejte URL do vyhledávacího pole nahoře."
@@ -9386,6 +9481,9 @@ msgstr "Nepodařilo se aktualizovat logo"
 
 msgid "Failed to update name"
 msgstr "Nepodařilo se aktualizovat jméno"
+
+msgid "Failed to update provider"
+msgstr "Nepodařilo se aktualizovat poskytovatele"
 
 msgid "Failed to update role"
 msgstr "Roli se nepodařilo změnit"
@@ -10755,6 +10853,9 @@ msgstr "Můžu sedět v kavárně s kávou, zatímco práce pokračuje dál."
 msgid "I start my morning walks with an idea, and end with a pull request."
 msgstr "Ranní procházky začínám s nápadem a končím s pull requestem."
 
+msgid "I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Důvěřuji tomuto vydavateli a chápu, že tento poskytovatel spustí kód na tomto hostu s výše uvedeným přístupem."
+
 msgid "I'm #{rank} on the {company} leaderboard with {tokens} tokens of agent usage."
 msgstr "Jsem #{rank} v žebříčku {company} s {tokens} tokeny využití agentů."
 
@@ -10893,6 +10994,9 @@ msgstr "Importovat ze souboru"
 
 msgid "Import from v1"
 msgstr "Import z v1"
+
+msgid "Import provider package"
+msgstr "Importovat balíček poskytovatele"
 
 msgid "Import puts a worktree on a new branch at its current commit, so it can come over. Your files do not change."
 msgstr "Import přepne worktree na novou větev na jeho aktuálním commitu, aby mohl být přenesen. Vaše soubory se nezmění."
@@ -11106,12 +11210,18 @@ msgstr "Postřehy týmu Paradev o paralelních kódovacích agentech a produktiv
 msgid "Inspect branches and run SQL"
 msgstr "Prohlížejte branche a spouštějte SQL"
 
+msgid "Inspect catalog"
+msgstr "Prohlédnout katalog"
+
 msgid "Inspect tables and apply migrations"
 msgstr "Kontrola tabulek a provádění migrací"
 
 #. placeholder {0}: data.targetTitle
 msgid "Inspecting {0}"
 msgstr "Zkoumám {0}"
+
+msgid "Inspecting..."
+msgstr "Prohlíží se..."
 
 msgid "Install"
 msgstr "Nainstalovat"
@@ -11185,6 +11295,10 @@ msgstr "Nainstalujte aktualizaci. Relace poběží dál"
 msgid "Install them in any coding agent:"
 msgstr "Nainstalujte je do libovolného programovacího agenta:"
 
+#. placeholder {0}: version.version
+msgid "Install version {0}"
+msgstr "Nainstalovat verzi {0}"
+
 msgid "Install, authorize, and scope MCP servers across all your workspaces from one place, with centralized OAuth."
 msgstr "Instalujte, autorizujte a omezujte MCP servery napříč všemi pracovními prostory z jednoho místa, s centrálním OAuth."
 
@@ -11215,6 +11329,9 @@ msgstr "Nainstalovali jste ho jinak? Klikněte na Zkontrolovat znovu."
 
 msgid "Installed on {appAccountLogin}"
 msgstr "Nainstalováno na {appAccountLogin}"
+
+msgid "Installed or custom provider profile"
+msgstr "Profil nainstalovaného nebo vlastního poskytovatele"
 
 #. js-lingui-explicit-id
 msgid "serverError.plugins.marketplaceHasInstalls"
@@ -11633,6 +11750,9 @@ msgstr "Počkat dál"
 
 msgid "Keep working"
 msgstr "Pokračovat v práci"
+
+msgid "Keeping chats paused saves their queued prompts, so they can be offered again the next time Paradev opens."
+msgstr "Ponecháním chatů pozastavených uložíte jejich prompty ve frontě, takže je bude možné nabídnout znovu při příštím otevření Paradev."
 
 msgid "Kept the new file because it changed after it was created"
 msgstr "Nový soubor byl zachován, po vytvoření se změnil"
@@ -13001,6 +13121,9 @@ msgstr "Modely"
 msgid "Models used"
 msgstr "Použité modely"
 
+msgid "Models:"
+msgstr "Modely:"
+
 msgid "Moderate reasoning effort"
 msgstr "Střední míra uvažování"
 
@@ -13065,6 +13188,9 @@ msgstr "Další akce"
 #. placeholder {0}: issue.identifier
 msgid "More actions for {0}"
 msgstr "Další akce pro {0}"
+
+msgid "More agent actions"
+msgstr "Další akce agenta"
 
 msgid "More create options"
 msgstr "Další možnosti vytvoření"
@@ -13349,9 +13475,6 @@ msgstr "Nové"
 msgid "New {providerLabel} agents will use {accountLabel}."
 msgstr "Noví agenti {providerLabel} použijí {accountLabel}."
 
-msgid "New agent"
-msgstr "Nový agent"
-
 msgid "New agent launches use your accounts in this order. Drag to change it."
 msgstr "Nově spuštění agenti používají vaše účty v tomto pořadí. Pořadí změníte přetažením."
 
@@ -13584,7 +13707,7 @@ msgstr "Noční audit"
 msgid "No"
 msgstr "Ne"
 
-#. placeholder {0}: QUOTA_AGENT_LABELS[agent]
+#. placeholder {0}: QUOTA_AGENT_LABELS[agent] ?? agent
 msgid "No {0} logins on this host. Sign in and usage appears here."
 msgstr "Na tomto hostu nejsou žádná přihlášení {0}. Přihlaste se a využití se objeví tady."
 
@@ -13631,8 +13754,8 @@ msgstr "Na {0} nejsou nastavení žádní agenti"
 msgid "No agents configured on this machine"
 msgstr "Na tomto počítači nejsou nastavení žádní agenti"
 
-msgid "No agents match \"{q}\"."
-msgstr "Žádný agent neodpovídá „{q}“."
+msgid "No agents match \"{trimmed}\"."
+msgstr "Žádný agent neodpovídá „{trimmed}“."
 
 msgid "No agents yet"
 msgstr "Zatím žádní agenti"
@@ -13688,6 +13811,9 @@ msgstr "V této větvi zatím nejsou žádné změny."
 
 msgid "No changes to display."
 msgstr "Žádné změny k zobrazení."
+
+msgid "No chat agents yet."
+msgstr "Zatím žádní chatovací agenti."
 
 msgid "No chats found"
 msgstr "Nebyly nalezeny žádné chaty"
@@ -13745,6 +13871,9 @@ msgstr "Žádné commity, ze kterých by šel otevřít pull request"
 
 msgid "No comparisons yet."
 msgstr "Zatím žádná srovnání."
+
+msgid "No console agents yet."
+msgstr "Zatím žádní konzoloví agenti."
 
 msgid "No contributors found."
 msgstr "Nenalezeni žádní přispěvatelé."
@@ -13846,6 +13975,9 @@ msgstr "žádná historie"
 msgid "No history yet"
 msgstr "Zatím žádná historie"
 
+msgid "No host connected"
+msgstr "Není připojen žádný host"
+
 msgid "No host is available for this port"
 msgstr "Pro tento port není dostupný žádný host"
 
@@ -13860,6 +13992,9 @@ msgstr "Bez ikony"
 
 msgid "No icons match."
 msgstr "Žádné ikony neodpovídají."
+
+msgid "No install action is available for this provider on this host."
+msgstr "Pro tohoto poskytovatele není na tomto hostu k dispozici žádná instalační akce."
 
 msgid "No installed agent can be opened as a chat"
 msgstr "Žádného nainstalovaného agenta nelze otevřít jako chat"
@@ -14099,8 +14234,17 @@ msgstr "Za posledních 30 dní nebyly smazány žádné projekty."
 msgid "No projects yet."
 msgstr "Zatím žádné projekty."
 
+msgid "No prompts are waiting."
+msgstr "Nečekají žádné prompty."
+
 msgid "No prompts found."
 msgstr "Nenalezeny žádné prompty."
+
+msgid "No providers match \"{query}\"."
+msgstr "Dotazu „{query}“ neodpovídají žádní poskytovatelé."
+
+msgid "No providers on this host yet"
+msgstr "Na tomto hostu zatím nejsou žádní poskytovatelé"
 
 msgid "No public agent configs yet. This route is ready for future agent config listings."
 msgstr "Zatím žádné veřejné konfigurace agentů. Tato adresa je připravená pro budoucí nabídku konfigurací."
@@ -14418,6 +14562,9 @@ msgstr "Bez vaší revize"
 msgid "Not sent"
 msgstr "Neodesláno"
 
+msgid "Not set"
+msgstr "Nenastaveno"
+
 msgid "not set up"
 msgstr "není nastaveno"
 
@@ -14490,6 +14637,12 @@ msgstr "Zatím není co otevřít. Nejdřív pošlete zprávu."
 
 msgid "Nothing was missed"
 msgstr "Nic nebylo zmeškáno"
+
+msgid "Nothing was staged, and its publisher was not trusted."
+msgstr "Nic nebylo připraveno a jeho vydavateli nebyla udělena důvěra."
+
+msgid "Nothing was staged, and this publisher was not trusted."
+msgstr "Nic nebylo připraveno a tomuto vydavateli nebyla udělena důvěra."
 
 msgid "Nothing yet."
 msgstr "Zatím nic."
@@ -14622,6 +14775,9 @@ msgstr "při žádosti o revizi"
 msgid "on the board"
 msgstr "v žebříčku"
 
+msgid "On this host"
+msgstr "Na tomto hostu"
+
 msgid "On this pace"
 msgstr "Tímto tempem"
 
@@ -14702,6 +14858,12 @@ msgstr "Právě online"
 
 msgid "Only {organizationName} admins can invite new people"
 msgstr "Nové lidi mohou zvát jen správci {organizationName}"
+
+msgid "Only a local management user on this host can add providers from a catalog. You can still view the providers below."
+msgstr "Poskytovatele z katalogu může přidat pouze místní správce na tomto hostu. Poskytovatele níže si přesto můžete prohlížet."
+
+msgid "Only a local management user on this host can import a provider package. You can still view the providers below."
+msgstr "Balíček poskytovatele může importovat pouze místní správce na tomto hostu. Poskytovatele níže si přesto můžete prohlížet."
 
 msgid "Only an organization owner can change the plan."
 msgstr "Tarif může změnit jen vlastník organizace."
@@ -14884,6 +15046,9 @@ msgstr "Otevřít {displayName}"
 msgid "Open {filePath}"
 msgstr "Otevřít {filePath}"
 
+msgid "Open {name}"
+msgstr "Otevřít {name}"
+
 msgid "Open {parentLabel}"
 msgstr "Otevřít {parentLabel}"
 
@@ -14952,6 +15117,9 @@ msgstr "Otevřít změny"
 
 msgid "Open Chat"
 msgstr "Otevřít chat"
+
+msgid "Open Chat Agent Marketplace"
+msgstr "Otevřít Tržiště chatovacích agentů"
 
 msgid "Open ChatGPT settings"
 msgstr "Otevřít nastavení ChatGPT"
@@ -15604,6 +15772,9 @@ msgstr "Vlastní každou PTY relaci a přežije restart aplikace."
 msgid "Package"
 msgstr "Balík"
 
+msgid "Package digest"
+msgstr "Otisk balíčku (digest)"
+
 msgid "packages/ui · component registry"
 msgstr "packages/ui · registr komponent"
 
@@ -15745,6 +15916,9 @@ msgstr "Paradev nemohl přenést některé vaše projekty nebo pracovní prostor
 msgid "Paradev could not complete sign-in. Please try again."
 msgstr "Paradev nedokázal dokončit přihlášení. Zkuste to prosím znovu."
 
+msgid "Paradev could not confirm whether the last prompt reached the agent."
+msgstr "Paradev nedokázalo potvrdit, zda poslední prompt dorazil k agentovi."
+
 msgid "Paradev CPU"
 msgstr "CPU Paradev"
 
@@ -15759,6 +15933,9 @@ msgstr "Design systém Paradev"
 
 msgid "Paradev desktop app"
 msgstr "Desktopová aplikace Paradev"
+
+msgid "Paradev does not ship this agent, so there is no bundled default for it. This host stores this profile, and you can edit its launch settings here."
+msgstr "Paradev tohoto agenta nedodává, takže pro něj neexistuje vestavěná výchozí hodnota. Tento profil ukládá tento host a jeho nastavení spouštění můžete upravit zde."
 
 msgid "Paradev doesn't have permission to read \"{name}\"."
 msgstr "Paradev nemá oprávnění ke čtení „{name}“."
@@ -15927,6 +16104,9 @@ msgstr "Počet souběžných relací na vývojáře se každých sedm měsíců 
 
 msgid "Parameters"
 msgstr "Parametry"
+
+msgid "Parent chat"
+msgstr "Nadřazený chat"
 
 msgid "Parent directory"
 msgstr "Nadřazený adresář"
@@ -16775,6 +16955,18 @@ msgstr "Vlastnosti"
 msgid "Provide either id or slug"
 msgstr "Zadejte buď id, nebo slug"
 
+msgid "Provider"
+msgstr "Poskytovatel"
+
+msgid "Provider not installed on this host"
+msgstr "Poskytovatel není na tomto hostu nainstalován"
+
+msgid "Provider package file (.pack.json)"
+msgstr "Soubor balíčku poskytovatele (.pack.json)"
+
+msgid "Provider updated"
+msgstr "Poskytovatel aktualizován"
+
 msgid "Providers"
 msgstr "Poskytovatelé"
 
@@ -16819,6 +17011,9 @@ msgstr "Stránka publikována"
 
 msgid "Published version 1."
 msgstr "Publikována verze 1."
+
+msgid "Publisher"
+msgstr "Vydavatel"
 
 msgid "Publishes your token counts and model names, never repo names, file paths or prompts. You can leave at any time, which deletes everything you've published."
 msgstr "Zveřejní počty tokenů a názvy modelů, nikdy názvy repozitářů, cesty k souborům ani prompty. Kdykoli můžete odejít — tím se smaže vše, co jste zveřejnili."
@@ -17480,6 +17675,10 @@ msgstr "Zaregistruje lifecycle hooky do globální konfigurace tohoto agenta, ab
 msgid "Reinstall {name}"
 msgstr "Znovu nainstalovat {name}"
 
+#. placeholder {0}: version.version
+msgid "Reinstall version {0}"
+msgstr "Přeinstalovat verzi {0}"
+
 msgid "Related comparisons"
 msgstr "Související srovnání"
 
@@ -17969,6 +18168,9 @@ msgstr "povinné"
 
 msgid "Required"
 msgstr "Povinné"
+
+msgid "Required program"
+msgstr "Vyžadovaný program"
 
 msgid "Required version: {minimumVersion}+"
 msgstr "Vyžadovaná verze: {minimumVersion}+"
@@ -18487,6 +18689,10 @@ msgstr "Role změněna"
 
 msgid "Roll back an agent session to any checkpoint, conversation and file changes together."
 msgstr "Vraťte relaci agenta k libovolnému kontrolnímu bodu, konverzaci i změny souborů zároveň."
+
+#. placeholder {0}: version.version
+msgid "Roll back to {0}"
+msgstr "Vrátit se k {0}"
 
 msgid "Rotate"
 msgstr "Otočit"
@@ -19071,6 +19277,12 @@ msgstr "Hledat projekty..."
 msgid "Search projects…"
 msgstr "Hledat projekty…"
 
+msgid "Search providers"
+msgstr "Hledat poskytovatele"
+
+msgid "Search providers..."
+msgstr "Hledat poskytovatele..."
+
 msgid "Search pull requests"
 msgstr "Hledat pull requesty"
 
@@ -19423,6 +19635,12 @@ msgstr "Vlastní hosting"
 msgid "Send"
 msgstr "Odeslat"
 
+msgid "Send again"
+msgstr "Odeslat znovu"
+
+msgid "Send again…"
+msgstr "Odeslat znovu…"
+
 msgid "Send an invitation to join {organizationName}. Expires in 48 hours."
 msgstr "Pošlete pozvánku do {organizationName}. Platnost vyprší za 48 hodin."
 
@@ -19485,6 +19703,9 @@ msgstr "Odesílá se zpráva"
 
 msgid "Sending a message to {what}"
 msgstr "Odesílá se zpráva do {what}"
+
+msgid "Sending again may run the same prompt twice, because Paradev cannot tell whether the first send arrived."
+msgstr "Opakované odeslání může stejný prompt spustit dvakrát, protože Paradev nedokáže poznat, zda první odeslání dorazilo."
 
 msgctxt "Paradev tool"
 msgid "Sending feedback"
@@ -20087,6 +20308,9 @@ msgstr "Pro diktování se znovu přihlaste"
 msgid "Sign in as Local Admin (dev)"
 msgstr "Přihlásit se jako Local Admin (dev)"
 
+msgid "Sign in on that machine with"
+msgstr "Přihlaste se na tom počítači tímto příkazem:"
+
 msgid "Sign in once. Paradev keeps the connection."
 msgstr "Přihlaste se jednou. Paradev udržuje připojení."
 
@@ -20212,6 +20436,9 @@ msgstr "Dokončení registrace"
 
 msgid "Sign-up steps"
 msgstr "Kroky registrace"
+
+msgid "Signed catalog address (HTTPS)"
+msgstr "Adresa podepsaného katalogu (HTTPS)"
 
 msgid "signed in"
 msgstr "přihlášeno"
@@ -20430,6 +20657,9 @@ msgstr "Zpráva SOC 2 Type II"
 
 msgid "Some chat history could not be loaded."
 msgstr "Část historie chatů se nepodařilo načíst."
+
+msgid "Some chats could not resume"
+msgstr "Některé chaty se nepodařilo obnovit"
 
 msgid "Some files are not an accepted type and were not added."
 msgstr "Některé soubory nemají povolený typ a nebyly přidány."
@@ -20671,14 +20901,39 @@ msgstr "Nad sebou"
 msgid "Staff Software Engineer, Vori"
 msgstr "Softwarový inženýr na úrovni Staff, Vori"
 
+#. placeholder {0}: entry.label ?? entry.id
+#. placeholder {0}: preview.label
+#. placeholder {1}: entry.version
+#. placeholder {1}: preview.version
+msgid "Stage {0} version {1}"
+msgstr "Připravit {0}, verze {1}"
+
 msgid "Stage all"
 msgstr "Připravit vše"
 
 msgid "Stage file"
 msgstr "Připravit soubor"
 
+msgid "Stage this pack"
+msgstr "Připravit tento balíček"
+
+msgid "Stage this version"
+msgstr "Připravit tuto verzi"
+
 msgid "Staged"
 msgstr "Připravené"
+
+msgid "Staged on this host. It is not active yet, so find it below and approve its access to install it."
+msgstr "Připraveno na tomto hostu. Zatím není aktivní; najděte položku níže a schvalte její přístup, aby se nainstalovala."
+
+msgid "Staged versions on this host"
+msgstr "Připravené verze na tomto hostu"
+
+msgid "Staged, not installed yet"
+msgstr "Připraveno, zatím nenainstalováno"
+
+msgid "Staging..."
+msgstr "Připravuje se..."
 
 msgid "Standard action strip for pane headers"
 msgstr "Standardní pruh akcí pro záhlaví panelů"
@@ -21029,6 +21284,9 @@ msgstr "Strukturovaný postup: řetězec úvah, úkoly, plány"
 
 msgid "Subagent"
 msgstr "Subagent"
+
+msgid "Subagent chat"
+msgstr "Chat subagenta"
 
 msgid "Subagents"
 msgstr "Subagenti"
@@ -21398,6 +21656,9 @@ msgstr "Cílové datum"
 msgid "Target host is offline"
 msgstr "Cílový host je offline"
 
+msgid "Target version"
+msgstr "Cílová verze"
+
 msgid "targetHostId does not match the workspace's host"
 msgstr "targetHostId neodpovídá hostu pracovního prostoru"
 
@@ -21514,6 +21775,9 @@ msgstr "terminál"
 
 msgid "Terminal"
 msgstr "Terminál"
+
+msgid "Terminal agent"
+msgstr "Terminálový agent"
 
 msgid "Terminal agent launch configuration"
 msgstr "Konfigurace spuštění terminálového agenta"
@@ -21657,8 +21921,14 @@ msgstr "Tento zdroj pluginů neexistuje"
 msgid "That run is missed and isn't retried. Use Run now to start it later."
 msgstr "Tento běh se vynechá a neopakuje se. Později ho spustíte tlačítkem Spustit teď."
 
+msgid "That setting was not applied"
+msgstr "Toto nastavení nebylo použito"
+
 msgid "The 2026 bet"
 msgstr "Sázka na rok 2026"
+
+msgid "The account or agent profile this chat used is no longer available. Restore it or sign in again, then try again."
+msgstr "Účet nebo profil agenta, který tento chat používal, už není k dispozici. Obnovte ho nebo se znovu přihlaste a zkuste to znovu."
 
 msgid "The account reached its usage or spend limit, so this request stopped. Wait for the limit to reset, ask your provider or admin to raise it, or switch to another account."
 msgstr "Účet dosáhl limitu využití nebo útraty, proto se tento požadavek zastavil. Počkejte na obnovení limitu, požádejte poskytovatele nebo správce o jeho navýšení, nebo přepněte na jiný účet."
@@ -21686,6 +21956,9 @@ msgstr "Agent zkopíruje konverzaci; větev se otevře na nové kartě"
 
 msgid "The agent crashed"
 msgstr "Agent spadl"
+
+msgid "The agent for this chat is not available on this host. Install or re-enable its provider, then try again."
+msgstr "Agent pro tento chat není na tomto hostu k dispozici. Nainstalujte nebo znovu zapněte jeho poskytovatele a zkuste to znovu."
 
 msgid "The agent is signed out"
 msgstr "Agent je odhlášený"
@@ -21755,6 +22028,9 @@ msgstr "Změna platí hned. Platíte jen rozdíl za zbytek období."
 
 msgid "The chat gets a reminder then"
 msgstr "Chat v ten čas dostane připomenutí"
+
+msgid "The chat provider for this agent is not installed on this host, so its quota, model and permission details are not shown. This profile and its existing chats stay here, and you can still edit its launch settings."
+msgstr "Chatovací poskytovatel tohoto agenta není na tomto hostu nainstalován, proto se jeho podrobnosti o kvótě, modelu a oprávněních nezobrazují. Tento profil a jeho stávající chaty zde zůstávají a jeho nastavení spuštění můžete stále upravovat."
 
 msgid "The chat stays as it is. Files edited since this turn, by anyone, are left alone and listed."
 msgstr "Chat zůstane, jak je. Soubory, které kdokoli upravil od tohoto tahu, zůstanou beze změny a budou vypsány."
@@ -21900,6 +22176,9 @@ msgstr "Fondy a andělští investoři, kteří podporují náš tým."
 #. placeholder {0}: info.version
 msgid "The host came back on {0}, not {targetVersion}."
 msgstr "Hostitel se vrátil s verzí {0}, ne {targetVersion}."
+
+msgid "The host checks the catalog signature before it shows any entries. An untrusted publisher is rejected and is never trusted from this screen."
+msgstr "Host před zobrazením položek zkontroluje podpis katalogu. Nedůvěryhodný vydavatel je odmítnut a z této obrazovky nikdy neuzíská důvěru."
 
 msgid "The host did not come back within fifteen minutes."
 msgstr "Hostitel se neobnovil do patnácti minut."
@@ -22086,6 +22365,9 @@ msgstr "Lhůta pro obnovení skončila. Napište na support@paradev.com."
 msgid "The remote branch has diverged. Pull before continuing."
 msgstr "Vzdálená větev se rozešla. Před pokračováním udělejte pull."
 
+msgid "The reopened pane could not be verified as this chat. Open the chat, then try again."
+msgstr "Znovu otevřený panel nešlo ověřit jako tento chat. Otevřete chat a zkuste to znovu."
+
 msgid "The request failed."
 msgstr "Požadavek selhal."
 
@@ -22227,11 +22509,17 @@ msgstr "Na disku není dost volného místa pro instalaci {name}. Uvolněte mís
 msgid "These are linked by base branch, so each merges into the one below it. A GitHub stack merges them in one step."
 msgstr "Jsou propojeny základní větví, takže se každý sloučí do toho pod ním. Stack na GitHubu je sloučí v jednom kroku."
 
+msgid "These chats hadn't finished when Paradev closed, and something must be fixed before they can continue."
+msgstr "Když se Paradev zavřelo, tyto chaty ještě nebyly dokončeny a před jejich pokračováním je třeba něco opravit."
+
 msgid "These folders still have your files, but they did not come over to the new Paradev on their own."
 msgstr "Tyto složky stále obsahují vaše soubory, ale do nového Paradevu se samy nepřenesly."
 
 msgid "These ports are still in use"
 msgstr "Tyto porty se stále používají"
+
+msgid "These versions are downloaded and verified, but none runs until you approve its access."
+msgstr "Tyto verze jsou stažené a ověřené, ale žádná se nespustí, dokud neschválíte její přístup."
 
 msgid "They run on the subscriptions and keys you already have."
 msgstr "Běží na předplatných a klíčích, které už máte."
@@ -22286,6 +22574,9 @@ msgstr "Tento agent už na vybraném zařízení neexistuje (jeho agenti mohli b
 msgid "This agent only shows chats saved in Paradev."
 msgstr "Tento agent zobrazuje pouze chaty uložené v Paradev."
 
+msgid "This agent runs in the terminal on this host. It has no chat provider here, so quota, model and permission details are not available."
+msgstr "Tento agent běží v terminálu na tomto hostu. Nemá zde chatovacího poskytovatele, takže podrobnosti o kvótě, modelu a oprávněních nejsou k dispozici."
+
 msgid "This also:"
 msgstr "Zároveň:"
 
@@ -22323,6 +22614,15 @@ msgstr "Může to trvat 30 minut nebo déle. Nemusíte tu zůstávat: Paradev v�
 msgid "This cannot be undone."
 msgstr "Nelze vrátit zpět."
 
+msgid "This catalog could not be verified. Check the address and try again."
+msgstr "Tento katalog se nepodařilo ověřit. Zkontrolujte adresu a zkuste to znovu."
+
+msgid "This catalog has expired, so its versions cannot be staged. Inspect a current catalog instead."
+msgstr "Platnost tohoto katalogu vypršela, takže jeho verze nelze připravit. Raději prozkoumejte platný katalog."
+
+msgid "This catalog was not accepted"
+msgstr "Tento katalog nebyl přijat"
+
 msgid "This channel is archived"
 msgstr "Tento kanál je archivovaný"
 
@@ -22349,6 +22649,9 @@ msgstr "Tento chat se zastavil, protože konverzace pokračovala v terminálu."
 
 msgid "This chat was stopped."
 msgstr "Tento chat byl zastaven."
+
+msgid "This chat will not be offered again, and its saved prompts will not be sent."
+msgstr "Tento chat už nebude znovu nabízen a jeho uložené prompty nebudou odeslány."
 
 msgid "This chat's rules"
 msgstr "Pravidla tohoto chatu"
@@ -22424,6 +22727,9 @@ msgstr "Aktuální sestavení tohoto prostředí nemá šablonu pro nové pracov
 msgid "this file"
 msgstr "tento soubor"
 
+msgid "This file could not be verified as a provider pack. Check the file and try again."
+msgstr "Tento soubor se nepodařilo ověřit jako balíček poskytovatele. Zkontrolujte soubor a zkuste to znovu."
+
 msgid "This file is empty or was deleted."
 msgstr "Tento soubor je prázdný nebo byl smazán."
 
@@ -22432,6 +22738,15 @@ msgstr "Tato instalace GitHubu je už připojená k jiné organizaci Paradev. Od
 
 msgid "This host"
 msgstr "Tento host"
+
+msgid "This host does not support catalog staging yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Tento host zatím nepodporuje přípravu katalogu. Host aktualizujte, aby přidával poskytovatele tímto způsobem. Vaši stávající agenti dál fungují."
+
+msgid "This host does not support downloadable providers yet. Update the host to use the Chat Agent Marketplace."
+msgstr "Tento host zatím nepodporuje poskytovatele ke stažení. Aktualizujte host, abyste mohli používat Tržiště chatovacích agentů."
+
+msgid "This host does not support importing provider packs yet. Update the host to add providers this way. Your existing agents still work."
+msgstr "Tento host zatím nepodporuje import balíčků poskytovatelů. Host aktualizujte, aby přidával poskytovatele tímto způsobem. Vaši stávající agenti dál fungují."
 
 msgid "This host has not reported a version yet."
 msgstr "Tento hostitel zatím nenahlásil verzi."
@@ -22459,6 +22774,15 @@ msgstr "Trvá to déle než obvykle. Relace už možná je připravená. Načten
 
 msgid "This is taking longer than usual. The workspace may already be ready. Reloading can pick it up."
 msgstr "Trvá to déle než obvykle. Pracovní prostor už možná je připravený. Načtení znovu ho může zachytit."
+
+msgid "This is the actual version you will return to. Its publisher, package and access are shown below, and they may differ from the version you run now."
+msgstr "Toto je skutečná verze, ke které se vrátíte. Níže je uveden její vydavatel, balíček a přístup; může se lišit od verze, kterou používáte nyní."
+
+msgid "This is the same host your agent settings use. Providers install only on this host."
+msgstr "Toto je stejný host, který používají vaše nastavení agentů. Poskytovatelé se instalují pouze na tento host."
+
+msgid "This is the same host your agent settings use. You can view providers, but only the owner of this host can install or change them."
+msgstr "Toto je stejný host, který používají vaše nastavení agentů. Poskytovatele můžete prohlížet, ale nainstalovat nebo změnit je může pouze majitel tohoto hostu."
 
 msgid "This issue link is invalid."
 msgstr "Tento odkaz na issue je neplatný."
@@ -22520,6 +22844,21 @@ msgstr "Tato organizace je už propojena s jiným předplatným AWS Marketplace.
 msgid "This organization is on the Free plan. {appName} Mobile is available for organizations on Pro."
 msgstr "Tato organizace má tarif Free. {appName} Mobile je dostupný pro organizace s tarifem Pro."
 
+msgid "This pack could not be staged. Try again."
+msgstr "Tento balíček se nepodařilo připravit. Zkuste to znovu."
+
+msgid "This pack is larger than {MAX_PACK_FILE_BYTES} bytes, so it cannot be imported here."
+msgstr "Tento balíček je větší než {MAX_PACK_FILE_BYTES} bajtů, takže ho sem nelze importovat."
+
+msgid "This pack is not signed. I trust this publisher and understand that this provider will run code on this host with the access above."
+msgstr "Tento balíček není podepsaný. Důvěřuji tomuto vydavateli a chápu, že tento poskytovatel spustí kód na tomto hostu s výše uvedeným přístupem."
+
+msgid "This pack is signed by a publisher key this host already trusts."
+msgstr "Tento balíček je podepsán klíčem vydavatele, kterému tento host už důvěřuje."
+
+msgid "This pack was not accepted"
+msgstr "Tento balíček nebyl přijat"
+
 msgid "This page could not be loaded"
 msgstr "Tuto stránku se nepodařilo načíst"
 
@@ -22580,6 +22919,33 @@ msgstr "Tento projekt stále používá starší config.json. Dál funguje; pře
 msgid "This project's host is offline"
 msgstr "Host tohoto projektu je offline"
 
+msgid "This provider changed while you were reviewing it, so nothing was applied. The listing has been refreshed, so review the current version before you try again."
+msgstr "Tento poskytovatel se během vašeho prohlížení změnil, takže se nic nepoužilo. Záznam byl obnoven, takže si před dalším pokusem prohlédněte aktuální verzi."
+
+msgid "This provider declares no extra access."
+msgstr "Tento poskytovatel nedeklaruje žádný dodatečný přístup."
+
+msgid "This provider is disabled on this host. Existing chats stay readable, but new chats cannot start with it until you enable it in the Chat Agent Marketplace."
+msgstr "Tento poskytovatel je na tomto hostu vypnutý. Stávající chaty zůstávají čitelné, ale nové chaty s ním nelze zahájit, dokud ho nezapnete v Tržišti chatovacích agentů."
+
+msgid "This provider is installed and ready on this host."
+msgstr "Tento poskytovatel je na tomto hostu nainstalovaný a připravený."
+
+msgid "This provider is not available on this host. You can still edit this profile and read existing chats."
+msgstr "Tento poskytovatel není na tomto hostu dostupný. Tento profil můžete stále upravovat a číst stávající chaty."
+
+msgid "This provider is not compatible with this host. You can still edit this profile and read existing chats."
+msgstr "Tento poskytovatel není s tímto hostem kompatibilní. Tento profil můžete stále upravovat a číst stávající chaty."
+
+msgid "This provider is staged on this host but does not run yet. Approve it in the Chat Agent Marketplace to install it."
+msgstr "Tento poskytovatel je na tomto hostu zatím připraven, ale ještě se nespouští. Schvalte ho v Tržišti chatovacích agentů, aby se nainstaloval."
+
+msgid "This provider needs sign-in on this host."
+msgstr "Tento poskytovatel vyžaduje na tomto hostu přihlášení."
+
+msgid "This publisher is not trusted on this host"
+msgstr "Tomuto vydavateli tento host nedůvěřuje"
+
 msgid "This pull request has no GitHub access to act through."
 msgstr "K tomuto pull requestu není žádný přístup ke GitHubu, přes který by šlo jednat."
 
@@ -22621,6 +22987,9 @@ msgstr "Tento plán není platný."
 
 msgid "This screen doesn't exist"
 msgstr "Tato obrazovka neexistuje"
+
+msgid "This screen never trusts a new publisher, so this pack cannot be staged here."
+msgstr "Tato obrazovka nikdy nedůvěřuje novému vydavateli, takže tento balíček zde nelze připravit."
 
 msgid "This Slack workspace is already connected by {owner}. Ask them to disconnect first."
 msgstr "Tento Slack workspace už má připojený {owner}. Požádejte je, ať se nejdřív odpojí."
@@ -22678,6 +23047,12 @@ msgstr "Tento uživatel provozuje host service pro toto zařízení a nelze ho o
 
 msgid "This user runs the host service for this device and must remain an owner."
 msgstr "Tento uživatel provozuje host service pro toto zařízení a musí zůstat vlastníkem."
+
+msgid "This verified catalog has no provider versions to stage."
+msgstr "Tento ověřený katalog neobsahuje žádné verze poskytovatelů k přípravě."
+
+msgid "This version could not be staged. Try again."
+msgstr "Tuto verzi se nepodařilo připravit. Zkuste to znovu."
 
 msgid "This view hit an error"
 msgstr "V tomto zobrazení došlo k chybě"
@@ -22824,6 +23199,9 @@ msgstr "Chcete-li obnovit konverzaci s agentem, spusťte toto v její složce:"
 
 msgid "To resume another agent conversation, run this in its folder:"
 msgstr "Chcete-li obnovit jinou konverzaci s agentem, spusťte toto v její složce:"
+
+msgid "To sign in, run this on the host:"
+msgstr "Pro přihlášení spusťte toto na hostu:"
 
 msgid "Toast (Sonner)"
 msgstr "Toast (Sonner)"
@@ -23503,6 +23881,10 @@ msgstr "Aktuální"
 msgid "Update"
 msgstr "Aktualizovat"
 
+#. placeholder {0}: update.version
+msgid "Update {0} available"
+msgstr "Aktualizace {0} je k dispozici"
+
 msgid "Update {appName} on this machine to attach files"
 msgstr "Aktualizujte na tomto počítači {appName}, abyste mohli přikládat soubory"
 
@@ -23590,6 +23972,11 @@ msgstr "Aktualizujte tohoto hostitele, abyste mohli posílat zprávy subagentům
 
 msgid "Update this host to move subagents to the background"
 msgstr "Aktualizujte tohoto hostitele, abyste mohli přesouvat subagenty na pozadí"
+
+#. placeholder {0}: update.version
+#. placeholder {0}: version.version
+msgid "Update to {0}"
+msgstr "Aktualizovat na {0}"
 
 msgid "Updated"
 msgstr "Aktualizováno"
@@ -23744,6 +24131,9 @@ msgstr "Použijte cestu relativní k pracovnímu prostoru nebo absolutní složk
 msgid "Use an API key"
 msgstr "Použít API klíč"
 
+msgid "Use an HTTPS catalog address. Plain HTTP is not allowed."
+msgstr "Použijte adresu katalogu přes HTTPS. Prosté HTTP není povoleno."
+
 msgid "Use another account to connect {connectorName}"
 msgstr "Použijte jiný účet k připojení {connectorName}"
 
@@ -23889,11 +24279,17 @@ msgstr "Hodnota"
 msgid "Variables"
 msgstr "Proměnné"
 
+msgid "Vendor program"
+msgstr "Program dodavatele"
+
 msgid "Vercel AI Gateway rejected this key."
 msgstr "Vercel AI Gateway tento klíč odmítl."
 
 msgid "Verification code"
 msgstr "Ověřovací kód"
+
+msgid "Verified publisher:"
+msgstr "Ověřený vydavatel:"
 
 msgid "Verified through sign-in"
 msgstr "Ověřeno přihlášením"
@@ -23906,6 +24302,12 @@ msgstr "Ověř to"
 
 msgid "Verify your identity"
 msgstr "ověřit vaši totožnost"
+
+msgid "Verifying pack..."
+msgstr "Ověřování balíčku..."
+
+msgid "version"
+msgstr "verze"
 
 msgid "Version"
 msgstr "Verze"
@@ -24156,6 +24558,9 @@ msgstr "Varování"
 msgid "Warning occurred."
 msgstr "Došlo k varování."
 
+msgid "Was mid-turn. "
+msgstr "Právě odpovídal. "
+
 msgid "Watch a design review go from comment to new version."
 msgstr "Podívejte se, jak se design review dostane od komentáře k nové verzi."
 
@@ -24345,6 +24750,9 @@ msgstr "Co je Paradev?"
 
 msgid "What is wrong?"
 msgstr "Co je špatně?"
+
+msgid "What it can do"
+msgstr "Co umí"
 
 msgid "What it can use as you."
 msgstr "Co může používat vaším jménem."
@@ -24905,6 +25313,9 @@ msgstr "Než s námi začnete mluvit, můžete vidět, jak pracujeme."
 msgid "You can still clone public repos. Private repos and pull requests need GitHub connected. You can connect it later in Settings → Git & Worktrees."
 msgstr "Veřejné repozitáře můžete klonovat i nadále. Soukromé repozitáře a pull requesty vyžadují připojený GitHub. Připojit ho můžete později v části Nastavení → Git a worktree."
 
+msgid "You can view providers here. Install and change them from the machine that runs this host."
+msgstr "Poskytovatele si můžete prohlédnout zde. Instalujte a měňte je z počítače, na kterém tento host běží."
+
 msgid "You can view this page but not change it"
 msgstr "Tuto stránku můžete zobrazit, ale ne změnit"
 
@@ -25073,6 +25484,9 @@ msgstr "Stahování začne automaticky."
 
 msgid "Your email (optional)"
 msgstr "Váš e-mail (nepovinné)"
+
+msgid "Your existing agents still work. Use the agent list to add, edit and remove agents the usual way."
+msgstr "Vaši stávající agenti fungují dál. Agenty přidávejte, upravujte a odstraňujte jako obvykle přes seznam agentů."
 
 msgid "Your first agent"
 msgstr "Váš první agent"

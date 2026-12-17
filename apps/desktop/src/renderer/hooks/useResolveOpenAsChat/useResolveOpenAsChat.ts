@@ -1,6 +1,11 @@
 import { acpHarnessForPreset } from "@superset/chat/core";
-import { useCallback } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useCallback, useContext } from "react";
 import { useResolveAcpChatEnabled } from "renderer/hooks/useAcpChatEnabled";
+import {
+	chatProvidersQueryOptions,
+	resolveProviderLookups,
+} from "renderer/hooks/useChatProviders";
 
 interface AgentPresetSource {
 	launchPresetId?: string | null;
@@ -17,17 +22,34 @@ export function agentLaunchPreset(agent: AgentPresetSource): string | null {
 export async function opensInChat(
 	presetId: string | null | undefined,
 	isChatEnabled: () => Promise<boolean>,
+	hasChatHarness: (presetId: string | null | undefined) => boolean = (
+		candidate,
+	) => Boolean(acpHarnessForPreset(candidate)),
 ): Promise<boolean> {
-	if (!acpHarnessForPreset(presetId)) return false;
+	if (!hasChatHarness(presetId)) return false;
 	return isChatEnabled();
 }
 
-export function useResolveOpenAsChat(): (
-	presetId: string | null | undefined,
-) => Promise<boolean> {
+export function useResolveOpenAsChat(
+	hostUrl?: string | null,
+): (presetId: string | null | undefined) => Promise<boolean> {
 	const resolveAcpChatEnabled = useResolveAcpChatEnabled();
+	const queryClient = useContext(QueryClientContext);
 	return useCallback(
-		(presetId) => opensInChat(presetId, resolveAcpChatEnabled),
-		[resolveAcpChatEnabled],
+		async (presetId) => {
+			if (!hostUrl || !queryClient)
+				return opensInChat(presetId, resolveAcpChatEnabled);
+			// Host-scoped: an installed provider the compiled-in list has never
+			// heard of still opens as a chat, and one the host reports as not
+			// ready does not. A host that does not answer keeps the old answer.
+			const snapshot = await queryClient
+				.ensureQueryData(chatProvidersQueryOptions(hostUrl))
+				.catch(() => null);
+			const lookups = resolveProviderLookups(snapshot?.providers ?? null);
+			return opensInChat(presetId, resolveAcpChatEnabled, (candidate) =>
+				Boolean(lookups.byPreset(candidate)?.harness),
+			);
+		},
+		[resolveAcpChatEnabled, queryClient, hostUrl],
 	);
 }

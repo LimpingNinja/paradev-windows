@@ -349,6 +349,10 @@ export function createApp(options: CreateAppOptions): CreateAppResult {
 		closeChats: (scopeId: string) => chatV3.closeScope(scopeId),
 		closedMidTurn: {
 			list: () => chatV3.closedMidTurn(),
+			blocked: () => chatV3.blockedClosedMidTurn(),
+			retry: (sessionId: string, resendConfirmed?: boolean) =>
+				chatV3.retryClosedMidTurn(sessionId, resendConfirmed),
+			discard: (sessionId: string) => chatV3.discardClosedMidTurn(sessionId),
 			resume: () => chatV3.resumeClosedMidTurn(),
 			keepPaused: () => chatV3.keepClosedMidTurnPaused(),
 		},
