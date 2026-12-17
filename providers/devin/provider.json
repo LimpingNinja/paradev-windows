@@ -3,7 +3,7 @@
 	"api": 1,
 	"id": "devin",
 	"harness": "devin-acp",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"label": "Devin",
 	"description": "Cognition's Devin CLI driven over ACP, with Fusion paired models, subagents, steering and quota.",
 	"publisher": "paradev",
