@@ -19,14 +19,14 @@ For [Muse Code](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-win
 
 ## Choose individual features
 
-Each source branch includes its prerequisites. The four branches based on `feat/provider-platform` are independent. You can use one without merging the other three. The [QoL feature list](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/QoL-Features/patches.md) describes the combined edition.
+Two lines start from the same stable upstream release. The Windows line carries the port. The chat line carries the provider platform and its features, and it does not require `feat/windows`. The two lines meet only in Windows QoL. Each source branch includes its prerequisites, and the four branches based on `feat/provider-platform` are independent. You can use one without merging the other three. The [QoL feature list](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/QoL-Features/patches.md) describes the combined edition.
 
 | Branch | Responsibility | Built on |
 | --- | --- | --- |
 | [main](https://github.com/LimpingNinja/paradev-windows/tree/main) | Upstream product files, this introduction and the [release scheduler](https://github.com/LimpingNinja/paradev-windows/blob/main/.github/workflows/build-upstream-windows.yml). | Published stable upstream desktop release |
 | [feat/windows](https://github.com/LimpingNinja/paradev-windows/tree/feat/windows) | Windows desktop and installer, ConPTY terminals, host and CLI compatibility, notifications and quit confirmation. | Stable upstream desktop source |
-| [feat/chat-core](https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core) | Shared chat transport, registration, plugin tools, model discovery and usage views. CI checks this branch separately. The platform already includes it, so you can skip a separate merge. | Earlier upstream snapshot, independent of Windows |
-| [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) | Marketplace, provider SDK and worker runtime, trust and permissions, chat recovery and continuity across pack updates. | `feat/windows` and `feat/chat-core` |
+| [feat/chat-core](https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core) | Shared chat transport, registration, plugin tools, model discovery and usage views. CI checks this branch separately. The platform already includes it, so you can skip a separate merge. | Stable upstream desktop source |
+| [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) | Marketplace, provider SDK and worker runtime, trust and permissions, chat recovery and continuity across pack updates. | `feat/chat-core` only |
 | [feat/subagent-panel](https://github.com/LimpingNinja/paradev-windows/tree/feat/subagent-panel) | Group native and linked children under their parent, inspect approvals, open tabs, detach or archive. | `feat/provider-platform` |
 | [feat/agent-tooling](https://github.com/LimpingNinja/paradev-windows/tree/feat/agent-tooling) | Deliver delegation tools and skills on launch and resume, discover profiles and models, and steer linked agents. | `feat/provider-platform` |
 | [feat/muse-provider](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) | Muse Code pack with MSP sessions, approvals and usage. | `feat/provider-platform` · Muse Code CLI 1.4.28 or later |
