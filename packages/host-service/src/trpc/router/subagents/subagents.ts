@@ -30,12 +30,12 @@ import { sessionsClientId } from "../sessions/utils/sessionsClientId";
 import { seedDefaultsIfEmpty } from "../settings/agent-configs";
 import {
 	presetIdForSession,
-	requireParentCeiling,
+	requireChildWithinParentCeiling,
 	resolveChildMode,
 	resolveSubagentProviders,
 	type SubagentProviderDescriptor,
 	type SubagentProviders,
-	sessionModeRank,
+	sessionMode,
 } from "./modeCeiling";
 import {
 	coalesceSubagentCommand,
@@ -361,17 +361,21 @@ export function createSubagentsRouter(options: SubagentsRouterOptions = {}) {
 						}
 					}
 
+					const parentMode = sessionMode(
+						ctx.db,
+						chat,
+						input.parentSessionId,
+						providers,
+					);
 					const modeId = resolveChildMode({
 						presetId,
 						harness: target.harness,
 						agentLabel: target.label,
 						requestedMode: input.mode,
-						parentRank: sessionModeRank(
-							ctx.db,
-							chat,
-							input.parentSessionId,
-							providers,
-						),
+						parentRank: parentMode?.rank ?? null,
+						parentModeId: parentMode?.modeId ?? null,
+						parentPresetId: parentMode?.presetId ?? null,
+						parentHarness: parentMode?.harness ?? null,
 						providers,
 					});
 					const depth = chat.subagents.depthOf(input.parentSessionId) + 1;
@@ -582,27 +586,13 @@ export function createSubagentsRouter(options: SubagentsRouterOptions = {}) {
 						message: `This subagent is stopped. Ask the workspace owner to open child ${input.childSessionId} from the parent transcript in Paradev, review its recovery options and select Resume. Retry the send once the child is running.`,
 					});
 				const providers = providersOf(ctx.db);
-				const ceiling = requireParentCeiling(
-					sessionModeRank(ctx.db, chat, link.parentSessionId, providers),
-				);
-				const rank = sessionModeRank(
+				requireChildWithinParentCeiling(
 					ctx.db,
 					chat,
+					link.parentSessionId,
 					input.childSessionId,
 					providers,
 				);
-				if (rank === null)
-					throw new TRPCError({
-						code: "PRECONDITION_FAILED",
-						message:
-							"The child has no confirmed permission mode. Wait for it to start and check its mode before sending.",
-					});
-				if (rank > ceiling)
-					throw new TRPCError({
-						code: "FORBIDDEN",
-						message:
-							"The child has more permissions than its parent. Lower the child's mode before sending.",
-					});
 				const slots = activeSlots(
 					chat,
 					input.workspaceId,

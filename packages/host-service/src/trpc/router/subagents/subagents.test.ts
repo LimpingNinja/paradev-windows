@@ -325,6 +325,42 @@ describe("subagents router", () => {
 		expect(adapters.get(childSessionId)?.prompted).toHaveLength(1);
 	});
 
+	test("a full-access parent starts an OpenCode child with no mode override, follows up, then loses that right on downgrade", async () => {
+		const fullParent = await createParentInMode("bypassPermissions");
+		const launched = launches.length;
+		await expect(
+			createChildOn(fullParent, { agent: "opencode-config", mode: "plan" }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(launches.length).toBe(launched);
+		const { childSessionId } = await createChildOn(fullParent, {
+			agent: "opencode-config",
+		});
+		expect(starts.at(-1)?.modeId).toBeUndefined();
+		await waitFor(
+			() => runtime.subagents.get(childSessionId)?.status === "idle",
+		);
+		expect(
+			await caller.send({
+				workspaceId: WORKSPACE,
+				childSessionId,
+				prompt: "Continue",
+			}),
+		).toMatchObject({ deduped: false });
+		await runtime.live.require(fullParent).setMode("plan");
+		await waitFor(
+			() =>
+				runtime.live.require(fullParent).state.modeId === "plan" &&
+				!runtime.live.require(fullParent).state.modeUnconfirmed,
+		);
+		await expect(
+			caller.send({
+				workspaceId: WORKSPACE,
+				childSessionId,
+				prompt: "Continue again",
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+	});
+
 	test("send leaves stopped children for the owner's explicit recovery", async () => {
 		const { childSessionId } = await createChild();
 		await waitFor(
@@ -670,12 +706,12 @@ describe("subagents router", () => {
 		expect(starts[startedAt]?.modeId).toBe("default");
 	});
 
-	test("a full-access parent may ask for full access; a plan parent gets a plan child", async () => {
+	test("a full-access parent may ask for full access and passes its mode to a same-provider child; a plan parent gets a plan child", async () => {
 		const fullParent = await createParentInMode("bypassPermissions");
 		await createChildOn(fullParent, { mode: "bypassPermissions" });
 		expect(starts.at(-1)?.modeId).toBe("bypassPermissions");
 		await createChildOn(fullParent);
-		expect(starts.at(-1)?.modeId).toBe("default");
+		expect(starts.at(-1)?.modeId).toBe("bypassPermissions");
 
 		const planParent = await createParentInMode("plan");
 		await expect(
@@ -687,12 +723,12 @@ describe("subagents router", () => {
 		expect(starts.at(-1)?.modeId).toBe("plan");
 	});
 
-	test("an agent without classified chat modes cannot be a child", async () => {
+	test("a constrained parent cannot start a child on a provider without start modes", async () => {
 		const launched = launches.length;
 		await expect(
 			createChild({ agent: "opencode-config" }),
 		).rejects.toMatchObject({
-			code: "PRECONDITION_FAILED",
+			code: "FORBIDDEN",
 		});
 		expect(launches.length).toBe(launched);
 	});

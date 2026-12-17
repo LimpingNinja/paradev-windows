@@ -1,5 +1,5 @@
 import { CLI_QUOTA_PROVIDERS } from "renderer/utils/usage/cliQuotaProviders";
-import { RAIL_AGENT_ORDER } from "../selectRailUsage";
+import { QUOTA_AGENT_ORDER as RAIL_AGENT_ORDER } from "renderer/utils/usage/quotaAgentLabels";
 
 const BUILTIN_QUOTA_AGENTS: ReadonlySet<string> = new Set([
 	...RAIL_AGENT_ORDER,
@@ -20,7 +20,7 @@ function isProvisionalCliAgent(
 	cliAgents: ReadonlySet<string>,
 ): boolean {
 	return (
-		!hasSnapshot && !cliAgents.has(agent) && !RAIL_AGENT_ORDER.includes(agent)
+		!hasSnapshot && !cliAgents.has(agent) && !(RAIL_AGENT_ORDER as readonly string[]).includes(agent)
 	);
 }
 

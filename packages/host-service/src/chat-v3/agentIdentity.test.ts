@@ -115,6 +115,75 @@ describe("agent identity revision", () => {
 		}
 	});
 
+	test("a provider package update does not switch identity", async () => {
+		const home = mkdtempSync(join(tmpdir(), "identity-upgrade-"));
+		const previous = process.env.SUPERSET_HOME_DIR;
+		const runMode = process.env.SUPERSET_HOST_RUN_MODE;
+		process.env.SUPERSET_HOME_DIR = home;
+		process.env.SUPERSET_HOST_RUN_MODE = "local";
+		const sqlite = new Database(":memory:");
+		const db = drizzle(sqlite, { schema });
+		const host = db as unknown as HostDb;
+		const id = "muse";
+		const harness = "muse-msp";
+		const writePackage = (dir: string, version: string, worker: string) => {
+			mkdirSync(dir);
+			writeFileSync(
+				join(dir, "provider.json"),
+				JSON.stringify({
+					format: 1,
+					api: 1,
+					id,
+					harness,
+					binary: "fixture",
+					publisher: "paradev",
+					label: id,
+					version,
+					description: "",
+					access: ["process"],
+					capabilities: ["chat"],
+					engine: { kind: "worker", entry: "worker.mjs" },
+				}),
+			);
+			writeFileSync(join(dir, "worker.mjs"), worker);
+		};
+		try {
+			migrate(db, { migrationsFolder: join(import.meta.dir, "../../drizzle") });
+			writePackage(join(home, "v1"), "1.0.0", "export {};");
+			const first = await stageProvider(join(home, "v1"), {
+				trustLocal: true,
+			});
+			await manageProvider({ id, digest: first.digest, action: "install" });
+			refreshProviders(host);
+			const profile = resolveHostAgentConfig(host, id);
+			if (!profile) throw new Error("Missing fixture profile");
+			const stable = currentIdentityRevision(host, harness, profile.id);
+			expect(stable).toBeString();
+			writePackage(join(home, "v2"), "1.0.1", "export const v = 2;");
+			const second = await stageProvider(join(home, "v2"), {
+				trustLocal: true,
+			});
+			expect(second.digest).not.toBe(first.digest);
+			await manageProvider({ id, digest: second.digest, action: "install" });
+			refreshProviders(host);
+			expect(currentIdentityRevision(host, harness, profile.id)).toBe(stable);
+			db.update(schema.hostAgentConfigs)
+				.set({ envJson: JSON.stringify({ PROFILE: "different" }) })
+				.where(eq(schema.hostAgentConfigs.id, profile.id))
+				.run();
+			expect(currentIdentityRevision(host, harness, profile.id)).not.toBe(
+				stable,
+			);
+		} finally {
+			sqlite.close();
+			if (previous === undefined) delete process.env.SUPERSET_HOME_DIR;
+			else process.env.SUPERSET_HOME_DIR = previous;
+			if (runMode === undefined) delete process.env.SUPERSET_HOST_RUN_MODE;
+			else process.env.SUPERSET_HOST_RUN_MODE = runMode;
+			rmSync(home, { recursive: true, force: true });
+		}
+	});
+
 	test("the same account env in any key order gives one revision", () => {
 		const first = identityRevisionOf({
 			presetId: "claude",

@@ -440,6 +440,8 @@ export interface AgentEffortOption extends AgentModelOption {
 	 * models, so the picker only offers it next to a model that has it.
 	 */
 	models?: readonly string[];
+	/** Only assume this level for a known model and a host that shares our bundled list. */
+	requiresKnownSupport?: boolean;
 }
 
 export interface AgentEffortSupport {
@@ -468,6 +470,8 @@ export interface AgentEffortSupport {
 	 * is unknown here and may reject the flag (agy's Claude models do).
 	 */
 	requiresModel?: boolean;
+	/** The runtime lists levels per model, and its list wins over `efforts`. */
+	reportsModelEfforts?: boolean;
 }
 
 export interface AgentModeOption extends AgentModelOption {
@@ -656,6 +660,7 @@ export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
 		presetId: "codex",
 		effortFlag: "-c",
 		effortValuePrefix: "model_reasoning_effort=",
+		reportsModelEfforts: true,
 		efforts: [
 			{ id: "low", label: "Low" },
 			{ id: "medium", label: "Medium" },
@@ -677,6 +682,12 @@ export const AGENT_EFFORT_SUPPORT: readonly AgentEffortSupport[] = [
 					"gpt-5.6-sol",
 					"gpt-5.6-terra",
 				],
+			},
+			{
+				id: "persistent",
+				label: "Persistent",
+				models: ["gpt-6.3-astra"],
+				requiresKnownSupport: true,
 			},
 		],
 	},
@@ -949,8 +960,10 @@ export function getTerminalEfforts(
 		return support.efforts.filter((effort) => effort.id in variants);
 	}
 	if (!support.effortFlag) return [];
-	return support.efforts.filter(
-		(effort) => !effort.models || !selected || effort.models.includes(selected),
+	return support.efforts.filter((effort) =>
+		selected
+			? !effort.models || effort.models.includes(selected)
+			: !effort.requiresKnownSupport,
 	);
 }
 
@@ -1049,9 +1062,8 @@ export function terminalEffortEncodable(
 
 /**
  * Efforts the given preset offers for `model` — the full curated list minus
- * any option the selected model rejects. An unset model (or an id outside the
- * curated catalog, which `buildAgentModelArgs` drops so the launch runs the
- * agent's own default) keeps the full list. Presets whose effort is a sibling
+ * any option the selected model rejects. An unset or unknown model keeps
+ * levels that do not require a known model. Presets whose effort is a sibling
  * model id (`modelVariants`) offer only that model's ladder, and nothing when
  * the model is unset or has no ladder. `reported` (the levels the agent listed
  * for this model itself) replaces the bundled table when present.
@@ -1063,6 +1075,26 @@ export function getAgentEfforts(
 ): AgentEffortOption[] {
 	if (!getAgentEffortSupport(presetId)) return [];
 	return getTerminalEfforts(bundledTerminalSupport(presetId), model, reported);
+}
+
+export function getAgentPickerEfforts({
+	presetId,
+	model,
+	reported,
+	remoteTerminal,
+}: {
+	presetId: string | null;
+	model?: string | null;
+	reported?: CatalogEffort[];
+	remoteTerminal: boolean;
+}): CatalogEffort[] {
+	if (reported?.length) return reported;
+	if (!presetId || (model && !isCuratedAgentModel(presetId, model))) return [];
+	const efforts = getAgentEfforts(presetId, model ?? undefined);
+	// Older terminal hosts validate against their own bundled levels.
+	return remoteTerminal
+		? efforts.filter((effort) => !effort.requiresKnownSupport)
+		: efforts;
 }
 
 /**

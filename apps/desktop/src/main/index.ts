@@ -46,6 +46,10 @@ import {
 	IS_PROVIDER_TEST,
 	shouldSkipProtocolRegistration,
 } from "shared/provider-test";
+import {
+	QUIT_CONFIRMATION_READY_CHANNEL,
+	QUIT_CONFIRMATION_RESPONSE_CHANNEL,
+} from "shared/quit-confirmation-ipc";
 import { sweepDevAppProfiles } from "./dev-app-profile-sweep";
 import { registerTelemetryIpc } from "./lib/analytics";
 import { getAppDisplayName } from "./lib/app-display-name";
@@ -93,6 +97,7 @@ import {
 } from "./lib/plugin-installs";
 import { portForwardManager } from "./lib/port-forward";
 import { ensureProjectIconsDir, getProjectIconPath } from "./lib/project-icons";
+import { createQuitConfirmation } from "./lib/quit-confirmation";
 import { runQuitCleanup } from "./lib/quit-sequence";
 import { startResourceJournal } from "./lib/resource-metrics/resource-journal";
 import { initSentry } from "./lib/sentry";
@@ -229,6 +234,29 @@ ipcMain.on(DEEP_LINK_READY_CHANNEL, ({ sender }) => {
 	deepLinkDelivery.markListening(sender);
 });
 
+const quitConfirmation = createQuitConfirmation();
+const quitConfirmationWatched = new WeakSet<Electron.WebContents>();
+ipcMain.on(QUIT_CONFIRMATION_READY_CHANNEL, ({ sender }) => {
+	if (!quitConfirmationWatched.has(sender)) {
+		quitConfirmationWatched.add(sender);
+		const { id } = sender;
+		sender.on("did-start-navigation", (details) => {
+			if (details.isMainFrame && !details.isSameDocument) {
+				quitConfirmation.markLoading(id);
+			}
+		});
+		sender.on("render-process-gone", () => quitConfirmation.forget(id));
+		sender.once("destroyed", () => quitConfirmation.forget(id));
+	}
+	quitConfirmation.markListening(sender.id);
+});
+ipcMain.on(
+	QUIT_CONFIRMATION_RESPONSE_CHANNEL,
+	({ sender }, response: unknown) => {
+		quitConfirmation.handleResponse(sender.id, response);
+	},
+);
+
 browserManager.on("deep-link", (url: string) => {
 	void processDeepLink(url);
 });
@@ -309,6 +337,61 @@ function getConfirmOnQuitSetting(): boolean {
 	}
 }
 
+async function confirmQuitNatively(): Promise<boolean> {
+	try {
+		const displayName = getAppDisplayName();
+		const { response } = await dialog.showMessageBox({
+			type: "question",
+			buttons: [
+				i18n._(msg({ message: "Quit" })),
+				i18n._(msg({ message: "Cancel" })),
+			],
+			defaultId: 0,
+			cancelId: 1,
+			title: i18n._(
+				msg({
+					message: `Quit ${displayName}`,
+					context: "quit confirmation dialog title",
+				}),
+			),
+			message: i18n._(
+				msg({
+					message: "Are you sure you want to quit?",
+				}),
+			),
+		});
+		return response !== 1;
+	} catch (error) {
+		console.error("[main] Quit confirmation dialog failed:", error);
+		return true;
+	}
+}
+
+// The native question box plays the Windows system sound, so on Windows
+// the focused window's renderer shows the prompt in-app instead. A
+// renderer that cannot answer falls back to the native box.
+async function confirmQuit(): Promise<boolean> {
+	if (process.platform === "win32") {
+		const target = getFocusedOrLastWindow();
+		if (
+			target &&
+			!target.isDestroyed() &&
+			quitConfirmation.isListening(target.webContents.id)
+		) {
+			if (target.isMinimized()) target.restore();
+			target.show();
+			target.focus();
+			const result = await quitConfirmation.prompt(
+				target.webContents,
+				getAppDisplayName(),
+			);
+			if (result === "quit") return true;
+			if (result === "cancel") return false;
+		}
+	}
+	return confirmQuitNatively();
+}
+
 // macOS keeps running without windows (dock and tray reopen it); elsewhere a
 // windowless app is an invisible process nothing brings back.
 app.on("window-all-closed", () => {
@@ -331,37 +414,9 @@ app.on("before-quit", async (event) => {
 		if (quitConfirmationOpen) return;
 		quitConfirmationOpen = true;
 
-		try {
-			const displayName = getAppDisplayName();
-			const { response } = await dialog.showMessageBox({
-				type: "question",
-				buttons: [
-					i18n._(msg({ message: "Quit" })),
-					i18n._(msg({ message: "Cancel" })),
-				],
-				defaultId: 0,
-				cancelId: 1,
-				title: i18n._(
-					msg({
-						message: `Quit ${displayName}`,
-						context: "quit confirmation dialog title",
-					}),
-				),
-				message: i18n._(
-					msg({
-						message: "Are you sure you want to quit?",
-					}),
-				),
-			});
-
-			quitConfirmationOpen = false;
-			if (response === 1) {
-				return;
-			}
-		} catch (error) {
-			console.error("[main] Quit confirmation dialog failed:", error);
-		}
+		const confirmed = await confirmQuit();
 		quitConfirmationOpen = false;
+		if (!confirmed) return;
 	}
 
 	isQuitting = true;

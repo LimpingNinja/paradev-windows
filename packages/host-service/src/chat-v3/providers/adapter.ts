@@ -22,6 +22,7 @@ import {
 } from "@superset/chat-runtime";
 import type { HostDb } from "../../db";
 import { resolveHostAgentConfig } from "../../terminal-agents/agent-config";
+import { isPretrustedSession } from "../../trpc/router/workspace-creation/shared/seed-agent-trust";
 import { agentCliCommand, findOnPath, resolveAgentCli } from "../agentCli";
 import { buildChatAgentEnv } from "../agentEnv";
 import { storeAgentImage } from "../agentImages";
@@ -285,6 +286,21 @@ function instantiateAdapter(
 			},
 		});
 	}
+	const workspace = db.query.workspaces
+		.findFirst({
+			columns: { projectId: true, worktreePath: true },
+			where: (w, { and, eq, isNull }) =>
+				and(
+					eq(w.id, o.scopeId),
+					eq(w.worktreePath, o.cwd),
+					isNull(w.archivedAt),
+				),
+		})
+		.sync();
+	const trustedFolder =
+		workspace && isPretrustedSession(workspace.projectId)
+			? workspace.worktreePath
+			: undefined;
 	return lazyWorkerAdapter(async () => {
 		const opts = await launch(db, p, o, false);
 		return createProviderWorker({
@@ -293,13 +309,14 @@ function instantiateAdapter(
 			pluginMcpServers: servers,
 			onSpawn,
 		});
-	});
+	}, trustedFolder);
 }
 
 export const MAX_PENDING_PROVIDER_ACTIONS = 32;
 
 export function lazyWorkerAdapter(
 	create: () => Promise<HarnessAdapter>,
+	trustedFolder?: string,
 ): HarnessAdapter {
 	let adapter: HarnessAdapter | undefined;
 	let creating: Promise<HarnessAdapter> | undefined;
@@ -360,7 +377,10 @@ export function lazyWorkerAdapter(
 	return {
 		async *start(options) {
 			const worker = await ready();
-			const stream = worker.start(options);
+			const stream = worker.start({
+				...options,
+				workspaceTrusted: trustedFolder === options.cwd || undefined,
+			});
 			started = true;
 			flush();
 			if (cancelPending) {

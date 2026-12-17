@@ -463,6 +463,11 @@ export function validateStartOptions(value: unknown): HarnessStartOptions {
 	if (!isRecord(value))
 		fail(RPC_INVALID_PARAMS, "start options must be an object");
 	boundedString(value.cwd, "start.cwd", MAX_PATH_CHARS);
+	if (
+		value.workspaceTrusted !== undefined &&
+		typeof value.workspaceTrusted !== "boolean"
+	)
+		fail(RPC_INVALID_PARAMS, "start.workspaceTrusted must be a boolean");
 	optionalString(value.modelId, "start.modelId");
 	optionalString(value.effortId, "start.effortId");
 	optionalString(value.modeId, "start.modeId");

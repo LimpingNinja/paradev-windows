@@ -1,4 +1,8 @@
-import { chatStartModes, presetForChatHarness } from "@superset/chat/core";
+import {
+	chatHarnessForPreset,
+	chatStartModes,
+	presetForChatHarness,
+} from "@superset/chat/core";
 import { AGENT_DEFAULT_MODE } from "@superset/chat/protocol";
 import type { ChatRuntime } from "@superset/chat-runtime";
 import { TRPCError } from "@trpc/server";
@@ -56,22 +60,50 @@ type ModeSupport = {
 
 /**
  * A ready injected descriptor is the installed provider's own statement, so
- * it replaces the built-in list for its preset — including having no start
- * modes, which then proves nothing and fails closed.
+ * it replaces the built-in list for its preset, including publishing no
+ * start modes at all.
  */
+function readyProvider(
+	presetId: string | null,
+	harness: string | null,
+	providers: readonly SubagentProviderDescriptor[],
+): SubagentProviderDescriptor | undefined {
+	const ready = providers.filter(
+		(provider) => provider.state === undefined || provider.state === "ready",
+	);
+	return (
+		ready.find((provider) => provider.id === presetId) ??
+		ready.find((provider) => provider.harness === harness)
+	);
+}
+
 function modeSupport(
 	presetId: string | null,
 	harness: string | null,
 	providers: readonly SubagentProviderDescriptor[],
 ): ModeSupport | undefined {
-	const ready = providers.filter(
-		(provider) => provider.state === undefined || provider.state === "ready",
-	);
-	const dynamic =
-		ready.find((provider) => provider.id === presetId) ??
-		ready.find((provider) => provider.harness === harness);
+	const dynamic = readyProvider(presetId, harness, providers);
 	if (dynamic) return dynamic.startModes;
 	return presetId ? chatStartModes(presetId) : undefined;
+}
+
+/**
+ * A known provider that publishes no start modes. An unknown preset or
+ * harness proves nothing; only a ready descriptor without modes or a
+ * built-in preset with a harness but no mode list qualifies.
+ */
+function hasNoStartModes(
+	presetId: string | null,
+	harness: string | null,
+	providers: readonly SubagentProviderDescriptor[],
+): boolean {
+	const dynamic = readyProvider(presetId, harness, providers);
+	if (dynamic) return dynamic.startModes === undefined;
+	return (
+		presetId !== null &&
+		chatHarnessForPreset(presetId) !== undefined &&
+		chatStartModes(presetId) === undefined
+	);
 }
 
 /** Native permission settings with known meanings, separator- and case-free. */
@@ -164,25 +196,68 @@ export function presetIdForSession(
 	return presetForChatHarness(session.harness) ?? null;
 }
 
+export type SessionMode = {
+	modeId: string;
+	rank: ModeRank;
+	presetId: string | null;
+	harness: string;
+};
+
+/** One lookup for everything the start and follow-up checks need about a session. */
+function lookupSessionMode(
+	db: HostDb,
+	chat: ChatRuntime,
+	sessionId: string,
+	providers: readonly SubagentProviderDescriptor[] = [],
+): { confirmed: SessionMode | null; started: boolean; modeless: boolean } {
+	const row = chat.sessions.get(sessionId);
+	const state = chat.live.get(sessionId)?.state;
+	if (!row || !state)
+		return { confirmed: null, started: false, modeless: false };
+	const presetId = presetIdForSession(db, row, providers);
+	const started =
+		state.status !== "starting" &&
+		state.status !== "dead" &&
+		state.modeUnconfirmed !== true;
+	// A provider with no start modes is never ranked from a native mode name.
+	const modeless = hasNoStartModes(presetId, row.harness, providers);
+	let confirmed: SessionMode | null = null;
+	if (
+		started &&
+		!modeless &&
+		state.modeId &&
+		state.modeId !== AGENT_DEFAULT_MODE
+	) {
+		const support = modeSupport(presetId, row.harness, providers);
+		const rank = rankIn(support?.modes, state.modeId);
+		if (rank !== null)
+			confirmed = {
+				modeId: state.modeId,
+				rank,
+				presetId,
+				harness: row.harness,
+			};
+	}
+	return { confirmed, started, modeless };
+}
+
+/** The confirmed mode only: starting, dead, unconfirmed and provider-default sessions prove nothing. */
+export function sessionMode(
+	db: HostDb,
+	chat: ChatRuntime,
+	sessionId: string,
+	providers: readonly SubagentProviderDescriptor[] = [],
+): SessionMode | null {
+	return lookupSessionMode(db, chat, sessionId, providers).confirmed;
+}
+
 export function sessionModeRank(
 	db: HostDb,
 	chat: ChatRuntime,
 	sessionId: string,
 	providers: readonly SubagentProviderDescriptor[] = [],
 ): ModeRank | null {
-	const state = chat.live.get(sessionId)?.state;
-	if (
-		!state?.modeId ||
-		state.status === "starting" ||
-		state.status === "dead" ||
-		state.modeId === AGENT_DEFAULT_MODE
-	)
-		return null;
-	const row = chat.sessions.get(sessionId);
-	if (!row) return null;
-	const presetId = presetIdForSession(db, row, providers);
-	const support = modeSupport(presetId, row.harness, providers);
-	return rankIn(support?.modes, state.modeId);
+	return sessionMode(db, chat, sessionId, providers)?.rank ?? null;
 }
 
 export { sessionModeRank as parentModeRank };
@@ -198,11 +273,56 @@ export function requireParentCeiling(rank: ModeRank | null): ModeRank {
 }
 
 /**
- * The one mode a child starts in. An asked-for mode must be a classified chat
- * mode at or below the parent; no ask means the safest working mode at or
- * below the parent, never the harness default, which is full access for
- * several providers. A mode whose native setting this list does not know
- * proves nothing and cannot be used.
+ * A follow-up may go to a child whose confirmed mode is at or below the
+ * parent's confirmed ceiling. A provider with no start modes reports no
+ * classified mode, or an opaque native one, and is assigned no rank: it
+ * may proceed only once started and only under a confirmed full-access
+ * parent. That default never becomes the child's own ceiling.
+ */
+export function requireChildWithinParentCeiling(
+	db: HostDb,
+	chat: ChatRuntime,
+	parentSessionId: string,
+	childSessionId: string,
+	providers: readonly SubagentProviderDescriptor[] = [],
+): void {
+	const ceiling = requireParentCeiling(
+		lookupSessionMode(db, chat, parentSessionId, providers).confirmed?.rank ??
+			null,
+	);
+	const child = lookupSessionMode(db, chat, childSessionId, providers);
+	if (child.confirmed) {
+		if (child.confirmed.rank > ceiling)
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message:
+					"The child has more permissions than its parent. Lower the child's mode before sending.",
+			});
+		return;
+	}
+	if (child.started && child.modeless) {
+		if (ceiling === 3) return;
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message:
+				"The child runs at its provider default, which cannot be proven at or below the parent's permission level. Raise the parent session to full access before sending.",
+		});
+	}
+	throw new TRPCError({
+		code: "PRECONDITION_FAILED",
+		message:
+			"The child has no confirmed permission mode. Wait for it to start and check its mode before sending.",
+	});
+}
+
+/**
+ * The one mode a child starts in, or undefined for a provider with no
+ * start modes, which then starts at its own default with no override. An
+ * asked-for mode must be classified and at or below the parent. With no
+ * ask, a same-provider child inherits the parent's exact confirmed mode,
+ * a cross-provider child prefers its declared default, and failing that
+ * the closest classified mode at or below the parent wins. Nothing here
+ * upgrades rights, and an unconfirmed parent proves no ceiling.
  */
 export function resolveChildMode(input: {
 	presetId: string | null;
@@ -210,28 +330,50 @@ export function resolveChildMode(input: {
 	agentLabel: string;
 	requestedMode: string | undefined;
 	parentRank: ModeRank | null;
+	parentModeId?: string | null;
+	parentPresetId?: string | null;
+	parentHarness?: string | null;
 	providers?: readonly SubagentProviderDescriptor[];
-}): string {
+}): string | undefined {
+	const ceiling = requireParentCeiling(input.parentRank);
+	const requested =
+		input.requestedMode === AGENT_DEFAULT_MODE
+			? undefined
+			: input.requestedMode;
 	const support = modeSupport(
 		input.presetId,
 		input.harness ?? null,
 		input.providers ?? [],
 	);
-	if (!support)
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: `Cannot start a subagent on ${input.agentLabel}: this host has no classified chat modes for it, so a safe start mode cannot be proven.`,
-		});
-	const ceiling = requireParentCeiling(input.parentRank);
+	if (!support) {
+		if (
+			!hasNoStartModes(
+				input.presetId,
+				input.harness ?? null,
+				input.providers ?? [],
+			)
+		)
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: `Cannot start a subagent on ${input.agentLabel}: this host has no classified chat modes for it, so a safe start mode cannot be proven.`,
+			});
+		if (requested !== undefined)
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: `Launch mode "${requested}" for ${input.agentLabel} cannot be used because this provider has no start modes, so the mode cannot be proven or enforced. Omit the mode to start at the provider default.`,
+			});
+		if (ceiling !== 3)
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: `No start mode for ${input.agentLabel} is at or below the parent session's permission level, so the subagent was not started. This provider runs at its own default; raise the parent session to full access first.`,
+			});
+		return undefined;
+	}
 	const ranked = support.modes.flatMap((mode) => {
 		const rank = modeRank(mode);
 		return rank === null ? [] : [{ id: mode.id, rank }];
 	});
 
-	const requested =
-		input.requestedMode === AGENT_DEFAULT_MODE
-			? undefined
-			: input.requestedMode;
 	if (requested !== undefined) {
 		const chosen = ranked.find((mode) => mode.id === requested);
 		if (!chosen)
@@ -249,8 +391,25 @@ export function resolveChildMode(input: {
 		return chosen.id;
 	}
 
-	const cap = Math.min(ceiling, 1) as ModeRank;
-	const eligible = ranked.filter((mode) => mode.rank <= cap);
+	const sameProvider =
+		input.parentPresetId && input.presetId
+			? input.parentPresetId === input.presetId
+			: Boolean(
+					input.parentHarness &&
+						input.harness &&
+						input.parentHarness === input.harness,
+				);
+	if (
+		sameProvider &&
+		input.parentModeId &&
+		input.parentModeId !== AGENT_DEFAULT_MODE
+	) {
+		const inherited = ranked.find((mode) => mode.id === input.parentModeId);
+		if (inherited && inherited.rank <= ceiling) return inherited.id;
+	}
+	const declared = ranked.find((mode) => mode.id === support.defaultModeId);
+	if (declared && declared.rank <= ceiling) return declared.id;
+	const eligible = ranked.filter((mode) => mode.rank <= ceiling);
 	if (eligible.length === 0)
 		throw new TRPCError({
 			code: "FORBIDDEN",

@@ -22,7 +22,11 @@ import type {
 	UsageLimit,
 	UserContent,
 } from "@superset/chat/protocol";
-import { AGENT_DEFAULT_MODE, isHiddenText } from "@superset/chat/protocol";
+import {
+	AGENT_DEFAULT_MODE,
+	isHiddenText,
+	isUsageLimitMessage,
+} from "@superset/chat/protocol";
 import { z } from "zod";
 import { BackgroundTasks } from "../backgroundTasks";
 import { EventQueue } from "../eventQueue";
@@ -36,9 +40,11 @@ import type {
 	ResolvedAttachment,
 } from "../types";
 import {
+	isAcpQuotaError,
+	isClaudeUsageError,
 	type RefusedWindow,
 	refusedWindow,
-	USAGE_LIMIT_TEXT,
+	refusedWindowOfError,
 } from "../usageLimit";
 import {
 	AIR_ASYNC_TASK_STOP_METHOD,
@@ -211,6 +217,8 @@ function resolvedModelOf(raw: unknown): string | undefined {
 
 type AcpStateUpdate = z.infer<typeof acpStateUpdateSchema>;
 
+type AgentError = { code?: number | undefined; data?: unknown };
+
 type V2Turn = {
 	id: string;
 	inserted: boolean;
@@ -276,6 +284,40 @@ export class AcpMissingNativeSessionError extends Error {
 		this.harnessSessionId = harnessSessionId;
 		this.cause = cause;
 	}
+}
+
+type ProviderChange = { from: string; to?: string };
+
+const providerChangeSchema = z.union([
+	z
+		.object({
+			reason: z.literal("model_provider_mismatch"),
+			modelProvider: z.string(),
+			currentModelProvider: z.string(),
+		})
+		.transform(({ modelProvider, currentModelProvider }) => ({
+			from: modelProvider,
+			to: currentModelProvider,
+		})),
+	z
+		.object({
+			reason: z.literal("model_provider_not_configured"),
+			modelProvider: z.string(),
+		})
+		.transform(({ modelProvider }) => ({ from: modelProvider })),
+]);
+
+function providerChangeOf(error: unknown): ProviderChange | null {
+	if (!(error instanceof AcpRpcError)) return null;
+	const parsed = providerChangeSchema.safeParse(error.data);
+	return parsed.success ? parsed.data : null;
+}
+
+function providerChangeNotice({ from, to }: ProviderChange): string {
+	const change = to
+		? `This chat was on model provider "${from}", and the agent now uses "${to}".`
+		: `This chat was on model provider "${from}", which is no longer set up.`;
+	return `${change} It continues in a copy of the conversation. The original is unchanged.`;
 }
 
 export type AcpAdapterOptions = SpawnAcpOptions & {
@@ -549,6 +591,12 @@ export class AcpAdapter implements HarnessAdapter {
 	private modeConfigId: string | null = null;
 	private modeId: string | undefined;
 	private reportedModeId: string | undefined;
+	private modeBeforeRequest: string | undefined;
+	private readonly modeWaiters = new Set<{
+		wanted: string;
+		previous: string | undefined;
+		finish: (confirmed: boolean) => void;
+	}>();
 	private requiredMode?: { id: string; accepted: boolean };
 	private replanning = false;
 	/** The mode a replan left, while the session stays in the plan mode it entered. */
@@ -557,6 +605,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private readonly selectionsInFlight = new Set<Promise<void>>();
 	private readonly strict?: StrictSelections;
 	private pendingStart: { apply: (listed: boolean) => void } | null = null;
+	private startupRequiredMode?: { id: string; accepted: boolean };
 	private settleStartSelections: (taken: ChatSelections) => void = () => {};
 	private readonly takenStartSelections = new Promise<ChatSelections>(
 		(resolve) => {
@@ -882,6 +931,51 @@ export class AcpAdapter implements HarnessAdapter {
 		return this.options.clientApprovalModes ? this.modeId : this.reportedModeId;
 	}
 
+	private modeReportState(
+		wanted: string,
+		previous: string | undefined,
+	): "confirmed" | "conflict" | "waiting" {
+		if (this.reportedModeId === wanted) return "confirmed";
+		if (this.reportedModeId !== undefined && this.reportedModeId !== previous)
+			return "conflict";
+		return "waiting";
+	}
+
+	private noteReportedMode(modeId: string | undefined): void {
+		this.reportedModeId = modeId;
+		for (const waiter of [...this.modeWaiters]) {
+			const state = this.modeReportState(waiter.wanted, waiter.previous);
+			if (state !== "waiting") waiter.finish(state === "confirmed");
+		}
+	}
+
+	private awaitReportedMode(
+		wanted: string,
+		previous: string | undefined,
+	): Promise<boolean> {
+		const state = this.modeReportState(wanted, previous);
+		if (state !== "waiting") return Promise.resolve(state === "confirmed");
+		if (this.disposed || this.dead) return Promise.resolve(false);
+		return new Promise((resolve) => {
+			let timer: ReturnType<typeof setTimeout>;
+			const waiter = {
+				wanted,
+				previous,
+				finish: (confirmed: boolean) => {
+					clearTimeout(timer);
+					this.modeWaiters.delete(waiter);
+					resolve(confirmed);
+				},
+			};
+			timer = setTimeout(() => waiter.finish(false), this.requestTimeoutMs());
+			this.modeWaiters.add(waiter);
+		});
+	}
+
+	private releaseModeWaiters(): void {
+		for (const waiter of [...this.modeWaiters]) waiter.finish(false);
+	}
+
 	private selectPermissionMode(
 		modeId: string,
 		configId: string | null,
@@ -906,7 +1000,9 @@ export class AcpAdapter implements HarnessAdapter {
 		configId: string | null,
 	): Promise<boolean> {
 		if (!this.client || !this.sessionId) return false;
-		this.reportedModeId = undefined;
+		this.releaseModeWaiters();
+		this.modeBeforeRequest = this.reportedModeId;
+		this.noteReportedMode(undefined);
 		if (this.strict) return this.changeSelection(configId, modeId);
 		try {
 			if (this.modeId && this.replans(this.modeId, modeId))
@@ -920,13 +1016,32 @@ export class AcpAdapter implements HarnessAdapter {
 
 	private applyDefaultMode(modeId: string): Promise<boolean> {
 		const previous = this.modeId;
-		this.emitSession({ modeId });
+		this.modeId = modeId;
 		if (!this.client || !this.sessionId) return Promise.resolve(false);
 		const pending =
 			previous && this.replans(previous, modeId)
 				? this.replan(previous)
 				: this.requestMode(modeId);
 		this.trackSelection(pending);
+		void pending.then(
+			(response) => {
+				if (
+					response &&
+					typeof response === "object" &&
+					"configOptions" in response
+				) {
+					this.handleConfigOptions(response);
+					return;
+				}
+				const report = modeReportSchema.safeParse(response).data;
+				const current = report?.currentModeId ?? report?.modes?.currentModeId;
+				if (current) {
+					this.noteReportedMode(current);
+					this.emitSession({ modeId: current });
+				}
+			},
+			() => undefined,
+		);
 		void pending.catch((error: Error) => {
 			if (error instanceof AcpTimeoutError) {
 				this.emitNotice("error", unconfirmedSelectionMessage(error));
@@ -1069,14 +1184,14 @@ export class AcpAdapter implements HarnessAdapter {
 	): Promise<void> {
 		const previous = this.configRevision;
 		const changingMode = configId === null || configId === this.modeConfigId;
-		const previousMode = this.reportedModeId;
+		const previousMode = this.reportedModeId ?? this.modeBeforeRequest;
+		if (changingMode) this.modeBeforeRequest = undefined;
 		const response = await (configId === null
 			? this.requestMode(value)
 			: this.requestConfigOption(configId, value));
 		if (
 			changingMode &&
-			previousMode !== this.reportedModeId &&
-			this.reportedModeId !== value
+			this.modeReportState(value, previousMode) === "conflict"
 		)
 			throw new Error("Conflicting mode reports");
 		if (previous === this.configRevision) {
@@ -1107,17 +1222,35 @@ export class AcpAdapter implements HarnessAdapter {
 			const report = modeReportSchema.safeParse(response).data;
 			const current = report?.currentModeId ?? report?.modes?.currentModeId;
 			if (current) {
+				const configMode =
+					"configOptions" in response
+						? acpConfigOptionUpdateSchema
+								.safeParse(response)
+								.data?.configOptions.find(
+									(entry) =>
+										(entry.configId ?? entry.id) === this.modeConfigId ||
+										entry.category === "mode",
+								)?.currentValue
+						: undefined;
 				if (
 					(report?.modes?.currentModeId &&
 						report.modes.currentModeId !== current) ||
-					((this.reportedModeId !== previousMode ||
-						("configOptions" in response && this.modeConfigId)) &&
+					(typeof configMode === "string" && configMode !== current) ||
+					(this.reportedModeId !== undefined &&
+						this.reportedModeId !== previousMode &&
 						this.reportedModeId !== current)
 				)
 					throw new Error("Conflicting mode reports");
-				this.reportedModeId = current;
+				this.noteReportedMode(current);
 				if (this.modeId !== current) this.emitSession({ modeId: current });
 			}
+		}
+		if (changingMode && this.reportedModeId !== value) {
+			const confirmed = await this.awaitReportedMode(value, previousMode);
+			if (!confirmed)
+				throw new Error(
+					`The agent did not confirm permission mode "${value}". Check the mode and retry.`,
+				);
 		}
 	}
 
@@ -1174,10 +1307,7 @@ export class AcpAdapter implements HarnessAdapter {
 		this.configOptions = previous.map((option) =>
 			option.id === configId ? { ...option, currentValue: value } : option,
 		);
-		this.emitSession({
-			configOptions: this.configOptions,
-			...(configId === this.modeConfigId ? { modeId: value } : {}),
-		});
+		this.emitSession({ configOptions: this.configOptions });
 		const request = this.requestConfigOption(configId, value);
 		this.trackSelection(request);
 		request
@@ -1307,15 +1437,29 @@ export class AcpAdapter implements HarnessAdapter {
 		if (!this.client || !this.sessionId) return null;
 		if (!this.supportsSessionCapability("fork")) return null;
 		if (cut && !this.options.forkAtMessage) return null;
-		const response = await this.client.request(
+		return this.requestFork(
+			this.client,
+			this.sessionId,
+			this.requestTimeoutMs(),
+			cut,
+		);
+	}
+
+	private async requestFork(
+		client: AcpRpcClient,
+		sessionId: string,
+		timeoutMs: number,
+		cut?: { upToMessageId: string },
+	): Promise<string | null> {
+		const response = await client.request(
 			"session/fork",
 			{
-				sessionId: this.sessionId,
+				sessionId,
 				cwd: this.cwd,
 				mcpServers: [],
 				...(cut ? { _meta: airForkPointMeta(cut.upToMessageId) } : {}),
 			},
-			this.requestTimeoutMs(),
+			timeoutMs,
 		);
 		const parsed = acpNewSessionResponseSchema.safeParse(response);
 		return parsed.success ? parsed.data.sessionId : null;
@@ -1407,6 +1551,7 @@ export class AcpAdapter implements HarnessAdapter {
 	async dispose(): Promise<void> {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.releaseModeWaiters();
 		this.pendingStart?.apply(false);
 		this.settleStartSelections({});
 		this.stalePendingApprovals();
@@ -1505,6 +1650,15 @@ export class AcpAdapter implements HarnessAdapter {
 
 	private async bootstrap(startOptions: HarnessStartOptions): Promise<void> {
 		this.emitSession({ status: "starting" });
+		const requiredStartMode = this.startModeId(startOptions, false);
+		if (
+			startOptions.modeId &&
+			requiredStartMode &&
+			!this.options.clientApprovalModes
+		) {
+			this.requiredMode = { id: requiredStartMode, accepted: false };
+			this.startupRequiredMode = this.requiredMode;
+		}
 		try {
 			await this.ensureConnected(startOptions.cwd);
 			if (this.disposed || !this.client) return;
@@ -1515,17 +1669,19 @@ export class AcpAdapter implements HarnessAdapter {
 
 			let response: unknown;
 			let resumed = false;
+			let reopenedSessionId = startOptions.resume?.harnessSessionId ?? null;
+			let forkedFrom: ProviderChange | null = null;
 			if (startOptions.resume) {
 				this.replaying = true;
 				this.quietReplay = startOptions.resume.quiet === true;
 				this.loadingSessionId = startOptions.resume.harnessSessionId;
 				const resumeMethod =
 					this.negotiatedVersion >= 2 ? "session/resume" : "session/load";
-				try {
-					response = await client.request(
+				const reopen = (sessionId: string) =>
+					client.request(
 						resumeMethod,
 						{
-							sessionId: startOptions.resume.harnessSessionId,
+							sessionId,
 							cwd: startOptions.cwd,
 							mcpServers,
 							...(this.negotiatedVersion >= 2
@@ -1534,34 +1690,59 @@ export class AcpAdapter implements HarnessAdapter {
 						},
 						startupTimeoutMs,
 					);
+				try {
+					response = await reopen(startOptions.resume.harnessSessionId);
 					resumed = true;
 				} catch (loadError) {
-					// A session that was started but never prompted has no transcript,
-					// so the agent answers "not found". Any other failure keeps the
-					// conversation, and a new session would hide it from the agent.
-					if (!sessionMissing(loadError)) {
-						throw new Error(
-							`Could not reopen this conversation. ${(loadError as Error).message}`,
-						);
-					}
-					const strict =
-						startOptions.resume.strict ?? this.options.strictResume ?? false;
-					if (strict) {
-						throw new AcpMissingNativeSessionError(
-							startOptions.resume.harnessSessionId,
-							loadError,
-						);
-					}
-					this.emitNotice(
-						"info",
-						"No earlier conversation to open, so this is a new one.",
-					);
 					console.warn(`[acp] ${resumeMethod} failed`, loadError);
-					response = await client.request(
-						"session/new",
-						{ cwd: startOptions.cwd, mcpServers },
-						startupTimeoutMs,
-					);
+					const providerChange = providerChangeOf(loadError);
+					if (providerChange && this.supportsSessionCapability("fork")) {
+						try {
+							const forkId = await this.requestFork(
+								client,
+								startOptions.resume.harnessSessionId,
+								startupTimeoutMs,
+							);
+							if (!forkId)
+								throw new Error("session/fork returned no session id");
+							reopenedSessionId = forkId;
+							this.loadingSessionId = forkId;
+							this.emitSession({ harnessSessionId: forkId });
+							// A fork replays nothing; loading it replays the copied history.
+							response = await reopen(forkId);
+						} catch (forkError) {
+							throw new Error(
+								`Could not reopen this conversation. ${failedRequestMessage(forkError)}`,
+							);
+						}
+						forkedFrom = providerChange;
+						resumed = true;
+					} else if (!sessionMissing(loadError)) {
+						// A session that was started but never prompted has no transcript,
+						// so the agent answers "not found". Any other failure keeps the
+						// conversation, and a new session would hide it from the agent.
+						throw new Error(
+							`Could not reopen this conversation. ${failedRequestMessage(loadError)}`,
+						);
+					} else {
+						const strict =
+							startOptions.resume.strict ?? this.options.strictResume ?? false;
+						if (strict) {
+							throw new AcpMissingNativeSessionError(
+								startOptions.resume.harnessSessionId,
+								loadError,
+							);
+						}
+						this.emitNotice(
+							"info",
+							"No earlier conversation to open, so this is a new one.",
+						);
+						response = await client.request(
+							"session/new",
+							{ cwd: startOptions.cwd, mcpServers: [] },
+							startupTimeoutMs,
+						);
+					}
 				} finally {
 					if (this.quietReplay) this.main.discardOpen();
 					this.replaying = false;
@@ -1570,6 +1751,9 @@ export class AcpAdapter implements HarnessAdapter {
 					// Nothing follows the replay, so the last item it opened has no
 					// later turn to flush it.
 					this.main.flush();
+				}
+				if (forkedFrom) {
+					this.emitNotice("info", providerChangeNotice(forkedFrom));
 				}
 			} else {
 				response = await client.request(
@@ -1583,7 +1767,7 @@ export class AcpAdapter implements HarnessAdapter {
 			const parsed = acpNewSessionResponseSchema.safeParse(response);
 			this.sessionId = parsed.success
 				? parsed.data.sessionId
-				: (startOptions.resume?.harnessSessionId ?? null);
+				: reopenedSessionId;
 
 			if (!this.sessionId) {
 				this.emitNotice("error", "acp agent returned no session id");
@@ -1596,7 +1780,7 @@ export class AcpAdapter implements HarnessAdapter {
 			}
 
 			if (parsed.success && parsed.data.modes?.currentModeId)
-				this.reportedModeId = parsed.data.modes.currentModeId;
+				this.noteReportedMode(parsed.data.modes.currentModeId);
 			this.emitSession({
 				status: this.statusAfterApprovals(),
 				harnessSessionId: this.sessionId,
@@ -1742,7 +1926,11 @@ export class AcpAdapter implements HarnessAdapter {
 			this.endCompactions();
 			if (this.v2Turn?.id === turnId) this.v2Turn = null;
 			if (this.dead) return;
-			this.failRefusedTurn(turnId, this.turnError(error));
+			this.failRefusedTurn(
+				turnId,
+				this.turnError(error),
+				error instanceof AcpRpcError ? error : undefined,
+			);
 		}
 	}
 
@@ -1796,6 +1984,7 @@ export class AcpAdapter implements HarnessAdapter {
 				this.turnError(
 					idle.error?.message ?? "The agent stopped with an error.",
 				),
+				idle.error ?? undefined,
 			);
 		else this.finishTurn(turnId, idle.stopReason ?? undefined);
 	}
@@ -1824,8 +2013,12 @@ export class AcpAdapter implements HarnessAdapter {
 	}
 
 	/** A failed turn, reported as a usage limit when the agent refused for usage. */
-	private failRefusedTurn(turnId: string, failure: TurnError): void {
-		const limit = this.usageLimitFrom(failure.message);
+	private failRefusedTurn(
+		turnId: string,
+		failure: TurnError,
+		error?: AgentError,
+	): void {
+		const limit = this.usageLimitFrom(failure.message, error);
 		if (limit) this.emitSession({ usageLimit: limit });
 		this.failTurn(
 			turnId,
@@ -2011,7 +2204,7 @@ export class AcpAdapter implements HarnessAdapter {
 				this.handleAvailableCommands(outer.data.update);
 				return;
 			case "current_mode_update":
-				this.reportedModeId = update.data.currentModeId;
+				this.noteReportedMode(update.data.currentModeId);
 				if (update.data.currentModeId && !this.options.clientApprovalModes) {
 					const previous = this.modeId;
 					if (previous !== update.data.currentModeId) this.strict?.invalidate();
@@ -2020,13 +2213,13 @@ export class AcpAdapter implements HarnessAdapter {
 						"configOptions" in outer.data.update &&
 						!this.handleConfigOptions(outer.data.update)
 					)
-						this.reportedModeId = undefined;
+						this.noteReportedMode(undefined);
 					this.replanAfterAgent(previous);
 				}
 				return;
 			case "config_option_update":
 				if (!this.handleConfigOptions(outer.data.update)) {
-					this.reportedModeId = undefined;
+					this.noteReportedMode(undefined);
 					this.strict?.invalidate();
 				}
 				this.restorePicksAfterContextReset();
@@ -2784,11 +2977,12 @@ export class AcpAdapter implements HarnessAdapter {
 		if (mode || this.modeConfigId) {
 			const report = modeReportSchema.safeParse(raw).data;
 			const sessionMode = report?.currentModeId ?? report?.modes?.currentModeId;
-			this.reportedModeId =
+			this.noteReportedMode(
 				modes.length === 1 &&
-				(!sessionMode || sessionMode === mode?.currentValue)
+					(!sessionMode || sessionMode === mode?.currentValue)
 					? mode?.currentValue
-					: undefined;
+					: undefined,
+			);
 		}
 		if (mode || this.strict) this.modeConfigId = mode?.id ?? null;
 		const previousModeId = this.modeId;
@@ -2961,6 +3155,7 @@ export class AcpAdapter implements HarnessAdapter {
 				? { id: modeId, accepted: false }
 				: undefined;
 		this.requiredMode = required;
+		if (!this.options.clientApprovalModes) this.startupRequiredMode = required;
 		const finish = (taken: ChatSelections) => {
 			if (required) {
 				required.accepted =
@@ -3422,6 +3617,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private handleExit(code: number | null): void {
 		if (this.disposed || this.dead) return;
 		this.dead = true;
+		this.releaseModeWaiters();
 		this.stalePendingApprovals();
 		for (const sessionId of [...this.subagents.keys()]) {
 			this.finishSubagent(sessionId, "failed");
@@ -3454,7 +3650,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private turnError(error: unknown): TurnError {
 		const message =
 			error instanceof AcpRpcError
-				? error.detail
+				? agentWords(error)
 				: error instanceof Error
 					? error.message
 					: String(error);
@@ -3572,7 +3768,7 @@ export class AcpAdapter implements HarnessAdapter {
 	}
 
 	private authAwareMessage(error: unknown): string {
-		const message = error instanceof Error ? error.message : String(error);
+		const message = failedRequestMessage(error);
 		if (/auth/i.test(message)) {
 			return this.loginCommand
 				? `${message}. Run \`${this.loginCommand}\` in a terminal, then reopen this chat.`
@@ -3717,14 +3913,24 @@ export class AcpAdapter implements HarnessAdapter {
 	}
 
 	/**
-	 * The agent forwards Claude's `rate_limit_event` on its usage updates and
-	 * ends a refused turn with the CLI's own words. A refusal paid for by extra
-	 * usage reports nothing, and a turn that survives one is not a limit.
+	 * The agent forwards Claude's `rate_limit_event` on the error that fails the
+	 * turn and on its usage updates. The CLI's own words are the last resort. A
+	 * refusal paid for by extra usage reports nothing, and a turn that survives
+	 * one is not a limit.
 	 */
-	private usageLimitFrom(message: string): UsageLimit | null {
-		const refused = this.refused;
+	private usageLimitFrom(
+		message: string,
+		error: AgentError = {},
+	): UsageLimit | null {
+		const refused = refusedWindowOfError(error.data) ?? this.refused;
 		this.refused = null;
-		if (!refused && !USAGE_LIMIT_TEXT.test(message)) return null;
+		if (
+			!refused &&
+			!isClaudeUsageError(error.data, message) &&
+			!isAcpQuotaError(error.code) &&
+			!isUsageLimitMessage(message)
+		)
+			return null;
 		return {
 			hitAtMs: this.now(),
 			...(refused?.resetsAtMs ? { resetsAtMs: refused.resetsAtMs } : {}),
@@ -3741,6 +3947,16 @@ export class AcpAdapter implements HarnessAdapter {
 		if (session.modeId) this.modeId = session.modeId;
 		if (session.modeId && session.modeId !== PLAN_MODE_ID)
 			this.replannedFrom = null;
+		if (
+			session.modeId &&
+			this.requiredMode &&
+			this.requiredMode === this.startupRequiredMode &&
+			!this.requiredMode.accepted &&
+			session.modeId !== this.requiredMode.id
+		) {
+			const { modeId: _unconfirmed, ...rest } = session;
+			session = rest;
+		}
 		this.emit({ kind: "session", session });
 	}
 
@@ -3882,4 +4098,26 @@ function flattenSelectOptions(
 			};
 		});
 	});
+}
+
+/**
+ * The ACP SDK answers an agent's unexpected error with a bare "Internal error" and
+ * puts the error's words in `data.message`, or in `data.details` when they are not JSON.
+ */
+function agentWords(error: AcpRpcError): string {
+	if (error.detail !== "Internal error") return error.detail;
+	const data = error.data;
+	if (typeof data !== "object" || data === null) return error.detail;
+	const { message, details } = data as Record<string, unknown>;
+	return (
+		[message, details].find(
+			(words): words is string => typeof words === "string" && !!words.trim(),
+		) ?? error.detail
+	);
+}
+
+function failedRequestMessage(error: unknown): string {
+	if (error instanceof AcpRpcError)
+		return `${error.method}: ${agentWords(error)}`;
+	return error instanceof Error ? error.message : String(error);
 }

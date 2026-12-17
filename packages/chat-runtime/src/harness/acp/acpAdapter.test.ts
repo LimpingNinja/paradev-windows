@@ -26,7 +26,8 @@ class FakeAcpAgent {
 	 * session does. */
 	loadFails = false;
 	/** Answer session/load with this error instead. */
-	loadError: { code: number; message: string } | null = null;
+	loadError: { code: number; message: string; data?: unknown } | null = null;
+	forkLoadError: { code: number; message: string } | null = null;
 	/** Answer nothing, as an agent stuck on a login prompt does. */
 	silent = false;
 	/** What the agent answers `initialize` with; older agents answer 1. */
@@ -70,7 +71,7 @@ class FakeAcpAgent {
 	 * rate-limited Claude does. */
 	promptFailure: {
 		updates: Record<string, unknown>[];
-		error: { code: number; message: string };
+		error: { code: number; message: string; data?: unknown };
 	} | null = null;
 	/** Answer session/prompt once the message is inserted, as a v2 agent does. */
 	insertOnPrompt = false;
@@ -321,6 +322,12 @@ class FakeAcpAgent {
 		return this.sent.find((f) => f.id === 9001);
 	}
 
+	private loadErrorFor(frame: { params?: Record<string, unknown> }) {
+		return frame.params?.sessionId === "sess-forked"
+			? this.forkLoadError
+			: this.loadError;
+	}
+
 	private onSend(line: string): void {
 		const frame = JSON.parse(line) as {
 			id?: number;
@@ -407,8 +414,12 @@ class FakeAcpAgent {
 				this.respond(frame.id as number, { sessionId: "sess-forked" });
 			} else if (frame.method === "session/delete") {
 				this.respond(frame.id as number, {});
-			} else if (resumes && this.loadError) {
-				this.deliver({ jsonrpc: "2.0", id: frame.id, error: this.loadError });
+			} else if (resumes && this.loadErrorFor(frame)) {
+				this.deliver({
+					jsonrpc: "2.0",
+					id: frame.id,
+					error: this.loadErrorFor(frame),
+				});
 			} else if (resumes && this.loadFails) {
 				this.deliver({
 					jsonrpc: "2.0",
@@ -602,6 +613,7 @@ function startAdapter(
 		| "protocolVersion"
 		| "pluginMcpServers"
 		| "strictResume"
+		| "hooks"
 	> = {},
 ): { adapter: AcpAdapter; events: AdapterEvent[] } {
 	let counter = 0;
@@ -738,6 +750,94 @@ describe("AcpAdapter", () => {
 		const turns = events.flatMap((e) => (e.kind === "turn" ? [e.turn] : []));
 		expect(turns.at(-1)?.status).toBe("failed");
 		expect(turns.at(-1)?.error?.kind).toBe("usage_limit");
+		await adapter.dispose();
+	});
+
+	it("a turn refused before any usage reports the limit from the error's own data", async () => {
+		const agent = new FakeAcpAgent();
+		agent.promptFailure = {
+			updates: [],
+			error: {
+				code: -32603,
+				message: "Internal error: Come back later.",
+				data: {
+					errorKind: "rate_limit",
+					rateLimit: {
+						status: "rejected",
+						resetsAt: 1795557600,
+						rateLimitType: "seven_day_overage_included",
+						isUsingOverage: false,
+					},
+				},
+			},
+		};
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		adapter.prompt([{ type: "text", text: "go" }]);
+		await flush(20);
+		const limit = sessionsOf(events)
+			.flatMap((session) => (session.usageLimit ? [session.usageLimit] : []))
+			.at(-1);
+		expect(limit?.resetsAtMs).toBe(1795557600_000);
+		expect(limit?.window).toBe("seven_day_overage_included");
+		const turns = events.flatMap((e) => (e.kind === "turn" ? [e.turn] : []));
+		expect(turns.at(-1)?.error?.kind).toBe("usage_limit");
+		await adapter.dispose();
+	});
+
+	it("a refusal the Claude agent reports with no window is a limit by the CLI's wording, and a passing rate limit is not", async () => {
+		const failed = async (message: string) => {
+			const agent = new FakeAcpAgent();
+			agent.promptFailure = {
+				updates: [],
+				error: { code: -32603, message, data: { errorKind: "rate_limit" } },
+			};
+			const { adapter, events } = startAdapter(agent);
+			await flush();
+			adapter.prompt([{ type: "text", text: "go" }]);
+			await flush(20);
+			await adapter.dispose();
+			return {
+				limit: sessionsOf(events)
+					.flatMap((session) =>
+						session.usageLimit ? [session.usageLimit] : [],
+					)
+					.at(-1),
+				kind: events.flatMap((e) => (e.kind === "turn" ? [e.turn] : [])).at(-1)
+					?.error?.kind,
+			};
+		};
+		const refused = await failed(
+			"Internal error: You've hit your Fable limit · resets Nov 24 at 2pm (America/Los_Angeles).",
+		);
+		expect(refused.kind).toBe("usage_limit");
+		expect(refused.limit).toEqual({ hitAtMs: 1 });
+		const passing = await failed(
+			"Internal error: API Error: 429 Too many requests, slow down.",
+		);
+		expect(passing.limit).toBeUndefined();
+		expect(passing.kind).not.toBe("usage_limit");
+	});
+
+	it("a quota refusal is a limit even when its words do not say so", async () => {
+		const agent = new FakeAcpAgent();
+		const words = "This API key's project budget is used up.";
+		agent.promptFailure = {
+			updates: [],
+			error: { code: -32003, message: words, data: { poolId: "codex" } },
+		};
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		adapter.prompt([{ type: "text", text: "go" }]);
+		await flush(20);
+		const turn = events
+			.flatMap((e) => (e.kind === "turn" ? [e.turn] : []))
+			.at(-1);
+		expect(turn?.error?.kind).toBe("usage_limit");
+		expect(turn?.error?.message).toBe(words);
+		expect(
+			sessionsOf(events).some((session) => session.usageLimit !== undefined),
+		).toBe(true);
 		await adapter.dispose();
 	});
 
@@ -2034,6 +2134,36 @@ describe("AcpAdapter", () => {
 		await adapter.dispose();
 	});
 
+	it("keeps a thought out of the reply that has the same message id", async () => {
+		const agent = new FakeAcpAgent();
+		agent.holdPrompts = true;
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		adapter.prompt([{ type: "text", text: "count" }]);
+		await flush();
+		agent.notify("sess-1", {
+			sessionUpdate: "agent_thought_chunk",
+			messageId: "msg_7",
+			content: { type: "text", text: "Checking the recurrence." },
+		});
+		agent.notify("sess-1", {
+			sessionUpdate: "agent_message_chunk",
+			messageId: "msg_7",
+			content: { type: "text", text: "153" },
+		});
+		agent.releasePrompts("end_turn");
+		await flush();
+
+		const items = itemsOf(events);
+		expect(
+			items.filter((item) => item.kind === "agent_message").at(-1),
+		).toMatchObject({ text: "153" });
+		expect(
+			items.filter((item) => item.kind === "reasoning").at(-1),
+		).toMatchObject({ text: "Checking the recurrence." });
+		await adapter.dispose();
+	});
+
 	it("surfaces the agent's own slash commands", async () => {
 		const agent = new FakeAcpAgent();
 		const adapter = new AcpAdapter({
@@ -2953,6 +3083,21 @@ describe("AcpAdapter on protocol v2", () => {
 
 	it("starts in the harness default mode when the client asks for none", async () => {
 		const agent = new FakeAcpAgent();
+		agent.selectionResponse = {
+			configOptions: [
+				{
+					configId: "mode",
+					name: "Mode",
+					type: "select",
+					category: "mode",
+					currentValue: "bypassPermissions",
+					options: [
+						{ value: "default", name: "Ask for approval" },
+						{ value: "bypassPermissions", name: "Full access" },
+					],
+				},
+			],
+		};
 		agent.newSessionConfigOptions = [
 			{
 				configId: "mode",
@@ -2972,7 +3117,7 @@ describe("AcpAdapter on protocol v2", () => {
 			{},
 			{ defaultModeId: "bypassPermissions" },
 		);
-		await flush();
+		await flush(16);
 
 		const sent = agent.sent.find(
 			(f) => f.method === "session/set_config_option",
@@ -2989,6 +3134,7 @@ describe("AcpAdapter on protocol v2", () => {
 	it("sets the default mode over session/set_mode on a v1 agent", async () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
+		agent.selectionResponse = { currentModeId: "bypassPermissions" };
 		agent.newSessionModes = {
 			currentModeId: "default",
 			availableModes: [
@@ -3934,6 +4080,14 @@ describe("AcpAdapter on protocol v2", () => {
 			sessionsOf(events)
 				.filter((session) => session.modeId !== undefined)
 				.pop()?.modeId,
+		).toBe("default");
+		expect(
+			sessionsOf(events)
+				.flatMap((session) =>
+					session.configOptions ? [session.configOptions] : [],
+				)
+				.at(-1)
+				?.find((option) => option.id === "mode")?.currentValue,
 		).toBe("bypassPermissions");
 		expect(
 			itemsOf(events).some(
@@ -6685,7 +6839,7 @@ describe("AcpAdapter explicit permission modes", () => {
 			agent,
 			undefined,
 			{ modeId: "plan" },
-			{ defaultModeId: full },
+			{ defaultModeId: full, requestTimeoutMs: 20 },
 		);
 		adapter.prompt(draft);
 		expect(await adapter.startSelections()).not.toHaveProperty("modeId");
@@ -6711,7 +6865,7 @@ describe("AcpAdapter explicit permission modes", () => {
 			agent,
 			undefined,
 			{ modeId: "plan" },
-			{ defaultModeId: full },
+			{ defaultModeId: full, requestTimeoutMs: 20 },
 		);
 		adapter.prompt(draft);
 		await flush(32);
@@ -6841,6 +6995,324 @@ describe("AcpAdapter explicit permission modes", () => {
 		adapter.prompt(draft);
 		await flush(32);
 		expect(sent(agent)).toBe(modeId === "default");
+		await adapter.dispose();
+	});
+});
+
+describe("AcpAdapter delayed permission mode reports", () => {
+	const draft = [{ type: "text" as const, text: "go" }];
+	const sent = (agent: FakeAcpAgent) =>
+		agent.sent.some((f) => f.method === "session/prompt");
+	const v1Modes = {
+		currentModeId: "default",
+		availableModes: [
+			{ id: "default", name: "Default" },
+			{ id: "ask", name: "Ask" },
+			{ id: "plan", name: "Plan" },
+		],
+	};
+	const modelOption = (currentValue: string) => ({
+		configId: "model",
+		name: "Model",
+		type: "select",
+		category: "model",
+		currentValue,
+		options: [
+			{ value: "swe", name: "SWE" },
+			{ value: "other", name: "Other" },
+		],
+	});
+	const modeOption = (currentValue: string) => ({
+		configId: "mode",
+		name: "Mode",
+		type: "select",
+		category: "mode",
+		currentValue,
+		options: [
+			{ value: "default", name: "Default" },
+			{ value: "accept-edits", name: "Code" },
+			{ value: "ask", name: "Ask" },
+			{ value: "bypassPermissions", name: "Full access" },
+		],
+	});
+
+	it("holds the first v1 prompt until a later current_mode_update, ignoring a redundant old report", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = v1Modes;
+		const { adapter } = startAdapter(agent, undefined, { modeId: "ask" });
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "default",
+		});
+		await flush(8);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "ask",
+		});
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		expect(await adapter.startSelections()).toEqual({ modeId: "ask" });
+		await adapter.dispose();
+	});
+
+	it("holds a live v2 prompt when the ack is stale until a later config_option_update", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modelOption("swe"), modeOption("default")];
+		agent.selectionResponse = {
+			configOptions: [modelOption("swe"), modeOption("default")],
+		};
+		const { adapter } = startAdapter(agent);
+		await flush(16);
+		const changed = adapter.setMode("bypassPermissions");
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("swe"), modeOption("bypassPermissions")],
+		});
+		expect(await changed).toBe(true);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("fails without dispatch when no report arrives, then a retry can confirm", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = v1Modes;
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				requestTimeoutMs: 20,
+			},
+		);
+		await flush(16);
+		expect(await adapter.setMode("ask")).toBe(false);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		expect(
+			events.some(
+				(e) =>
+					e.kind === "turn" &&
+					e.turn.status === "failed" &&
+					e.turn.error?.message.includes("ask"),
+			),
+		).toBe(true);
+		const changed = adapter.setMode("ask");
+		await flush(8);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "ask",
+		});
+		expect(await changed).toBe(true);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("does not trust a conflicting newer mode report", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = v1Modes;
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				requestTimeoutMs: 100,
+			},
+		);
+		await flush(16);
+		const changed = adapter.setMode("ask");
+		await flush(8);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "plan",
+		});
+		expect(await changed).toBe(false);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		await adapter.dispose();
+	});
+
+	it("strict start takes a delayed mode report that keeps the selected model", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			modelOption("swe"),
+			modeOption("accept-edits"),
+		];
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modelId: "swe", modeId: "ask" },
+			{ hooks: { strictSelections: { requiresEffort: () => false } } },
+		);
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("swe"), modeOption("ask")],
+		});
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		expect(await adapter.startSelections()).toEqual({
+			modelId: "swe",
+			modeId: "ask",
+		});
+		await adapter.dispose();
+	});
+
+	it("never publishes the initial full mode while a lower start mode settles on v1", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionModes = {
+			currentModeId: "bypassPermissions",
+			availableModes: [
+				{ id: "bypassPermissions", name: "Full access" },
+				{ id: "plan", name: "Plan" },
+			],
+		};
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modeId: "plan",
+		});
+		adapter.prompt(draft);
+		await flush(24);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		expect(published()).not.toContain("bypassPermissions");
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "current_mode_update",
+			currentModeId: "plan",
+		});
+		await flush(24);
+		expect(published().at(-1)).toBe("plan");
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("never publishes the initial full mode while a lower start mode settles on v2", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modeOption("bypassPermissions")];
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modeId: "ask",
+		});
+		adapter.prompt(draft);
+		await flush(24);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		expect(published()).not.toContain("bypassPermissions");
+		expect(sent(agent)).toBe(false);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modeOption("ask")],
+		});
+		await flush(24);
+		expect(published().at(-1)).toBe("ask");
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("keeps a rejected start mode unconfirmed when full access is reported later", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modeOption("bypassPermissions")];
+		agent.rejectSelections = true;
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modeId: "ask",
+		});
+		adapter.prompt(draft);
+		expect(await adapter.startSelections()).not.toHaveProperty("modeId");
+		await flush(16);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modeOption("bypassPermissions")],
+		});
+		await flush(16);
+		expect(published()).not.toContain("bypassPermissions");
+		expect(sent(agent)).toBe(false);
+		agent.rejectSelections = false;
+		const changed = adapter.setMode("ask");
+		await flush(8);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modeOption("ask")],
+		});
+		expect(await changed).toBe(true);
+		expect(published().at(-1)).toBe("ask");
+		adapter.prompt(draft);
+		await flush(24);
+		expect(sent(agent)).toBe(true);
+		await adapter.dispose();
+	});
+
+	it("does not promote an implicit full-access default from a bare ack", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [modelOption("swe"), modeOption("default")];
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{ defaultModeId: "bypassPermissions" },
+		);
+		adapter.prompt(draft);
+		await flush(24);
+		const published = () =>
+			sessionsOf(events).flatMap((session) =>
+				session.modeId ? [session.modeId] : [],
+			);
+		expect(sent(agent)).toBe(true);
+		expect(published()).toContain("default");
+		expect(published()).not.toContain("bypassPermissions");
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("swe"), modeOption("bypassPermissions")],
+		});
+		await flush(16);
+		expect(published().at(-1)).toBe("bypassPermissions");
+		await adapter.dispose();
+	});
+
+	it("strict start stays blocked when the delayed report changes the model", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = [
+			modelOption("swe"),
+			modeOption("accept-edits"),
+		];
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modelId: "swe", modeId: "ask" },
+			{ hooks: { strictSelections: { requiresEffort: () => false } } },
+		);
+		adapter.prompt(draft);
+		await flush(24);
+		agent.notify("sess-1", {
+			sessionUpdate: "config_option_update",
+			configOptions: [modelOption("other"), modeOption("ask")],
+		});
+		await flush(24);
+		expect(sent(agent)).toBe(false);
+		expect(await adapter.startSelections()).toEqual({});
 		await adapter.dispose();
 	});
 });
@@ -8335,6 +8807,160 @@ describe("AcpAdapter when the agent fails", () => {
 
 			await adapter.dispose();
 		}
+	});
+
+	it("names the agent's reason when a bare Internal error stops a resume", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		const reason =
+			"Cannot change this thread's model provider from `openai` to `paradev-router` on resume";
+		agent.loadError = {
+			code: -32603,
+			message: "Internal error",
+			data: { details: reason },
+		};
+		const { adapter, events } = startAdapter(agent, "sess-1");
+		await flush(40);
+
+		const notice = itemsOf(events).find((i) => i.kind === "notice");
+		expect(textOf(notice)).toBe(
+			`Could not reopen this conversation. session/load: ${reason}`,
+		);
+
+		await adapter.dispose();
+	});
+
+	it("continues a chat in a fork when its model provider is no longer the one in use", async () => {
+		for (const [data, notice] of [
+			[
+				{
+					reason: "model_provider_mismatch",
+					modelProvider: "openai",
+					currentModelProvider: "paradev-router",
+				},
+				'This chat was on model provider "openai", and the agent now uses "paradev-router".',
+			],
+			[
+				{
+					reason: "model_provider_not_configured",
+					modelProvider: "paradev-router",
+				},
+				'This chat was on model provider "paradev-router", which is no longer set up.',
+			],
+		] as const) {
+			const agent = new FakeAcpAgent();
+			agent.loadError = {
+				code: -32600,
+				message: "Invalid request",
+				data: { ...data, sessionId: "sess-1" },
+			};
+			const { adapter, events } = startAdapter(agent, "sess-1");
+			await flush(40);
+
+			expect(
+				agent.sent.map((f) => [
+					f.method,
+					(f.params as { sessionId?: string } | undefined)?.sessionId,
+				]),
+			).toEqual([
+				["initialize", undefined],
+				["session/resume", "sess-1"],
+				["session/fork", "sess-1"],
+				["session/resume", "sess-forked"],
+			]);
+			const session = sessionsOf(events).at(-1);
+			expect(session?.status).toBe("idle");
+			expect(session?.harnessSessionId).toBe("sess-forked");
+			const items = itemsOf(events);
+			expect(items.map(textOf)).toContain("On it.");
+			expect(items.at(-1)?.kind).toBe("notice");
+			expect(textOf(items.at(-1))).toBe(
+				`${notice} It continues in a copy of the conversation. The original is unchanged.`,
+			);
+
+			await adapter.dispose();
+		}
+	});
+
+	it("says a quietly reopened chat continues in a copy", async () => {
+		const agent = new FakeAcpAgent();
+		agent.loadError = {
+			code: -32600,
+			message: "Invalid request",
+			data: {
+				reason: "model_provider_mismatch",
+				modelProvider: "openai",
+				currentModelProvider: "paradev-router",
+			},
+		};
+		const adapter = new AcpAdapter({
+			command: "fake",
+			createTransport: (_opts, handlers) => agent.transport(handlers),
+			now: () => 1,
+			mintId: () => "x",
+		});
+		const events: AdapterEvent[] = [];
+		void collect(
+			adapter.start({
+				cwd: "/work",
+				resume: { harnessSessionId: "sess-1", quiet: true },
+			}),
+			events,
+		);
+		await flush(40);
+
+		expect(itemsOf(events).map((i) => i.kind)).toEqual(["notice"]);
+		expect(sessionsOf(events).at(-1)?.harnessSessionId).toBe("sess-forked");
+
+		await adapter.dispose();
+	});
+
+	it("keeps the copy as the chat's session when it cannot be opened", async () => {
+		const agent = new FakeAcpAgent();
+		agent.loadError = {
+			code: -32600,
+			message: "Invalid request",
+			data: {
+				reason: "model_provider_not_configured",
+				modelProvider: "paradev-router",
+			},
+		};
+		agent.forkLoadError = {
+			code: -32002,
+			message: "Resource not found: sess-forked",
+		};
+		const { adapter, events } = startAdapter(agent, "sess-1");
+		await flush(40);
+
+		const sessions = sessionsOf(events);
+		expect(sessions.map((s) => s.harnessSessionId)).toContain("sess-forked");
+		expect(sessions.at(-1)?.status).toBe("dead");
+		expect(textOf(itemsOf(events).find((i) => i.kind === "notice"))).toBe(
+			"Could not reopen this conversation. session/resume: Resource not found: sess-forked",
+		);
+
+		await adapter.dispose();
+	});
+
+	it("keeps a resume dead after a provider change when the agent cannot fork", async () => {
+		const agent = new FakeAcpAgent();
+		agent.sessionCapabilities = null;
+		agent.loadError = {
+			code: -32600,
+			message: "Invalid request",
+			data: {
+				reason: "model_provider_mismatch",
+				modelProvider: "openai",
+				currentModelProvider: "paradev-router",
+			},
+		};
+		const { adapter, events } = startAdapter(agent, "sess-1");
+		await flush(40);
+
+		expect(agent.sent.map((f) => f.method)).not.toContain("session/fork");
+		expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+
+		await adapter.dispose();
 	});
 
 	it("opens a new session when the agent does not know the session id", async () => {

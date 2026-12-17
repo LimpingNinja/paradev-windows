@@ -1,4 +1,3 @@
-import type { ProviderDescriptor } from "@superset/shared/chat-providers";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
@@ -9,12 +8,16 @@ import {
 } from "renderer/hooks/host-service/useHostUsageQuota";
 import { useChatProviders } from "renderer/hooks/useChatProviders";
 import { useIsAgentPresetEnabled } from "renderer/hooks/useIsAgentPresetEnabled";
-import { useAgentAccountRows } from "renderer/routes/_authenticated/components/AgentAccounts/hooks/useAgentAccountRows";
+import { isManagedAgent } from "renderer/routes/_authenticated/components/AgentAccounts/utils/visibleQuotaAgents";
+import { useAgentAccounts } from "renderer/routes/_authenticated/hooks/useAgentAccounts";
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider/LocalHostServiceProvider";
 import { useSettings } from "renderer/stores/settings";
 import { dynamicCliQuotaProviders } from "renderer/utils/usage/cliQuotaProviders";
 import { pdevUsageAccount } from "renderer/utils/usage/pdevUsageAccount";
-import { quotaAgentLabel } from "renderer/utils/usage/quotaAgentLabels";
+import {
+	QUOTA_AGENT_ORDER,
+	quotaAgentLabel,
+} from "renderer/utils/usage/quotaAgentLabels";
 import { RailUsageRing } from "./components/RailUsageRing";
 import {
 	hiddenQuotaAgents,
@@ -28,9 +31,18 @@ export function RailUsage() {
 	const queryClient = useQueryClient();
 	const { activeHostUrl, activeOrganizationId } = useLocalHostService();
 	const isShown = useSettings((s) => s.showRailUsage);
-	const { accounts } = useAgentAccountRows(isShown ? activeHostUrl : null);
 	const chatProviders = useChatProviders(isShown ? activeHostUrl : null);
-	const showsPdev = useIsAgentPresetEnabled()("pdev");
+	const preferences = useSettings((s) => s.railUsage);
+	const { hiddenProviders } = preferences;
+	const hasVisibleProvider =
+		isShown &&
+		(QUOTA_AGENT_ORDER.some((agent) => !hiddenProviders.includes(agent)) ||
+			dynamicCliQuotaProviders(chatProviders.providers).length > 0);
+	const { accounts } = useAgentAccounts(
+		hasVisibleProvider ? activeHostUrl : null,
+	);
+	const showsPdev =
+		useIsAgentPresetEnabled()("pdev") && !hiddenProviders.includes("pdev");
 	const pdev = useHostPdevUsage(isShown && showsPdev ? activeHostUrl : null);
 	const revisionRef = useRef<string>("");
 	useEffect(() => {
@@ -69,34 +81,25 @@ export function RailUsage() {
 			chatProviders.isLegacyHost,
 		),
 	);
-	const agentOrder = chatProviders.providers
-		.filter((provider: ProviderDescriptor) =>
-			provider.capabilities.includes("quota"),
-		)
-		.flatMap((provider: ProviderDescriptor) => [provider.id, provider.harness]);
 	const entries = selectRailUsage(
 		visibleAccounts,
 		showsPdev && pdev.data ? pdevUsageAccount(pdev.data) : null,
-		agentOrder.length > 0 ? agentOrder : undefined,
+		preferences,
 	);
 
 	return entries.map((entry) => (
 		<RailUsageRing
-			key={entry.account.accountKey}
+			key={`${entry.account.agent}:${entry.account.accountKey}`}
 			entry={entry}
 			label={quotaAgentLabel(entry.account.agent, chatProviders.providers)}
-			onOpen={() =>
-				navigate({
-					to: "/settings/usage",
-					search:
-						entry.account.agent === "pdev"
-							? {}
-							: {
-									agent: entry.account.agent,
-									accountKey: entry.account.accountKey,
-								},
-				})
-			}
+			onOpen={() => {
+				const { agent, accountKey } = entry.account;
+				if (agent === "pdev")
+					return navigate({ to: "/settings/usage", search: {} });
+				return isManagedAgent(agent)
+					? navigate({ to: "/settings/agents", search: { accountKey } })
+					: navigate({ to: "/settings/usage", search: { agent, accountKey } });
+			}}
 		/>
 	));
 }

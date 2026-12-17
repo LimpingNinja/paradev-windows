@@ -72,7 +72,7 @@ jobs:
           WINDOWS_COMMIT: ${{ inputs.windows_commit }}
           QOL_COMMIT: ${{ inputs.qol_commit }}
           # The fork's upstream base before the Windows port commits.
-          WINDOWS_PORT_BASE: f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
+          WINDOWS_PORT_BASE: 92f622bd186137bd508bb585024fadff536f0200
         run: |
           if [[ ! "$UPSTREAM_TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Expected an upstream stable desktop release tag"
