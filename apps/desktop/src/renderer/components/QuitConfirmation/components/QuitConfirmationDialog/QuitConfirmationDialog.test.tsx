@@ -61,4 +61,60 @@ describe("QuitConfirmationDialog", () => {
 		renderDialog(false);
 		expect(screen.queryByText("Are you sure you want to quit?")).toBeNull();
 	});
+
+	test("keeps background hotkeys from firing while open", () => {
+		renderDialog();
+		const background = mock((_event: KeyboardEvent) => {});
+		document.addEventListener("keydown", background);
+		try {
+			const quit = screen.getByRole("button", { name: "Quit" });
+			fireEvent.keyDown(quit, { key: "z", ctrlKey: true });
+			fireEvent.keyDown(quit, { key: "a" });
+			expect(background).not.toHaveBeenCalled();
+		} finally {
+			document.removeEventListener("keydown", background);
+		}
+	});
+
+	test("lets dialog keys through while open", () => {
+		renderDialog();
+		const background = mock((_event: KeyboardEvent) => {});
+		document.addEventListener("keydown", background);
+		try {
+			const quit = screen.getByRole("button", { name: "Quit" });
+			fireEvent.keyDown(quit, { key: "Enter" });
+			fireEvent.keyDown(quit, { key: "Tab", shiftKey: true });
+			fireEvent.keyDown(quit, { key: "ArrowDown" });
+			expect(background).toHaveBeenCalledTimes(3);
+		} finally {
+			document.removeEventListener("keydown", background);
+		}
+	});
+
+	test("background hotkeys work again once closed", () => {
+		const view = render(
+			<QuitConfirmationDialog
+				open
+				displayName="Paradev"
+				onConfirm={() => {}}
+				onCancel={() => {}}
+			/>,
+		);
+		view.rerender(
+			<QuitConfirmationDialog
+				open={false}
+				displayName="Paradev"
+				onConfirm={() => {}}
+				onCancel={() => {}}
+			/>,
+		);
+		const background = mock((_event: KeyboardEvent) => {});
+		document.addEventListener("keydown", background);
+		try {
+			fireEvent.keyDown(document, { key: "z", ctrlKey: true });
+			expect(background).toHaveBeenCalledTimes(1);
+		} finally {
+			document.removeEventListener("keydown", background);
+		}
+	});
 });
