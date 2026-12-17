@@ -38,6 +38,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { env } from "renderer/env.renderer";
 import type { TerminalAgentBinding } from "renderer/hooks/host-service/useTerminalAgentBindings";
+import { useWorkspaceEvent } from "renderer/hooks/host-service/useWorkspaceEvent";
 import { useWorkspaceHostUrl } from "renderer/hooks/host-service/useWorkspaceHostUrl";
 import { useChatSendMode } from "renderer/hooks/useChatSendMode";
 import { usePluginMentionOptions } from "renderer/hooks/usePluginMentionOptions";
@@ -111,7 +112,6 @@ import { contentDraft } from "./utils/contentDraft";
 import { escapeBack } from "./utils/escapeBack";
 import { settledToolCalls } from "./utils/settledToolCalls";
 import { setupEnvironmentId } from "./utils/setupEnvironmentLink";
-import { subagentsInTurn } from "./utils/subagentsInTurn";
 
 const RESUME_FOLLOW_PX = 24;
 const NO_COMMANDS: AvailableCommand[] = [];
@@ -154,6 +154,8 @@ export function SessionView({
 	terminalId,
 	onNewChat,
 	onOpenLinkedSubagent,
+	onOpenLinkedSubagentTab,
+	onBackToParent,
 	workspaceId,
 	hostReady,
 }: {
@@ -229,6 +231,12 @@ export function SessionView({
 	onNewChat?: () => void;
 	/** Opens the chat a delegation call was linked to. Absent: native subagents only. */
 	onOpenLinkedSubagent?: ((child: LinkedSubagent) => void) | undefined;
+	/** Opens a linked child in its own tab; `detached` after it stopped being a child. */
+	onOpenLinkedSubagentTab?:
+		| ((child: LinkedSubagent, detached?: boolean) => void)
+		| undefined;
+	/** This view is an inspected linked child: Escape returns to its parent. */
+	onBackToParent?: (() => void) | undefined;
 	hostReady?: boolean;
 }) {
 	const { t } = useLingui();
@@ -247,12 +255,14 @@ export function SessionView({
 	const openDraftKey = useRef(draftKey);
 	const restoreDraft = useCallback(
 		(draft: ComposerDraft, originKey: string) => {
-			if (originKey !== openDraftKey.current) {
+			const composer =
+				originKey === openDraftKey.current ? composerRef.current : null;
+			if (!composer) {
 				prependToDraft(originKey, [draft], originKey === draftKey);
 				return;
 			}
-			composerRef.current?.restoreDraft(draft);
-			composerRef.current?.focus();
+			composer.restoreDraft(draft);
+			composer.focus();
 		},
 		[draftKey],
 	);
@@ -356,10 +366,6 @@ export function SessionView({
 	);
 	const liveRefreshKey = useMemo(
 		() => settledToolCalls(runningGroup),
-		[runningGroup],
-	);
-	const runningTurnSubagents = useMemo(
-		() => subagentsInTurn(runningGroup),
 		[runningGroup],
 	);
 	const turnChanges = useMemo<TurnChangesSource>(
@@ -637,8 +643,15 @@ export function SessionView({
 
 	const onBackgroundSubagent = useMoveToBackground(client);
 	const plugins = usePluginMentionOptions();
+	const [sessionsChanged, setSessionsChanged] = useState(0);
+	useWorkspaceEvent(
+		"chat:sessions-changed",
+		workspaceId,
+		() => setSessionsChanged((count) => count + 1),
+		onOpenLinkedSubagent !== undefined,
+	);
 	const linkedRefreshKey = useMemo(() => {
-		const parts: string[] = [];
+		const parts: string[] = [`sessions:${sessionsChanged}`];
 		for (const { item } of snapshotItems.values()) {
 			if (item.kind !== "tool_call") continue;
 			const tool = item as ToolCall;
@@ -647,13 +660,48 @@ export function SessionView({
 			}
 		}
 		return parts.join("|");
-	}, [snapshotItems]);
-	const { byParentItemId: linkedSubagents } = useLinkedSubagents({
+	}, [snapshotItems, sessionsChanged]);
+	const {
+		byParentItemId: linkedSubagents,
+		children: linkedChildren,
+		archive: archiveLinked,
+		detach: detachLinked,
+		stop: stopLinked,
+	} = useLinkedSubagents({
 		workspaceId,
 		parentSessionId: client.sessionId,
 		refreshKey: linkedRefreshKey,
 		enabled: onOpenLinkedSubagent !== undefined,
 	});
+	const onArchiveLinkedSubagent = useCallback(
+		async (child: LinkedSubagent): Promise<boolean> => {
+			const done = await archiveLinked(child);
+			if (!done) toast.error(t({ message: "Couldn't archive the subagent" }));
+			return done;
+		},
+		[archiveLinked, t],
+	);
+	const onDetachLinkedSubagent = useCallback(
+		async (child: LinkedSubagent): Promise<boolean> => {
+			const done = await detachLinked(child);
+			if (!done) {
+				toast.error(t({ message: "Couldn't detach the subagent" }));
+				return false;
+			}
+			onOpenLinkedSubagentTab?.(child, true);
+			return true;
+		},
+		[detachLinked, onOpenLinkedSubagentTab, t],
+	);
+	const onStopLinkedSubagent = useCallback(
+		async (child: LinkedSubagent): Promise<boolean> => {
+			const done = await stopLinked(child);
+			if (!done)
+				toast.error(t({ message: "Couldn't stop the background task" }));
+			return done;
+		},
+		[stopLinked, t],
+	);
 	const childrenByParent = useChildrenByParent(shownSnapshot);
 	const nestedItems = useMemo(
 		() => ({
@@ -853,7 +901,7 @@ export function SessionView({
 		>
 			<ComposerDropZone
 				className="flex h-full min-h-0 w-full min-w-0 flex-col"
-				onKeyDown={escapeBack(focusedSubagentId ? goBack : undefined)}
+				onKeyDown={escapeBack(focusedSubagentId ? goBack : onBackToParent)}
 				ref={paneRef}
 			>
 				{/* Only worth a row when it carries a control: the pane header above
@@ -944,12 +992,17 @@ export function SessionView({
 				</MessageScroller.Provider>
 				{!focusedSubagentId && (
 					<ComposerChips
+						approvals={approvals}
 						backgroundTasks={sessionState?.backgroundTasks}
-						hiddenSubagents={
-							awaitingBackground ? undefined : runningTurnSubagents
-						}
+						items={snapshotItems}
+						linkedSubagents={linkedChildren}
 						liveRefreshKey={liveRefreshKey}
+						onArchiveLinkedSubagent={onArchiveLinkedSubagent}
+						onDetachLinkedSubagent={onDetachLinkedSubagent}
+						onStopLinkedSubagent={onStopLinkedSubagent}
 						onMoveToBackground={onBackgroundSubagent}
+						onOpenLinkedSubagent={onOpenLinkedSubagent}
+						onOpenLinkedSubagentTab={onOpenLinkedSubagentTab}
 						onOpenSubagent={openSubagent}
 						onStopTask={onStopTask}
 						runningTurnId={runningTurnId}
@@ -1004,7 +1057,9 @@ export function SessionView({
 					history={history}
 					isActive={isActive}
 					onCancelTurn={onCancelTurn}
-					escapeGoesBack={focusedSubagentId !== null}
+					escapeGoesBack={
+						focusedSubagentId !== null || onBackToParent !== undefined
+					}
 					onEnterDrawer={enterDrawer}
 					onSteerQueued={subagent.target ? undefined : steerFirstQueued}
 					onSend={subagent.onSend}

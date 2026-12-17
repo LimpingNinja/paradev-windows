@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ToolCall, UserMessage } from "@superset/chat/protocol";
 import { eq } from "drizzle-orm";
-import { chatSubagentLinks } from "../../db";
+import { chatSubagentCommands, chatSubagentLinks } from "../../db";
 import type { FakeHarnessScript } from "../../harness/fake";
 import { FakeHarness } from "../../harness/fake";
 import type { ChatRuntime } from "../../index";
@@ -862,6 +862,139 @@ describe("SubagentLinks", () => {
 		await waitFor(
 			() => runtime.subagents.get(childId)?.lastNotifiedTurnId === "t2",
 		);
+		await runtime.dispose();
+	});
+
+	test("detach settles the parent item and leaves the child and its children alone", async () => {
+		const runtime = newRuntime();
+		const parentId = createSession(runtime);
+		const childId = createSession(runtime);
+		const grandchildId = createSession(runtime);
+		const greatGrandchildId = createSession(runtime);
+		linkChild(runtime, parentId, childId, { commandId: "cmd-detach" });
+		runtime.subagents.link({
+			childSessionId: grandchildId,
+			parentSessionId: childId,
+			parentItemId: "item-grandchild",
+			parentTurnId: "child-turn-1",
+			scopeId: SCOPE,
+			agent: "fake-agent",
+			title: "Grandchild",
+			prompt: "Grandchild",
+			depth: 2,
+		});
+		runtime.subagents.link({
+			childSessionId: greatGrandchildId,
+			parentSessionId: grandchildId,
+			parentItemId: "item-great-grandchild",
+			parentTurnId: "grandchild-turn-1",
+			scopeId: SCOPE,
+			agent: "fake-agent",
+			title: "Great-grandchild",
+			prompt: "Great-grandchild",
+			depth: 3,
+		});
+
+		expect(
+			runtime.subagents.detach({
+				scopeId: SCOPE,
+				parentSessionId: "not-the-parent",
+				childSessionId: childId,
+			}),
+		).toBeNull();
+		expect(runtime.subagents.get(childId)).not.toBeNull();
+
+		const detached = runtime.subagents.detach({
+			scopeId: SCOPE,
+			parentSessionId: parentId,
+			childSessionId: childId,
+		});
+		expect(detached?.childSessionId).toBe(childId);
+		expect(runtime.subagents.get(childId)).toBeNull();
+		expect(runtime.subagents.listForParent(SCOPE, parentId)).toEqual([]);
+		expect(runtime.subagents.depthOf(childId)).toBe(0);
+		expect(runtime.subagents.get(grandchildId)).toMatchObject({
+			parentSessionId: childId,
+			depth: 1,
+		});
+		expect(runtime.subagents.depthOf(grandchildId)).toBe(1);
+		expect(runtime.subagents.depthOf(greatGrandchildId)).toBe(2);
+		expect(runtime.subagents.listForParent(SCOPE, childId)).toHaveLength(1);
+
+		const items = parentItems(runtime, parentId, "item-1");
+		expect(items.at(-1)).toMatchObject({
+			status: "completed",
+			subagent: false,
+			canSteer: false,
+			canStop: false,
+			linkedSessionId: childId,
+			rawOutput: { childSessionId: childId, status: "running", detached: true },
+		});
+		expect(items.at(-1)?.subagentStatus).toBeUndefined();
+		expect(items.at(-1)?.completedAtMs).toBeNumber();
+
+		prompt(runtime, childId, "go");
+		await waitFor(() =>
+			journalEnvelopes(runtime, childId).some(
+				(envelope) =>
+					envelope.event.type === "turn" &&
+					envelope.event.turn.status === "completed",
+			),
+		);
+		expect(parentItems(runtime, parentId, "item-1")).toHaveLength(items.length);
+		expect(deliveryMessages(runtime, parentId, childId)).toHaveLength(0);
+		await runtime.dispose();
+	});
+
+	test("listSessions names the parent only for linked children, not reserved or detached ones", async () => {
+		const runtime = newRuntime();
+		const parentId = createSession(runtime);
+		const childId = createSession(runtime);
+		const reservedId = createSession(runtime);
+		runtime.db
+			.insert(chatSubagentCommands)
+			.values({
+				commandId: "cmd-reserved",
+				kind: "create",
+				digest: "digest",
+				scopeId: SCOPE,
+				parentSessionId: parentId,
+				childSessionId: reservedId,
+				parentItemId: "item-reserved",
+				parentTurnId: "parent-turn-1",
+				title: "Reserved",
+				depth: 1,
+				status: "reserved",
+				resultJson: null,
+				createdAt: 1,
+				updatedAt: 1,
+			})
+			.run();
+		linkChild(runtime, parentId, childId);
+
+		const listed = runtime.commands.listSessions({ scopeId: SCOPE });
+		const byId = new Map(listed.map((row) => [row.sessionId, row]));
+		expect(byId.get(childId)).toMatchObject({
+			parentSessionId: parentId,
+			parentItemId: "item-1",
+		});
+		expect(byId.get(reservedId)?.parentSessionId).toBeNull();
+		expect(byId.get(reservedId)?.parentItemId).toBeNull();
+		expect(byId.get(parentId)?.parentSessionId).toBeNull();
+		expect(byId.get(parentId)?.parentItemId).toBeNull();
+
+		runtime.subagents.detach({
+			scopeId: SCOPE,
+			parentSessionId: parentId,
+			childSessionId: childId,
+		});
+		const after = new Map(
+			runtime.commands
+				.listSessions({ scopeId: SCOPE })
+				.map((row) => [row.sessionId, row]),
+		);
+		expect(after.get(childId)?.parentSessionId).toBeNull();
+		expect(after.get(reservedId)?.parentSessionId).toBeNull();
 		await runtime.dispose();
 	});
 

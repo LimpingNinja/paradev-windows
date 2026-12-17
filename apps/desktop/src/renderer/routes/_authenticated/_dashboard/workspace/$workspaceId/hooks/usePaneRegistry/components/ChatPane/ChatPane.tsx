@@ -1,5 +1,5 @@
 import type { RendererContext, WorkspaceStore } from "@superset/panes";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { LinkHoverHint } from "renderer/lib/clickPolicy";
 import type { OpenReviewDiff } from "renderer/routes/_authenticated/_dashboard/workspace/$workspaceId/hooks/useReviewCommentNavigation";
 import { useRightPaneLinkTarget } from "renderer/routes/_authenticated/_dashboard/workspace/$workspaceId/providers/RightPaneLinkTargetProvider";
@@ -16,7 +16,7 @@ import {
 } from "renderer/stores/workspace-creates/pendingCloudLaunch";
 import type { StoreApi } from "zustand/vanilla";
 import { focusChatSession } from "../../../../utils/focusChatSession";
-import { focusLinkedParent } from "../../../../utils/focusLinkedParent";
+import { focusLinkedParent as focusOpenChat } from "../../../../utils/focusLinkedParent";
 import {
 	type LinkedSubagent,
 	linkedPresetId,
@@ -29,6 +29,7 @@ import { hasComposerDraft } from "../ChatSession/components/Composer/hooks/useCo
 import type { OpenDiff } from "../ChatSession/providers/ChatPaneActionsProvider";
 import { AcpChatPane } from "./components/AcpChatPane";
 import { AgentChatPane } from "./components/AgentChatPane";
+import { LinkedChatView } from "./components/LinkedChatView";
 import { LinkedParentBreadcrumb } from "./components/LinkedParentBreadcrumb";
 import { useOpenChatLink } from "./hooks/useOpenChatLink";
 import { useOpenChatPage } from "./hooks/useOpenChatPage";
@@ -107,15 +108,29 @@ export function ChatPane({
 		},
 		[agentId, agentConfigId, agentHarness, store],
 	);
-	const parentTitle = data.chatTitle ?? "";
-	const parentPresetId = data.agent?.id;
-	const parentConfigId = data.agent?.configId;
+	const [path, setPath] = useState<LinkedSubagent[]>([]);
+	const inspecting =
+		path[0]?.parentSessionId === data.sessionId ? path.at(-1) : undefined;
+	const parentTitle = inspecting?.title ?? data.chatTitle ?? "";
+	const parentPresetId = inspecting ? linkedPresetId(inspecting) : agentId;
+	const parentConfigId = inspecting ? inspecting.agentConfigId : agentConfigId;
 	const paneStores = useMemo(
 		() => [store, ...(linkedStores ?? [])],
 		[store, linkedStores],
 	);
 	const onOpenLinkedSubagent = useCallback(
 		(child: LinkedSubagent) => {
+			if (focusOpenChat(paneStores, child.childSessionId)) return;
+			setPath((current) =>
+				child.parentSessionId === data.sessionId
+					? [child]
+					: [...current, child],
+			);
+		},
+		[data.sessionId, paneStores],
+	);
+	const onOpenLinkedSubagentTab = useCallback(
+		(child: LinkedSubagent, detached = false) => {
 			focusChatSession({
 				store,
 				linkedStores,
@@ -127,13 +142,15 @@ export function ChatPane({
 						? { agentConfigId: child.agentConfigId }
 						: {}),
 					title: child.title || undefined,
-					linkedParent: {
-						sessionId: child.parentSessionId,
-						title: parentTitle,
-						itemId: child.parentItemId,
-						...(parentPresetId ? { presetId: parentPresetId } : {}),
-						...(parentConfigId ? { agentConfigId: parentConfigId } : {}),
-					},
+					linkedParent: detached
+						? undefined
+						: {
+								sessionId: child.parentSessionId,
+								title: parentTitle,
+								itemId: child.parentItemId,
+								...(parentPresetId ? { presetId: parentPresetId } : {}),
+								...(parentConfigId ? { agentConfigId: parentConfigId } : {}),
+							},
 				},
 			});
 		},
@@ -142,7 +159,7 @@ export function ChatPane({
 	const linkedParent = data.linkedParent;
 	const onOpenLinkedParent = useCallback(() => {
 		if (!linkedParent) return;
-		if (focusLinkedParent(paneStores, linkedParent.sessionId)) return;
+		if (focusOpenChat(paneStores, linkedParent.sessionId)) return;
 		focusChatSession({
 			store,
 			linkedStores,
@@ -225,7 +242,7 @@ export function ChatPane({
 		);
 	}
 
-	return (
+	const parentPane = (
 		<>
 			{breadcrumb}
 			<AcpChatPane
@@ -238,7 +255,7 @@ export function ChatPane({
 					ctx.actions.updateData(rest);
 				}}
 				draftId={data.draftId}
-				isActive={ctx.isActive}
+				isActive={ctx.isActive && !inspecting}
 				onPendingPromptsSent={clearPendingPrompts}
 				onLaunchPromptDelivered={clearLaunchPrompt}
 				onLaunchMoved={(sessionId) => {
@@ -406,10 +423,44 @@ export function ChatPane({
 				onOpenHistory={onOpenHistory}
 				onNewChat={agentId ? onNewChat : undefined}
 				onOpenLinkedSubagent={onOpenLinkedSubagent}
+				onOpenLinkedSubagentTab={onOpenLinkedSubagentTab}
 				sessionId={data.sessionId}
 				terminalId={data.terminalId}
 				workspaceId={workspaceId}
 			/>
+		</>
+	);
+
+	return (
+		<>
+			{inspecting && (
+				<LinkedChatView
+					key={inspecting.childSessionId}
+					child={inspecting}
+					parentTitle={path.at(-2)?.title ?? data.chatTitle ?? ""}
+					onBack={() => setPath((current) => current.slice(0, -1))}
+					workspaceId={workspaceId}
+					isActive={ctx.isActive}
+					openDiff={openDiff}
+					openFile={onOpenFile}
+					openPage={openPage}
+					openLink={openLink}
+					getOpenFilePaths={getOpenFilePaths}
+					onOpenLinkedSubagent={onOpenLinkedSubagent}
+					onOpenLinkedSubagentTab={onOpenLinkedSubagentTab}
+				/>
+			)}
+			<div
+				className={
+					inspecting
+						? "hidden"
+						: linkedParent
+							? "flex h-full min-h-0 w-full min-w-0 flex-col"
+							: "contents"
+				}
+			>
+				{parentPane}
+			</div>
 			<LinkHoverHint hoverLabel={null} hoverPosition={null} clickHint={hint} />
 		</>
 	);

@@ -156,6 +156,62 @@ describe("agentTabSync", () => {
 		expect(stores.main.getState().tabs).toHaveLength(1);
 	});
 
+	it("keeps a delegated chat out of the tabs until it is detached", async () => {
+		const stores = workspace();
+		const state = createAgentTabSync();
+		const parent = chat("parent");
+		const child = chat("child", {
+			parentSessionId: "parent",
+			parentItemId: "item-1",
+		});
+		await sync(state, stores, { chats: [parent, child] });
+		expect(shownSessions(stores)).toEqual(["parent"]);
+
+		stores.main.getState().addTab({
+			panes: [
+				{
+					kind: "chat-v3",
+					data: {
+						terminalId: "terminal-child",
+						sessionId: "child",
+						agent: { id: "claude" },
+						linkedParent: {
+							sessionId: "parent",
+							title: "Parent",
+							itemId: "item-1",
+						},
+					} as ChatPaneData,
+				},
+			],
+		});
+		await sync(state, stores, { chats: [parent, child] });
+		expect(shownSessions(stores)).toEqual(["parent", "child"]);
+
+		const childTab = stores.main
+			.getState()
+			.tabs.find((tab) =>
+				Object.values(tab.panes).some(
+					(pane) => (pane.data as ChatPaneData).sessionId === "child",
+				),
+			);
+		const childPane = childTab && Object.values(childTab.panes)[0];
+		expect(childTab && childPane).toBeTruthy();
+		if (childTab && childPane) {
+			stores.main.getState().closePane({
+				tabId: childTab.id,
+				paneId: childPane.id,
+				intent: "remove",
+			});
+		}
+		await sync(state, stores, { chats: [parent, child] });
+		expect(shownSessions(stores)).toEqual(["parent"]);
+
+		await sync(state, stores, {
+			chats: [parent, chat("child", { parentSessionId: null })],
+		});
+		expect(shownSessions(stores)).toEqual(["parent", "child"]);
+	});
+
 	it("leaves the tabs alone when the read was cancelled", async () => {
 		const stores = workspace();
 		const cancelled = new AbortController();
