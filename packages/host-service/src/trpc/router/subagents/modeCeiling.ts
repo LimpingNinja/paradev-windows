@@ -287,8 +287,8 @@ export function requireChildWithinParentCeiling(
 	providers: readonly SubagentProviderDescriptor[] = [],
 ): void {
 	const ceiling = requireParentCeiling(
-		lookupSessionMode(db, chat, parentSessionId, providers).confirmed
-			?.rank ?? null,
+		lookupSessionMode(db, chat, parentSessionId, providers).confirmed?.rank ??
+			null,
 	);
 	const child = lookupSessionMode(db, chat, childSessionId, providers);
 	if (child.confirmed) {

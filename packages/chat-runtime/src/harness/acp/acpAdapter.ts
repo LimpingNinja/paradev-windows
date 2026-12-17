@@ -936,10 +936,7 @@ export class AcpAdapter implements HarnessAdapter {
 		previous: string | undefined,
 	): "confirmed" | "conflict" | "waiting" {
 		if (this.reportedModeId === wanted) return "confirmed";
-		if (
-			this.reportedModeId !== undefined &&
-			this.reportedModeId !== previous
-		)
+		if (this.reportedModeId !== undefined && this.reportedModeId !== previous)
 			return "conflict";
 		return "waiting";
 	}
@@ -1026,22 +1023,25 @@ export class AcpAdapter implements HarnessAdapter {
 				? this.replan(previous)
 				: this.requestMode(modeId);
 		this.trackSelection(pending);
-		void pending.then((response) => {
-			if (
-				response &&
-				typeof response === "object" &&
-				"configOptions" in response
-			) {
-				this.handleConfigOptions(response);
-				return;
-			}
-			const report = modeReportSchema.safeParse(response).data;
-			const current = report?.currentModeId ?? report?.modes?.currentModeId;
-			if (current) {
-				this.noteReportedMode(current);
-				this.emitSession({ modeId: current });
-			}
-		}, () => undefined);
+		void pending.then(
+			(response) => {
+				if (
+					response &&
+					typeof response === "object" &&
+					"configOptions" in response
+				) {
+					this.handleConfigOptions(response);
+					return;
+				}
+				const report = modeReportSchema.safeParse(response).data;
+				const current = report?.currentModeId ?? report?.modes?.currentModeId;
+				if (current) {
+					this.noteReportedMode(current);
+					this.emitSession({ modeId: current });
+				}
+			},
+			() => undefined,
+		);
 		void pending.catch((error: Error) => {
 			if (error instanceof AcpTimeoutError) {
 				this.emitNotice("error", unconfirmedSelectionMessage(error));
@@ -3155,8 +3155,7 @@ export class AcpAdapter implements HarnessAdapter {
 				? { id: modeId, accepted: false }
 				: undefined;
 		this.requiredMode = required;
-		if (!this.options.clientApprovalModes)
-			this.startupRequiredMode = required;
+		if (!this.options.clientApprovalModes) this.startupRequiredMode = required;
 		const finish = (taken: ChatSelections) => {
 			if (required) {
 				required.accepted =

@@ -7086,9 +7086,14 @@ describe("AcpAdapter delayed permission mode reports", () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
 		agent.newSessionModes = v1Modes;
-		const { adapter, events } = startAdapter(agent, undefined, {}, {
-			requestTimeoutMs: 20,
-		});
+		const { adapter, events } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				requestTimeoutMs: 20,
+			},
+		);
 		await flush(16);
 		expect(await adapter.setMode("ask")).toBe(false);
 		adapter.prompt(draft);
@@ -7119,9 +7124,14 @@ describe("AcpAdapter delayed permission mode reports", () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
 		agent.newSessionModes = v1Modes;
-		const { adapter } = startAdapter(agent, undefined, {}, {
-			requestTimeoutMs: 100,
-		});
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				requestTimeoutMs: 100,
+			},
+		);
 		await flush(16);
 		const changed = adapter.setMode("ask");
 		await flush(8);
@@ -7257,10 +7267,7 @@ describe("AcpAdapter delayed permission mode reports", () => {
 
 	it("does not promote an implicit full-access default from a bare ack", async () => {
 		const agent = new FakeAcpAgent();
-		agent.newSessionConfigOptions = [
-			modelOption("swe"),
-			modeOption("default"),
-		];
+		agent.newSessionConfigOptions = [modelOption("swe"), modeOption("default")];
 		const { adapter, events } = startAdapter(
 			agent,
 			undefined,

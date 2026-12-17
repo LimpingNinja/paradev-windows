@@ -341,13 +341,7 @@ describe("requireChildWithinParentCeiling follow-ups", () => {
 			rows,
 		);
 		expect(() =>
-			requireChildWithinParentCeiling(
-				db,
-				constrained,
-				"parent",
-				"child",
-				[],
-			),
+			requireChildWithinParentCeiling(db, constrained, "parent", "child", []),
 		).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
 	});
 
@@ -423,13 +417,7 @@ describe("requireChildWithinParentCeiling follow-ups", () => {
 			rows,
 		);
 		expect(() =>
-			requireChildWithinParentCeiling(
-				db,
-				constrained,
-				"parent",
-				"child",
-				[],
-			),
+			requireChildWithinParentCeiling(db, constrained, "parent", "child", []),
 		).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
 		const unconfirmed = stubChat(
 			{
@@ -439,13 +427,7 @@ describe("requireChildWithinParentCeiling follow-ups", () => {
 			rows,
 		);
 		expect(() =>
-			requireChildWithinParentCeiling(
-				db,
-				unconfirmed,
-				"parent",
-				"child",
-				[],
-			),
+			requireChildWithinParentCeiling(db, unconfirmed, "parent", "child", []),
 		).toThrow(expect.objectContaining({ code: "PRECONDITION_FAILED" }));
 		const starting = stubChat(
 			{
