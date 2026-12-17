@@ -960,8 +960,10 @@ export function getTerminalEfforts(
 		return support.efforts.filter((effort) => effort.id in variants);
 	}
 	if (!support.effortFlag) return [];
-	return support.efforts.filter(
-		(effort) => !effort.models || !selected || effort.models.includes(selected),
+	return support.efforts.filter((effort) =>
+		selected
+			? !effort.models || effort.models.includes(selected)
+			: !effort.requiresKnownSupport,
 	);
 }
 
