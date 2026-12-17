@@ -1,5 +1,7 @@
 import {
+	QUIT_CONFIRMATION_PRESENT_CHANNEL,
 	QUIT_CONFIRMATION_REQUEST_CHANNEL,
+	type QuitConfirmationPresent,
 	type QuitConfirmationRequest,
 	type QuitConfirmationResponse,
 } from "shared/quit-confirmation-ipc";
@@ -8,15 +10,19 @@ export type QuitConfirmationResult = "quit" | "cancel" | "unavailable";
 
 interface QuitConfirmationTarget {
 	id: number;
-	send: (channel: string, request: QuitConfirmationRequest) => void;
+	send: (
+		channel: string,
+		payload: QuitConfirmationRequest | QuitConfirmationPresent,
+	) => void;
 }
 
 interface PendingPrompt {
 	requestId: number;
-	targetId: number;
+	target: QuitConfirmationTarget;
 	resolve: (result: QuitConfirmationResult) => void;
 	promise: Promise<QuitConfirmationResult>;
 	ackTimer: ReturnType<typeof setTimeout> | null;
+	acked: boolean;
 }
 
 const DEFAULT_ACK_TIMEOUT_MS = 1000;
@@ -28,16 +34,18 @@ function isQuitConfirmationResponse(
 	const response = value as Partial<QuitConfirmationResponse>;
 	return (
 		typeof response.requestId === "number" &&
-		(response.kind === "shown" ||
+		(response.kind === "ack" ||
 			response.kind === "quit" ||
 			response.kind === "cancel")
 	);
 }
 
 /**
- * One quit prompt at a time, shown by one window's renderer. A renderer
- * that never acks, reloads, or dies settles as "unavailable" so the caller
- * can fall back instead of holding the quit forever.
+ * One quit prompt at a time, shown by one window's renderer. The renderer
+ * acks a request before it may show it, and only the ack earns a "present",
+ * so a request queued behind a renderer stall can never appear after the
+ * caller fell back. A renderer that never acks, reloads, or dies settles
+ * as "unavailable" instead of holding the quit forever.
  */
 export function createQuitConfirmation(
 	options: { ackTimeoutMs?: number } = {},
@@ -56,7 +64,7 @@ export function createQuitConfirmation(
 	}
 
 	function settleIfTarget(id: number): void {
-		if (pending?.targetId === id) settle("unavailable");
+		if (pending?.target.id === id) settle("unavailable");
 	}
 
 	return {
@@ -88,10 +96,11 @@ export function createQuitConfirmation(
 			});
 			pending = {
 				requestId,
-				targetId: target.id,
+				target,
 				resolve: resolvePrompt,
 				promise,
 				ackTimer: setTimeout(() => settle("unavailable"), ackTimeoutMs),
+				acked: false,
 			};
 			try {
 				target.send(QUIT_CONFIRMATION_REQUEST_CHANNEL, {
@@ -105,11 +114,20 @@ export function createQuitConfirmation(
 		},
 		handleResponse(senderId: number, value: unknown): void {
 			if (!pending || !isQuitConfirmationResponse(value)) return;
-			if (senderId !== pending.targetId) return;
+			if (senderId !== pending.target.id) return;
 			if (value.requestId !== pending.requestId) return;
-			if (value.kind === "shown") {
+			if (value.kind === "ack") {
+				if (pending.acked) return;
+				pending.acked = true;
 				if (pending.ackTimer) clearTimeout(pending.ackTimer);
 				pending.ackTimer = null;
+				try {
+					pending.target.send(QUIT_CONFIRMATION_PRESENT_CHANNEL, {
+						requestId: pending.requestId,
+					});
+				} catch {
+					settle("unavailable");
+				}
 				return;
 			}
 			settle(value.kind);
