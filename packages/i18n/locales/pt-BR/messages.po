@@ -3301,6 +3301,9 @@ msgstr "Arquivar"
 msgid "Archive {environmentName}?"
 msgstr "Arquivar {environmentName}?"
 
+msgid "Archive {name}"
+msgstr "Arquivar {name}"
+
 msgid "Archive automation"
 msgstr "Arquivar automação"
 
@@ -3309,6 +3312,9 @@ msgstr "Arquivar ambiente"
 
 msgid "Archive failed"
 msgstr "Falha ao arquivar"
+
+msgid "Archive finished"
+msgstr "Arquivar subagentes concluídos"
 
 msgid "Archive selected workspaces"
 msgstr "Arquivar áreas de trabalho selecionadas"
@@ -6563,6 +6569,9 @@ msgstr "Não foi possível adicioná-los ao grupo"
 msgid "Couldn't add this repo"
 msgstr "Não foi possível adicionar este repositório"
 
+msgid "Couldn't archive the subagent"
+msgstr "Não foi possível arquivar o subagente"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Não foi possível pedir uma descrição ao espaço de trabalho"
 
@@ -6635,6 +6644,9 @@ msgstr "Não foi possível criar a área de trabalho"
 
 msgid "Couldn't delete the group"
 msgstr "Não foi possível excluir o grupo"
+
+msgid "Couldn't detach the subagent"
+msgstr "Não foi possível desvincular o subagente"
 
 msgid "Couldn't discard changes"
 msgstr "Não foi possível descartar as alterações"
@@ -7883,6 +7895,12 @@ msgstr "Renderer do desktop"
 msgid "Destructive"
 msgstr "Destrutivo"
 
+msgid "Detach"
+msgstr "Desvincular"
+
+msgid "Detach {name}"
+msgstr "Desvincular {name}"
+
 msgid "Detached"
 msgstr "Desconectada"
 
@@ -9072,6 +9090,9 @@ msgstr "Falhou"
 msgctxt "tool call status"
 msgid "Failed"
 msgstr "Falhou"
+
+msgid "Failed {count}"
+msgstr "Falhas {count}"
 
 msgid "Failed runs <0>· 7d</0>"
 msgstr "Execuções com falha <0>· 7d</0>"
@@ -13433,6 +13454,9 @@ msgstr "Precisam de atenção"
 msgid "Needs input"
 msgstr "Precisa de resposta"
 
+msgid "Needs input {count}"
+msgstr "Aguardando resposta {count}"
+
 msgid "Needs me"
 msgstr "Precisa de mim"
 
@@ -15048,6 +15072,9 @@ msgstr "Abrir {filePath}"
 
 msgid "Open {name}"
 msgstr "Abrir {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Abrir {name} em uma aba"
 
 msgid "Open {parentLabel}"
 msgstr "Abrir {parentLabel}"
@@ -18876,6 +18903,9 @@ msgstr "Em execução"
 msgid "Running \"{name}\" now"
 msgstr "Executando \"{name}\" agora"
 
+msgid "Running {count}"
+msgstr "Em execução {count}"
+
 msgid "Running agents on this profile lose access."
 msgstr "Os agentes em execução neste perfil perdem o acesso."
 
@@ -21290,6 +21320,10 @@ msgstr "Chat de subagente"
 
 msgid "Subagents"
 msgstr "Subagentes"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Subagentes · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Subagentes · {count}"

@@ -77,6 +77,7 @@ import {
 	undoTurnFilesInputSchema,
 	updateQueuedPromptInputSchema,
 } from "@superset/chat/protocol";
+import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import type {
 	ChatCheckpoints,
@@ -85,6 +86,7 @@ import type {
 	TurnUndoResult,
 } from "../../checkpoints";
 import type { ChatDb, ChatOperationRow, ChatSessionRow } from "../../db";
+import { chatSubagentLinks } from "../../db";
 import type { ChatJournal } from "../../journal";
 import type { ChatSessionStore } from "../../projection";
 import type { TakeoverAttempt } from "../../recovery";
@@ -358,6 +360,9 @@ export type ResumeRecoveredSessionInput = {
 export type ChatSessionListEntry = ChatSessionRow & {
 	live: boolean;
 	terminalId: string | null;
+	/** Null for a root chat; absent only from hosts that predate the field. */
+	parentSessionId?: string | null;
+	parentItemId?: string | null;
 };
 
 export type ChatCommands = {
@@ -439,6 +444,35 @@ export type CommandsOptions = {
 };
 
 const MAX_CACHED_REPLAY_EVENTS = 20_000;
+
+type SubagentParent = { parentSessionId: string; parentItemId: string };
+
+function subagentParents(
+	db: ChatDb,
+	rows: readonly ChatSessionRow[],
+): Map<string, SubagentParent> {
+	const parents = new Map<string, SubagentParent>();
+	if (rows.length === 0) return parents;
+	const scopeOf = new Map(rows.map((row) => [row.sessionId, row.scopeId]));
+	const ids = [...scopeOf.keys()];
+	for (const link of db
+		.select({
+			childSessionId: chatSubagentLinks.childSessionId,
+			parentSessionId: chatSubagentLinks.parentSessionId,
+			parentItemId: chatSubagentLinks.parentItemId,
+			scopeId: chatSubagentLinks.scopeId,
+		})
+		.from(chatSubagentLinks)
+		.where(inArray(chatSubagentLinks.childSessionId, ids))
+		.all()) {
+		if (scopeOf.get(link.childSessionId) !== link.scopeId) continue;
+		parents.set(link.childSessionId, {
+			parentSessionId: link.parentSessionId,
+			parentItemId: link.parentItemId,
+		});
+	}
+	return parents;
+}
 
 function explicitSelections(input: ChatSelections): ChatSelections {
 	return {
@@ -927,16 +961,19 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		const rows = parsed.scopeId
 			? options.sessions.listByScope(parsed.scopeId)
 			: options.sessions.list();
-		return sessionsTitled(rows, parsed.query)
-			.slice(0, parsed.limit)
-			.map((row) => {
-				const live = options.live.get(row.sessionId);
-				return {
-					...row,
-					live: live !== null,
-					terminalId: live?.terminalId ?? null,
-				};
-			});
+		const listed = sessionsTitled(rows, parsed.query).slice(0, parsed.limit);
+		const parents = subagentParents(options.db, listed);
+		return listed.map((row) => {
+			const live = options.live.get(row.sessionId);
+			const parent = parents.get(row.sessionId);
+			return {
+				...row,
+				live: live !== null,
+				terminalId: live?.terminalId ?? null,
+				parentSessionId: parent?.parentSessionId ?? null,
+				parentItemId: parent?.parentItemId ?? null,
+			};
+		});
 	};
 
 	/**
@@ -2525,6 +2562,10 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			const session = options.sessions.get(input.sessionId);
 			if (!session)
 				throw new Error(`chat session ${input.sessionId} not found`);
+			if (session.closedByUser)
+				throw new Error(
+					`chat session ${input.sessionId} was closed by the user`,
+				);
 			assertIdentity(session);
 			if (options.identityRevision && !input.accountConfirmed) {
 				throw new Error(

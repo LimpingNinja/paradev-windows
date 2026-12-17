@@ -25,6 +25,25 @@ function saved(overrides: Partial<SavedSession> = {}): SavedSession {
 }
 
 describe("historyEntries", () => {
+	it("keeps an explicitly opened child linked to its parent across providers", () => {
+		const entries = historyEntries(
+			[
+				saved({ sessionId: "parent", harness: "muse-msp", title: "Review" }),
+				saved({ parentSessionId: "parent", parentItemId: "item" }),
+			],
+			[],
+			"claude-acp",
+			{},
+			(id) => (id === "muse-msp" ? "muse" : undefined),
+		);
+		expect(entries[0]?.linkedParent).toMatchObject({
+			sessionId: "parent",
+			itemId: "item",
+			title: "Review",
+			presetId: "muse",
+		});
+	});
+
 	it("deduplicates native history against saved chats and prefers an open session", () => {
 		const entries = historyEntries(
 			[

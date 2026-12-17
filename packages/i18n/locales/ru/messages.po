@@ -3301,6 +3301,9 @@ msgstr "Архивировать"
 msgid "Archive {environmentName}?"
 msgstr "Архивировать {environmentName}?"
 
+msgid "Archive {name}"
+msgstr "Архивировать {name}"
+
 msgid "Archive automation"
 msgstr "Архивировать автоматизацию"
 
@@ -3309,6 +3312,9 @@ msgstr "Архивировать окружение"
 
 msgid "Archive failed"
 msgstr "Не удалось архивировать"
+
+msgid "Archive finished"
+msgstr "Архивировать завершённых субагентов"
 
 msgid "Archive selected workspaces"
 msgstr "Архивировать выбранные рабочие области"
@@ -6563,6 +6569,9 @@ msgstr "Не удалось добавить их в группу"
 msgid "Couldn't add this repo"
 msgstr "Не удалось добавить репозиторий"
 
+msgid "Couldn't archive the subagent"
+msgstr "Не удалось архивировать субагента"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Не удалось запросить описание у рабочего пространства"
 
@@ -6635,6 +6644,9 @@ msgstr "Не удалось создать рабочую область"
 
 msgid "Couldn't delete the group"
 msgstr "Не удалось удалить группу"
+
+msgid "Couldn't detach the subagent"
+msgstr "Не удалось отсоединить субагента"
 
 msgid "Couldn't discard changes"
 msgstr "Не удалось отменить изменения"
@@ -7883,6 +7895,12 @@ msgstr "Рендерер десктопа"
 msgid "Destructive"
 msgstr "Разрушающая"
 
+msgid "Detach"
+msgstr "Отсоединить"
+
+msgid "Detach {name}"
+msgstr "Отсоединить {name}"
+
 msgid "Detached"
 msgstr "Отключена"
 
@@ -9072,6 +9090,9 @@ msgstr "Ошибка"
 msgctxt "tool call status"
 msgid "Failed"
 msgstr "Ошибка"
+
+msgid "Failed {count}"
+msgstr "Ошибки {count}"
 
 msgid "Failed runs <0>· 7d</0>"
 msgstr "Неудачные запуски <0>· 7 дн.</0>"
@@ -13433,6 +13454,9 @@ msgstr "Требует внимания"
 msgid "Needs input"
 msgstr "Нужен ввод"
 
+msgid "Needs input {count}"
+msgstr "Ожидают ввода {count}"
+
 msgid "Needs me"
 msgstr "Требует моего внимания"
 
@@ -15048,6 +15072,9 @@ msgstr "Открыть {filePath}"
 
 msgid "Open {name}"
 msgstr "Открыть {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Открыть {name} во вкладке"
 
 msgid "Open {parentLabel}"
 msgstr "Открыть {parentLabel}"
@@ -18876,6 +18903,9 @@ msgstr "Работает"
 msgid "Running \"{name}\" now"
 msgstr "«{name}» запускается"
 
+msgid "Running {count}"
+msgstr "Работают {count}"
+
 msgid "Running agents on this profile lose access."
 msgstr "Работающие агенты этого профиля потеряют доступ."
 
@@ -21290,6 +21320,10 @@ msgstr "Чат субагента"
 
 msgid "Subagents"
 msgstr "Субагенты"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Субагенты · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Субагенты · {count}"

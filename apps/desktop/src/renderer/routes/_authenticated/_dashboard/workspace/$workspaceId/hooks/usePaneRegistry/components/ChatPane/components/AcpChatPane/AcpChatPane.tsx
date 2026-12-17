@@ -123,6 +123,7 @@ export function AcpChatPane({
 	onOpenHistory,
 	onNewChat,
 	onOpenLinkedSubagent,
+	onOpenLinkedSubagentTab,
 	onModeChange,
 	onSessionCreated,
 	onSwitchAgent,
@@ -181,6 +182,9 @@ export function AcpChatPane({
 	onNewChat?: (label: string | undefined) => void;
 	/** Opens the chat a delegation call was linked to. */
 	onOpenLinkedSubagent?: ((child: LinkedSubagent) => void) | undefined;
+	onOpenLinkedSubagentTab?:
+		| ((child: LinkedSubagent, detached?: boolean) => void)
+		| undefined;
 	onSwitchAgent?: (target: AgentSwitchTarget) => void;
 	onOpenAgentChat?: (target: AgentSwitchTarget) => void;
 	onOpenForkedChat?: (fork: { sessionId: string; terminalId: string }) => void;
@@ -1345,6 +1349,7 @@ export function AcpChatPane({
 				onOpenHistory={onOpenHistory}
 				onNewChat={newChat}
 				onOpenLinkedSubagent={onOpenLinkedSubagent}
+				onOpenLinkedSubagentTab={onOpenLinkedSubagentTab}
 				onSessionState={(state) => {
 					if (!mounted.current) return;
 					onSessionInfo(

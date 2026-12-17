@@ -3301,6 +3301,9 @@ msgstr "Archiveren"
 msgid "Archive {environmentName}?"
 msgstr "{environmentName} archiveren?"
 
+msgid "Archive {name}"
+msgstr "{name} archiveren"
+
 msgid "Archive automation"
 msgstr "Automatisering archiveren"
 
@@ -3309,6 +3312,9 @@ msgstr "Omgeving archiveren"
 
 msgid "Archive failed"
 msgstr "Archiveren mislukt"
+
+msgid "Archive finished"
+msgstr "Voltooide subagenten archiveren"
 
 msgid "Archive selected workspaces"
 msgstr "Geselecteerde werkruimtes archiveren"
@@ -6563,6 +6569,9 @@ msgstr "Ze konden niet aan de groep worden toegevoegd"
 msgid "Couldn't add this repo"
 msgstr "Kan deze repo niet toevoegen"
 
+msgid "Couldn't archive the subagent"
+msgstr "Kan de subagent niet archiveren"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Kon de workspace niet om een beschrijving vragen"
 
@@ -6635,6 +6644,9 @@ msgstr "Kan werkruimte niet aanmaken"
 
 msgid "Couldn't delete the group"
 msgstr "Kan de groep niet verwijderen"
+
+msgid "Couldn't detach the subagent"
+msgstr "Kan de subagent niet loskoppelen"
 
 msgid "Couldn't discard changes"
 msgstr "Kan wijzigingen niet verwerpen"
@@ -7883,6 +7895,12 @@ msgstr "Desktop-renderer"
 msgid "Destructive"
 msgstr "Destructief"
 
+msgid "Detach"
+msgstr "Loskoppelen"
+
+msgid "Detach {name}"
+msgstr "{name} loskoppelen"
+
 msgid "Detached"
 msgstr "Losgekoppeld"
 
@@ -9072,6 +9090,9 @@ msgstr "Mislukt"
 msgctxt "tool call status"
 msgid "Failed"
 msgstr "Mislukt"
+
+msgid "Failed {count}"
+msgstr "Mislukt {count}"
 
 msgid "Failed runs <0>· 7d</0>"
 msgstr "Mislukte uitvoeringen <0>· 7d</0>"
@@ -13433,6 +13454,9 @@ msgstr "Vraagt aandacht"
 msgid "Needs input"
 msgstr "Invoer nodig"
 
+msgid "Needs input {count}"
+msgstr "Invoer vereist {count}"
+
 msgid "Needs me"
 msgstr "Heeft mij nodig"
 
@@ -15048,6 +15072,9 @@ msgstr "{filePath} openen"
 
 msgid "Open {name}"
 msgstr "{name} openen"
+
+msgid "Open {name} in a tab"
+msgstr "{name} openen in een tabblad"
 
 msgid "Open {parentLabel}"
 msgstr "{parentLabel} openen"
@@ -18876,6 +18903,9 @@ msgstr "Actief"
 msgid "Running \"{name}\" now"
 msgstr "\"{name}\" wordt nu uitgevoerd"
 
+msgid "Running {count}"
+msgstr "Actief {count}"
+
 msgid "Running agents on this profile lose access."
 msgstr "Draaiende agents op dit profiel verliezen toegang."
 
@@ -21290,6 +21320,10 @@ msgstr "Subagent-chat"
 
 msgid "Subagents"
 msgstr "Subagents"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Subagenten · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Subagents · {count}"

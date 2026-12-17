@@ -3301,6 +3301,9 @@ msgstr "Lưu trữ"
 msgid "Archive {environmentName}?"
 msgstr "Lưu trữ {environmentName}?"
 
+msgid "Archive {name}"
+msgstr "Lưu trữ {name}"
+
 msgid "Archive automation"
 msgstr "Lưu trữ tự động hóa"
 
@@ -3309,6 +3312,9 @@ msgstr "Lưu trữ environment"
 
 msgid "Archive failed"
 msgstr "Lưu trữ thất bại"
+
+msgid "Archive finished"
+msgstr "Lưu trữ các tác nhân phụ đã hoàn tất"
 
 msgid "Archive selected workspaces"
 msgstr "Lưu trữ các workspace đã chọn"
@@ -6563,6 +6569,9 @@ msgstr "Không thể thêm họ vào nhóm"
 msgid "Couldn't add this repo"
 msgstr "Không thể thêm repo này"
 
+msgid "Couldn't archive the subagent"
+msgstr "Không thể lưu trữ tác nhân phụ"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Không thể yêu cầu không gian làm việc tạo mô tả"
 
@@ -6635,6 +6644,9 @@ msgstr "Không thể tạo workspace"
 
 msgid "Couldn't delete the group"
 msgstr "Không thể xóa nhóm"
+
+msgid "Couldn't detach the subagent"
+msgstr "Không thể tách tác nhân phụ"
 
 msgid "Couldn't discard changes"
 msgstr "Không thể bỏ các thay đổi"
@@ -7883,6 +7895,12 @@ msgstr "Renderer của ứng dụng máy tính"
 msgid "Destructive"
 msgstr "Destructive"
 
+msgid "Detach"
+msgstr "Tách"
+
+msgid "Detach {name}"
+msgstr "Tách {name}"
+
 msgid "Detached"
 msgstr "Đã tách"
 
@@ -9072,6 +9090,9 @@ msgstr "Thất bại"
 msgctxt "tool call status"
 msgid "Failed"
 msgstr "Thất bại"
+
+msgid "Failed {count}"
+msgstr "Thất bại {count}"
 
 msgid "Failed runs <0>· 7d</0>"
 msgstr "Lần chạy thất bại <0>· 7 ngày</0>"
@@ -13433,6 +13454,9 @@ msgstr "Cần chú ý"
 msgid "Needs input"
 msgstr "Cần nhập thêm"
 
+msgid "Needs input {count}"
+msgstr "Chờ nhập liệu {count}"
+
 msgid "Needs me"
 msgstr "Cần tôi xử lý"
 
@@ -15048,6 +15072,9 @@ msgstr "Mở {filePath}"
 
 msgid "Open {name}"
 msgstr "Mở {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Mở {name} trong thẻ"
 
 msgid "Open {parentLabel}"
 msgstr "Mở {parentLabel}"
@@ -18876,6 +18903,9 @@ msgstr "Đang chạy"
 msgid "Running \"{name}\" now"
 msgstr "Đang chạy \"{name}\""
 
+msgid "Running {count}"
+msgstr "Đang chạy {count}"
+
 msgid "Running agents on this profile lose access."
 msgstr "Các agent đang chạy trên hồ sơ này sẽ mất quyền truy cập."
 
@@ -21290,6 +21320,10 @@ msgstr "Chat agent con"
 
 msgid "Subagents"
 msgstr "Agent con"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Tác nhân phụ · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Agent con · {count}"

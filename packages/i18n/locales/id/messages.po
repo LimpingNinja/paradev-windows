@@ -3301,6 +3301,9 @@ msgstr "Arsipkan"
 msgid "Archive {environmentName}?"
 msgstr "Arsipkan {environmentName}?"
 
+msgid "Archive {name}"
+msgstr "Arsipkan {name}"
+
 msgid "Archive automation"
 msgstr "Arsipkan otomatisasi"
 
@@ -3309,6 +3312,9 @@ msgstr "Arsipkan environment"
 
 msgid "Archive failed"
 msgstr "Pengarsipan gagal"
+
+msgid "Archive finished"
+msgstr "Arsipkan subagen yang selesai"
 
 msgid "Archive selected workspaces"
 msgstr "Arsipkan workspace yang dipilih"
@@ -6563,6 +6569,9 @@ msgstr "Tidak dapat menambahkan mereka ke grup"
 msgid "Couldn't add this repo"
 msgstr "Gagal menambahkan repo ini"
 
+msgid "Couldn't archive the subagent"
+msgstr "Tidak dapat mengarsipkan subagen"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Tidak dapat meminta deskripsi dari workspace"
 
@@ -6635,6 +6644,9 @@ msgstr "Tidak bisa membuat workspace"
 
 msgid "Couldn't delete the group"
 msgstr "Tidak dapat menghapus grup"
+
+msgid "Couldn't detach the subagent"
+msgstr "Tidak dapat memisahkan subagen"
 
 msgid "Couldn't discard changes"
 msgstr "Tidak bisa membuang perubahan"
@@ -7883,6 +7895,12 @@ msgstr "Renderer desktop"
 msgid "Destructive"
 msgstr "Destructive"
 
+msgid "Detach"
+msgstr "Pisahkan"
+
+msgid "Detach {name}"
+msgstr "Pisahkan {name}"
+
 msgid "Detached"
 msgstr "Terlepas"
 
@@ -9072,6 +9090,9 @@ msgstr "Gagal"
 msgctxt "tool call status"
 msgid "Failed"
 msgstr "Gagal"
+
+msgid "Failed {count}"
+msgstr "Gagal {count}"
 
 msgid "Failed runs <0>· 7d</0>"
 msgstr "Eksekusi gagal <0>· 7h</0>"
@@ -13433,6 +13454,9 @@ msgstr "Perlu perhatian"
 msgid "Needs input"
 msgstr "Perlu input"
 
+msgid "Needs input {count}"
+msgstr "Menunggu masukan {count}"
+
 msgid "Needs me"
 msgstr "Butuh saya"
 
@@ -15048,6 +15072,9 @@ msgstr "Buka {filePath}"
 
 msgid "Open {name}"
 msgstr "Buka {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Buka {name} di tab"
 
 msgid "Open {parentLabel}"
 msgstr "Buka {parentLabel}"
@@ -18876,6 +18903,9 @@ msgstr "Berjalan"
 msgid "Running \"{name}\" now"
 msgstr "Menjalankan \"{name}\" sekarang"
 
+msgid "Running {count}"
+msgstr "Berjalan {count}"
+
 msgid "Running agents on this profile lose access."
 msgstr "Agen yang berjalan di profil ini kehilangan akses."
 
@@ -21290,6 +21320,10 @@ msgstr "Chat subagen"
 
 msgid "Subagents"
 msgstr "Subagen"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Subagen · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Subagen · {count}"

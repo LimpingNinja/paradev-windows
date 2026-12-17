@@ -3301,6 +3301,9 @@ msgstr "Archivovat"
 msgid "Archive {environmentName}?"
 msgstr "Archivovat {environmentName}?"
 
+msgid "Archive {name}"
+msgstr "Archivovat {name}"
+
 msgid "Archive automation"
 msgstr "Archivovat automatizaci"
 
@@ -3309,6 +3312,9 @@ msgstr "Archivovat prostředí"
 
 msgid "Archive failed"
 msgstr "Archivace selhala"
+
+msgid "Archive finished"
+msgstr "Archivovat dokončené podagenty"
 
 msgid "Archive selected workspaces"
 msgstr "Archivovat vybrané pracovní prostory"
@@ -6563,6 +6569,9 @@ msgstr "Nepodařilo se je přidat do skupiny"
 msgid "Couldn't add this repo"
 msgstr "Repozitář se nepodařilo přidat"
 
+msgid "Couldn't archive the subagent"
+msgstr "Podagenta se nepodařilo archivovat"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Nepodařilo se požádat pracovní prostor o popis"
 
@@ -6635,6 +6644,9 @@ msgstr "Pracovní prostor se nepodařilo vytvořit"
 
 msgid "Couldn't delete the group"
 msgstr "Skupinu se nepodařilo smazat"
+
+msgid "Couldn't detach the subagent"
+msgstr "Podagenta se nepodařilo odpojit"
 
 msgid "Couldn't discard changes"
 msgstr "Nepodařilo se zahodit změny"
@@ -7883,6 +7895,12 @@ msgstr "Desktopový renderer"
 msgid "Destructive"
 msgstr "Destructive"
 
+msgid "Detach"
+msgstr "Odpojit"
+
+msgid "Detach {name}"
+msgstr "Odpojit {name}"
+
 msgid "Detached"
 msgstr "Odpojeno"
 
@@ -9072,6 +9090,9 @@ msgstr "Selhalo"
 msgctxt "tool call status"
 msgid "Failed"
 msgstr "Selhalo"
+
+msgid "Failed {count}"
+msgstr "Selhání {count}"
 
 msgid "Failed runs <0>· 7d</0>"
 msgstr "Neúspěšná spuštění <0>· 7 d</0>"
@@ -13433,6 +13454,9 @@ msgstr "Vyžaduje pozornost"
 msgid "Needs input"
 msgstr "Čeká na vstup"
 
+msgid "Needs input {count}"
+msgstr "Čekají na vstup {count}"
+
 msgid "Needs me"
 msgstr "Čeká na mě"
 
@@ -15048,6 +15072,9 @@ msgstr "Otevřít {filePath}"
 
 msgid "Open {name}"
 msgstr "Otevřít {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Otevřít {name} na kartě"
 
 msgid "Open {parentLabel}"
 msgstr "Otevřít {parentLabel}"
@@ -18876,6 +18903,9 @@ msgstr "Běží"
 msgid "Running \"{name}\" now"
 msgstr "Spouštím „{name}“"
 
+msgid "Running {count}"
+msgstr "Spuštěno {count}"
+
 msgid "Running agents on this profile lose access."
 msgstr "Běžící agenti na tomto profilu ztratí přístup."
 
@@ -21290,6 +21320,10 @@ msgstr "Chat subagenta"
 
 msgid "Subagents"
 msgstr "Subagenti"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Podagenti · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Subagenti · {count}"

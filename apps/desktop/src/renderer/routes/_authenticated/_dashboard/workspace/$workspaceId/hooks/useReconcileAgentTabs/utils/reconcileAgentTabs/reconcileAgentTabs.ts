@@ -9,8 +9,10 @@ import type {
 	TerminalPaneData,
 } from "../../../../types";
 import {
-	agentPaneClaims,
+	type AgentPaneClaims,
+	claimAgentPane,
 	claimKeys,
+	emptyAgentPaneClaims,
 	isAgentPane,
 	isClaimed,
 	paneClaimKeys,
@@ -68,6 +70,8 @@ interface NewTab {
  * The one writer of agent tabs. Every open agent conversation gets one pane
  * across the pane areas unless this desktop hid it; a chat closed by a person
  * elsewhere loses its pane; duplicates collapse to the oldest tab. Idempotent.
+ * A delegated chat gets no pane of its own unless one was opened on purpose
+ * (marked `linkedParent`); an unmarked pane on one is dropped layout-only.
  */
 export function reconcileAgentTabs(
 	input: ReconcileAgentTabsInput,
@@ -80,9 +84,16 @@ export function reconcileAgentTabs(
 			removals.filter((ref) => ref.area === area),
 		),
 	);
-	const [keptMain, ...keptLinked] = kept as [Layout, ...Layout[]];
-	const newTabs = tabsToAdd(input, kept);
-	if (removals.length === 0 && newTabs.length === 0) {
+	const strips = panesToUnlink(input, kept);
+	const unlinked = kept.map((layout, area) =>
+		withoutLinkedParent(
+			layout,
+			strips.filter((ref) => ref.area === area),
+		),
+	);
+	const [keptMain, ...keptLinked] = unlinked as [Layout, ...Layout[]];
+	const newTabs = tabsToAdd(input, unlinked);
+	if (removals.length === 0 && strips.length === 0 && newTabs.length === 0) {
 		return { main: input.main, linked: [...input.linked], changed: false };
 	}
 	return {
@@ -119,12 +130,32 @@ function panesToRemove(
 		isAgentPane(pane),
 	);
 	const shownSessions = new Set<string>();
+	const shownLinkedSessions = new Set<string>();
 	const shownChatTerminals = new Set<string>();
 	const removals: PaneRef[] = [];
 	for (const { area, tab, pane } of panes) {
 		if (pane.kind !== "chat-v3") continue;
 		const { terminalId, sessionId } = paneClaimKeys(pane);
 		if (!sessionId) continue;
+		// An unmarked pane on a delegated chat is an old automatic tab: take
+		// the layout only, never the chat. A marked pane was opened on
+		// purpose and stays.
+		const isLinkedChild = !!chatById.get(sessionId)?.parentSessionId;
+		const openedDeliberately = !!(pane.data as ChatPaneData).linkedParent;
+		if (input.chats && isLinkedChild && !openedDeliberately) {
+			removals.push({ area, tabId: tab.id, paneId: pane.id });
+			continue;
+		}
+		// A delegated chat dedupes by session only: it may share its
+		// parent's terminal, and that must neither hide nor lose a pane.
+		if (isLinkedChild || openedDeliberately) {
+			if (shownLinkedSessions.has(sessionId)) {
+				removals.push({ area, tabId: tab.id, paneId: pane.id });
+			} else {
+				shownLinkedSessions.add(sessionId);
+			}
+			continue;
+		}
 		if (
 			shownSessions.has(sessionId) ||
 			(terminalId && shownChatTerminals.has(terminalId)) ||
@@ -155,6 +186,36 @@ function panesToRemove(
 		shownTerminals.add(terminalId);
 	}
 	return removals;
+}
+
+/**
+ * Panes whose chat the host now lists as a root: it was detached, so its
+ * pane must lose the linked marker. The host sends an explicit null for
+ * root rows; an older host omits the field, and keeps the marker.
+ */
+function panesToUnlink(
+	input: ReconcileAgentTabsInput,
+	areas: readonly Layout[],
+): PaneRef[] {
+	if (!input.chats) return [];
+	const chatById = new Map(input.chats.map((chat) => [chat.sessionId, chat]));
+	const strips: PaneRef[] = [];
+	areas.forEach((layout, area) => {
+		for (const tab of layout.tabs) {
+			for (const pane of Object.values(tab.panes)) {
+				if (pane.kind !== "chat-v3") continue;
+				const { sessionId } = paneClaimKeys(pane);
+				if (!sessionId) continue;
+				const data = pane.data as ChatPaneData;
+				if (!data.linkedParent) continue;
+				const row = chatById.get(sessionId);
+				if (row?.parentSessionId === null) {
+					strips.push({ area, tabId: tab.id, paneId: pane.id });
+				}
+			}
+		}
+	});
+	return strips;
 }
 
 function panesOldestTabFirst(areas: readonly Layout[]) {
@@ -223,16 +284,40 @@ function wantsChatPane(
 ): boolean {
 	return (
 		conversation.open &&
+		!conversation.current.parentSessionId &&
 		!!input.presetFor(conversation.current.harness) &&
 		!hiddenHere(input, conversation)
 	);
+}
+
+/**
+ * Existing panes split by deliberate link. A linked pane claims its session
+ * for dedupe but never its terminal against a root chat; linked terminals
+ * are reserved only so no plain terminal tab opens on them.
+ */
+function paneClaims(areas: readonly Layout[]): {
+	root: AgentPaneClaims;
+	linked: AgentPaneClaims;
+} {
+	const root = emptyAgentPaneClaims();
+	const linked = emptyAgentPaneClaims();
+	for (const layout of areas) {
+		for (const tab of layout.tabs) {
+			for (const pane of Object.values(tab.panes)) {
+				const deliberate =
+					pane.kind === "chat-v3" && !!(pane.data as ChatPaneData).linkedParent;
+				claimAgentPane(deliberate ? linked : root, pane);
+			}
+		}
+	}
+	return { root, linked };
 }
 
 function tabsToAdd(
 	input: ReconcileAgentTabsInput,
 	areas: readonly Layout[],
 ): NewTab[] {
-	const claims = agentPaneClaims(areas);
+	const { root: claims, linked: linkedClaims } = paneClaims(areas);
 	const newTabs: NewTab[] = [];
 	const conversations = chatConversations(input.chats ?? []).sort(
 		(a, b) => a.updatedAt - b.updatedAt,
@@ -240,13 +325,25 @@ function tabsToAdd(
 	for (const conversation of conversations) {
 		const { current } = conversation;
 		if (!conversation.open) continue;
-		const presetId = input.presetFor(current.harness);
-		if (!presetId) continue;
 		const keys = {
 			terminalIds: terminalsOf(conversation),
 			sessionIds: conversation.sessionIds,
 		};
-		const shown = isClaimed(claims, keys);
+		// A delegated chat gets no tab of its own, and no plain terminal tab
+		// in its place; it is reached from its parent. Its keys are reserved
+		// only against plain terminal creation below, never against its
+		// parent's own tab.
+		if (current.parentSessionId) {
+			claimKeys(linkedClaims, keys);
+			continue;
+		}
+		const presetId = input.presetFor(current.harness);
+		if (!presetId) continue;
+		// A deliberate linked pane shows its session even when the host
+		// omits the parent field; its terminal never counts here.
+		const shown =
+			isClaimed(claims, keys) ||
+			keys.sessionIds.some((id) => !!id && linkedClaims.sessionIds.has(id));
 		claimKeys(claims, keys);
 		if (shown || hiddenHere(input, conversation)) continue;
 		newTabs.push({
@@ -275,6 +372,7 @@ function tabsToAdd(
 	for (const terminal of input.terminals ?? []) {
 		const { terminalId } = terminal;
 		if (claims.terminalIds.has(terminalId)) continue;
+		if (linkedClaims.terminalIds.has(terminalId)) continue;
 		if (input.hiding.isTerminalHidden(terminalId)) continue;
 		claims.terminalIds.add(terminalId);
 		newTabs.push({
@@ -287,6 +385,19 @@ function tabsToAdd(
 		});
 	}
 	return newTabs.sort((a, b) => a.at - b.at);
+}
+
+function withoutLinkedParent(layout: Layout, refs: readonly PaneRef[]): Layout {
+	if (refs.length === 0) return layout;
+	const store = createWorkspaceStore<PaneViewerData>({ initialState: layout });
+	for (const { paneId } of refs) {
+		const found = store.getState().getPane(paneId);
+		if (!found) continue;
+		const { linkedParent: _detached, ...rest } = found.pane
+			.data as ChatPaneData;
+		store.getState().setPaneData({ paneId, data: rest as ChatPaneData });
+	}
+	return snapshot(store.getState());
 }
 
 function withoutPanes(layout: Layout, refs: readonly PaneRef[]): Layout {
