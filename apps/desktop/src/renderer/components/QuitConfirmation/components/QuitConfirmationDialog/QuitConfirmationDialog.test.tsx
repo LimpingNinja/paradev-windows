@@ -70,6 +70,15 @@ describe("QuitConfirmationDialog", () => {
 			const quit = screen.getByRole("button", { name: "Quit" });
 			fireEvent.keyDown(quit, { key: "z", ctrlKey: true });
 			fireEvent.keyDown(quit, { key: "a" });
+			fireEvent.keyDown(quit, { key: "Tab", ctrlKey: true });
+			fireEvent.keyDown(quit, { key: "Tab", ctrlKey: true, shiftKey: true });
+			fireEvent.keyDown(quit, {
+				key: "ArrowDown",
+				ctrlKey: true,
+				shiftKey: true,
+				altKey: true,
+			});
+			fireEvent.keyDown(quit, { key: "Enter", metaKey: true });
 			expect(background).not.toHaveBeenCalled();
 		} finally {
 			document.removeEventListener("keydown", background);
