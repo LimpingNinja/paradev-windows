@@ -5,6 +5,9 @@ on:
       upstream_tag:
         type: string
         default: ""
+    secrets:
+      MAIN_SYNC_TOKEN:
+        required: false
 
 concurrency:
   group: upstream-windows-releases
@@ -18,17 +21,25 @@ jobs:
     if: >-
       github.repository == 'LimpingNinja/paradev-windows' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.head_branch == 'release/windows' ||
+         github.event.workflow_run.head_branch == 'Paradev-windows-QoL')))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       builds: ${{ steps.releases.outputs.builds }}
-      version: ${{ steps.releases.outputs.version }}
-      tooling: ${{ steps.releases.outputs.tooling }}
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: release/windows
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Test release selection, notes and publication
@@ -45,13 +56,24 @@ jobs:
           release_list=$(mktemp)
           published=$(mktemp)
           refs=$(mktemp)
-          trap 'rm -f -- "$release_list" "$refs" "$published"' EXIT
+          changes=$(mktemp)
+          validated=$(mktemp)
+          trap 'rm -f -- "$release_list" "$refs" "$published" "$changes" "$validated"' EXIT
           gh api --paginate --slurp 'repos/ParadevAI/Paradev/releases?per_page=100' > "$release_list"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$published"
           git ls-remote --refs "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
             refs/heads/release/windows refs/heads/Paradev-windows-QoL > "$refs"
-          node scripts/release/plan-windows-builds.mjs "$release_list" "$refs" "$published" >> "$GITHUB_OUTPUT"
-          echo "tooling=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags origin \
+            '+refs/heads/release/windows:refs/remotes/origin/release/windows' \
+            '+refs/heads/Paradev-windows-QoL:refs/remotes/origin/Paradev-windows-QoL'
+          node scripts/release/windows-changed-paths.mjs \
+            "$release_list" "$published" "$refs" > "$changes"
+          WIN_RUN=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate-composition.yml/runs" -f branch='release/windows' -f event='push' -F per_page=1 --jq '.workflow_runs[0] | if .conclusion == "success" then .head_sha else "" end')
+          export WIN_RUN
+          QOL_RUN=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/validate-composition.yml/runs" -f branch='Paradev-windows-QoL' -f event='push' -F per_page=1 --jq '.workflow_runs[0] | if .conclusion == "success" then .head_sha else "" end')
+          export QOL_RUN
+          node -e 'const o={}; if(process.env.WIN_RUN) o["release/windows"]=process.env.WIN_RUN; if(process.env.QOL_RUN) o["Paradev-windows-QoL"]=process.env.QOL_RUN; console.log(JSON.stringify(o))' > "$validated"
+          node scripts/release/plan-windows-builds.mjs "$release_list" "$refs" "$published" "$changes" "$validated" >> "$GITHUB_OUTPUT"
 
   windows:
     name: ${{ matrix.channel }} / ${{ matrix.tag }}
@@ -69,23 +91,71 @@ jobs:
     permissions:
       contents: write
 
-  retire:
-    needs: [discover, windows]
+  sync-main:
     if: >-
-      ${{ !cancelled() && needs.discover.result == 'success' &&
-      (needs.windows.result == 'success' ||
-       (needs.windows.result == 'skipped' && needs.discover.outputs.builds == '[]')) }}
+      github.repository == 'LimpingNinja/paradev-windows' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Checkout release tooling
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: ${{ needs.discover.outputs.tooling }}
+          ref: release/windows
+          path: tooling
           persist-credentials: false
-      - name: Verify both editions before removing earlier Windows releases
+
+      - name: Checkout main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: main
+          path: main-source
+          fetch-depth: 0
+          token: ${{ secrets.MAIN_SYNC_TOKEN || github.token }}
+
+      - name: Fast-forward main to the latest stable desktop release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.discover.outputs.version }}
-        run: node scripts/release/retire-windows-releases.mjs "$VERSION"
+          HAS_SYNC_TOKEN: ${{ secrets.MAIN_SYNC_TOKEN != '' }}
+        run: |
+          release_list=$(mktemp)
+          plan_out=$(mktemp)
+          trap 'rm -f -- "$release_list" "$plan_out"' EXIT
+          gh api --paginate --slurp 'repos/ParadevAI/Paradev/releases?per_page=100' > "$release_list"
+          git -C main-source config user.name 'github-actions[bot]'
+          git -C main-source config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          set +e
+          (cd main-source && node ../tooling/scripts/release/windows-main-stable-sync.mjs "$release_list" --apply) > "$plan_out" 2>&1
+          status=$?
+          set -e
+          cat "$plan_out"
+          if [ "$status" -eq 2 ]; then
+            echo "::error title=Main sync needs attention::Main was not synced. See the plan output above."
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          commit=$(sed -n 's/^commit=//p' "$plan_out" | tail -n 1)
+          if [ -z "$commit" ]; then
+            echo "Main already matches the latest stable desktop release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          workflow_changes=$(git -C main-source diff --name-only HEAD "$commit" -- .github/workflows)
+          if [ -n "$workflow_changes" ] && [ "$HAS_SYNC_TOKEN" != 'true' ]; then
+            {
+              echo "### Main sync needs a workflows-capable token"
+              echo "Sync commit $commit changes workflow files, which the default token cannot push:"
+              echo '```'
+              echo "$workflow_changes"
+              echo '```'
+              echo "Set the optional MAIN_SYNC_TOKEN secret (contents and workflows write) or push this fast-forward manually. Windows builds are not blocked."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=Main sync held::Workflow files changed and MAIN_SYNC_TOKEN is not set, so main was not pushed."
+            exit 0
+          fi
+          git -C main-source push origin "$commit:refs/heads/main"
+          echo "Main fast-forwarded to $commit." >> "$GITHUB_STEP_SUMMARY"

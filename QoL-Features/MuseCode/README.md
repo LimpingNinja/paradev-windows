@@ -7,7 +7,7 @@ Choose **Muse Code** in the model picker to work with Muse in the same window as
 ## Start a conversation
 
 1. Install Muse Code **1.4.28 or later** on the machine that runs the workspace. Run `muse --version` there and sign in with `muse login`.
-2. Download the `muse-<version>.pack.json` asset from the QoL release and open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, and approve only a pack you trust: its worker runs with your operating system account’s permissions. Then stage and install it.
+2. Download the `muse-<version>.pack.json` asset from the [QoL release](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) and open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, and approve only a pack you trust: its worker runs with your operating system account’s permissions. Then stage and install it.
 3. In Paradev Settings, turn on **Open agents in chat**. You can still use the terminal for individual sessions.
 4. Open **Settings → Agents → Muse Code**. Check the default model and the reasoning levels available for each model. A saved configuration can use its own label and environment.
 5. Open **New Workspace**, pick a project, and choose **Muse Code** in the model picker. Try asking “Which files handle a new workspace, and how do they fit together?”
@@ -36,20 +36,9 @@ Turn on **Show quota rings on sidebar** in Usage settings. Hover over the Muse r
 
 ![Muse sidebar ring showing the current window, weekly usage, and reset times](screenshots/sidebar-usage.png)
 
-## Build Muse Code in instead (compiled route)
+## Build the Muse pack
 
-The branch below compiles Muse into Paradev. For the downloadable pack, use the import step above. To make your own provider, start from `provider-author-kit.zip`.
-
-[feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/102cc29a8bb5549aafefde6e71188eff846b38c2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...102cc29a8bb5549aafefde6e71188eff846b38c2)
-
-Start from a clean topic branch at the [upstream snapshot](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661). Merge the feature branch to include its shared chat core. Windows and Devin are optional.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git refs/heads/feat/muse-chat
-git merge --no-ff FETCH_HEAD
-```
-
-Build the desktop and host service together. To include Windows, repeat the merge with `feat/windows` and use the [Windows build instructions](../../apps/desktop/BUILDING.md#windows-x64-local-build).
+[feat/muse-provider](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) builds on [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform). From the root of that provider branch or Windows QoL, install dependencies with the pinned Bun version and run `bun run providers/build.ts --pack muse`. Import the resulting `.pack.json` from `providers/artifacts/` as described above. See the [provider guide](../../providers/README.md#distribution-packs-and-the-author-kit) for the standalone author kit.
 
 The packaged [Muse provider](../../providers/muse/README.md) runs `muse serve` over MSP in its own worker. It shares the [JSON-RPC transport](../../packages/chat-runtime/src/harness/stdioRpc) and [managed plugin support](../../docs/plugins.md#muse-and-devin-chat) with other chat providers.
 

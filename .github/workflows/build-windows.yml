@@ -92,12 +92,13 @@ jobs:
               ':(exclude).github/workflows/validate-composition.yml' \
               ':(exclude)scripts/release/validate-composition.sh' \
               ':(exclude)scripts/release/plan-windows-builds.test.mjs' \
-              ':(exclude)scripts/release/retire-windows-releases*.mjs' \
               ':(exclude)QoL-Features' \
               ':(exclude)QoL-History.md' \
               ':(exclude).github/workflows/build-windows.yml' \
               ':(exclude).github/workflows/build-upstream-windows.yml' \
               ':(exclude)scripts/release/plan-windows-builds.mjs' \
+              ':(exclude)scripts/release/windows-main-stable-sync*.mjs' \
+              ':(exclude)scripts/release/windows-changed-paths*.mjs' \
               ':(exclude)scripts/release/windows-qol-*.paths' \
               ':(exclude)scripts/release/publish-windows-build*.mjs' \
               ':(exclude)scripts/release/windows-release-notes*.mjs'

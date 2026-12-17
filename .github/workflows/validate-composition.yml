@@ -1,7 +1,7 @@
 name: Validate composition
 on:
   push:
-    branches: [Paradev-windows-QoL, release/windows]
+    branches: [Paradev-windows-QoL]
 
 permissions:
   contents: read
@@ -17,8 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: ${{ fromJSON(github.ref_name == 'release/windows' && '["feat/windows"]' || '["feat/chat-core","feat/muse-chat","feat/devin-chat","feat/provider-platform","feat/subagent-panel","feat/muse-provider","feat/devin-provider","feat/agent-tooling","Paradev-windows-QoL"]') }}
-    runs-on: ${{ (matrix.branch == 'feat/windows' || matrix.branch == 'feat/provider-platform') && 'windows-2025' || 'ubuntu-latest' }}
+        branch: [feat/chat-core, feat/provider-platform, feat/subagent-panel, feat/muse-provider, feat/devin-provider, feat/agent-tooling, Paradev-windows-QoL]
+    runs-on: ${{ matrix.branch == 'feat/provider-platform' && 'windows-2025' || 'ubuntu-latest' }}
     timeout-minutes: 20
     defaults:
       run:
@@ -32,20 +32,18 @@ jobs:
           ref: ${{ matrix.branch == github.ref_name && github.sha || matrix.branch }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify platform source and independent feature merges
-        if: matrix.branch == 'Paradev-windows-QoL'
-        run: bash scripts/release/validate-composition.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
+      - name: Verify stable main, Windows and independent QoL features
+        if: matrix.branch == 'Paradev-windows-QoL'
+        run: bash scripts/release/validate-composition.sh --fetch-upstream
       - name: Test Windows release planning and notes
         if: matrix.branch == 'Paradev-windows-QoL'
-        run: |
-          node --test scripts/release/plan-windows-builds.test.mjs
-          node --test scripts/release/windows-release-notes.test.mjs scripts/release/publish-windows-build.test.mjs
+        run: node --test scripts/release/*windows*.test.mjs
       - name: Install and check types
         run: |
           bun install --frozen-lockfile --ignore-scripts
@@ -106,10 +104,3 @@ jobs:
           bun test packages/chat-runtime/src/harness/acp
           bun run --cwd packages/host-service test src/chat-v3/acpHarnesses.test.ts src/chat-v3/pluginMcpServers.test.ts src/model-catalog
           bun run --cwd packages/cli test src/commands/mcp/
-          if [[ -d packages/chat-runtime/src/harness/muse ]]; then
-            bun run --cwd packages/host-service test src/chat-v3/nativeHarnesses-muse.test.ts src/trpc/router/agents/agents-muse.test.ts src/trpc/router/sessions/sessions-muse.test.ts
-            bun test packages/chat-runtime/src/harness/muse packages/host-service/src/trpc/router/usage/quota-muse.test.ts
-          fi
-          if [[ -f packages/host-service/src/model-catalog/devin.ts ]]; then
-            bun test packages/host-service/src/trpc/router/usage/quota-devin.test.ts packages/host-service/src/chat-v3/acpHarnesses.devin.test.ts packages/host-service/src/trpc/router/agents/agents.devin.test.ts apps/desktop/src/renderer/routes/_authenticated/components/AgentComposer/components/ModelPicker/utils/fusionPairs
-          fi

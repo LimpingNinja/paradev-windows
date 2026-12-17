@@ -40,46 +40,18 @@ bun run --cwd packages/cli build:dist --target=win32-x64
 
 Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
 
-### Merge `feat/windows` into an upstream checkout
-
-On a clean topic branch based on the [upstream snapshot][snapshot], merge the feature tip.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/windows
-git merge --no-ff FETCH_HEAD
-```
-
 [upstream]: https://github.com/ParadevAI/Paradev
-
-[snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
 
 [port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
 
 ## Shared chat core
 
-[feat/chat-core][core] provides the shared infrastructure for chat providers.
+The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes [feat/chat-core][core] and the Windows port. QoL adds the independent [subagent panel](https://github.com/LimpingNinja/paradev-windows/tree/feat/subagent-panel), [agent tooling](https://github.com/LimpingNinja/paradev-windows/tree/feat/agent-tooling), [Muse](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) changes.
 
 - **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
 - **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
 - **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
 - **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
-
-### Use the core alone
-
-On a clean topic branch based on the [upstream snapshot][snapshot], merge the core to develop another provider.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/chat-core
-git merge --no-ff FETCH_HEAD
-```
-
-Use the Bun version in `.bun-version`. To check the shared pieces, run the following from the repository root.
-
-```sh
-bun install --frozen --ignore-scripts
-bun test packages/chat-runtime/src/harness/acp packages/chat/src/core/harness
-bun run --cwd packages/cli test src/commands/mcp/
-```
 
 [core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 

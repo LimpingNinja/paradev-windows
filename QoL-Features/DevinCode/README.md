@@ -7,7 +7,7 @@ Ask Devin to walk you through a project, then open a file it mentions alongside 
 ## Start a chat
 
 1. Install the Devin CLI on the machine that runs your workspace. Run `devin --version` and `devin auth login` there.
-2. Download the `devin-<version>.pack.json` asset from the QoL release and open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, and approve only a pack you trust: its worker runs with your operating system account’s permissions. Then stage and install it.
+2. Download the `devin-<version>.pack.json` asset from the [QoL release](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) and open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, and approve only a pack you trust: its worker runs with your operating system account’s permissions. Then stage and install it.
 3. In Paradev Settings, turn on **Open agents in chat**. In **Agents → Devin**, check the account, search the models available to you, and see their reasoning levels.
 4. Open **New Workspace** or a new chat and choose **Devin** in the model picker. Start with **Ask** if you want to review actions as you go. You can also choose **Code**, **Smart**, **Plan**, or **Bypass Permissions**. The last option lets Devin run tools without waiting for approval.
 5. Try asking “Where does this project load its settings? Show me the files before making changes.”
@@ -41,20 +41,9 @@ New and resumed Devin and Muse chats pick up enabled [Paradev plugin tools](../.
 
 When you change your enabled plugins, start a new Devin chat or reopen a stopped session. For Muse, see [workspace trust and plugin tools](../../docs/plugins.md).
 
-## Build Devin in instead (compiled route)
+## Build the Devin pack
 
-The branch below compiles Devin into Paradev. For the downloadable pack, use the import step above. To make your own provider, start from `provider-author-kit.zip`.
-
-[feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) · [Exact implementation](https://github.com/LimpingNinja/paradev-windows/commit/908122aed4d36637f170c391561b65e8c464c0b2) · [Provider changes only](https://github.com/LimpingNinja/paradev-windows/compare/660786f5d65598071011a1f90ebc7ad6055933df...908122aed4d36637f170c391561b65e8c464c0b2)
-
-Start from a clean topic branch at the [upstream snapshot](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661). Merge the feature branch to include its shared chat core. Windows and Muse are optional.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git refs/heads/feat/devin-chat
-git merge --no-ff FETCH_HEAD
-```
-
-Build the desktop and host service together. To include Windows, repeat the merge with `feat/windows` and use the [Windows build instructions](../../apps/desktop/BUILDING.md#windows-x64-local-build).
+[feat/devin-provider](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) builds on [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform). From the root of that provider branch or Windows QoL, install dependencies with the pinned Bun version and run `bun run providers/build.ts --pack devin`. Import the resulting `.pack.json` from `providers/artifacts/` as described above. See the [provider guide](../../providers/README.md#distribution-packs-and-the-author-kit) for the standalone author kit.
 
 See the [ACP adapter](../../packages/chat-runtime/src/harness/acp/acpAdapter.ts), the packaged [Devin provider](../../providers/devin/README.md) and its [model catalog](../../providers/devin/src/models.ts).
 
