@@ -1,31 +1,43 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
-> **The `feat/provider-platform` foundation** combines the [Windows port][port] and [shared chat core][core] with downloadable chat providers. The subagent panel, agent tooling, Muse and Devin branches each extend this platform independently. See the [branch map](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for their roles.
+> **Paradev on Windows, with downloadable chat providers.** The foundation is `feat/provider-platform` over the [Windows port][port] and the [shared chat core][core]. Four feature branches extend it independently, and the [branch map](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) shows how they fit together.
+
+<!-- readme-intro:start -->
+
+<!-- readme-intro:feat/subagent-panel -->
+
+<!-- readme-intro:feat/agent-tooling -->
+
+<!-- readme-intro:feat/muse-provider -->
+
+<!-- readme-intro:feat/devin-provider -->
+
+<!-- readme-intro:end -->
 
 ## Chat Agent Marketplace
 
-In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**.
+`feat/provider-platform` lets you add and update chat agents by installing a provider package. Paradev itself needs no rebuild when a provider changes.
 
 1. Build this branch using the instructions below. Run `bun run providers/build.ts --pack` at the repository root to create local packs and the standalone author kit in `providers/artifacts/`.
-2. Open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
+2. Open **Settings → Agents → Open Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
 3. Stage and install the package. Follow the provider’s setup instructions if it requires a separate CLI or sign-in.
 
-Compatible providers can be added and updated without rebuilding Paradev. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
+Local builds create Muse, Devin and example packs from the versions in this branch. Dedicated branches carry the current [Muse](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) packs. Plain ACP packages need no Paradev worker code. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
 
-The branch also adds recovery for interrupted chats and [cross-provider delegation](docs/agent-tooling.md). Supported agents can start a linked child session, follow its work in the parent transcript and receive its result. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
+The platform also recovers interrupted chats and keeps a chat's identity when its pack updates, as long as the provider and profile stay the same. Supported agents can use [cross-provider delegation](docs/agent-tooling.md#cross-provider-subagents) to start a linked child session and receive its result in the parent transcript. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
 
 ## Download Paradev for Windows
 
 | Edition | What you get |
 | --- | --- |
 | [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with additional chat integrations. GitHub lists this edition as a prerelease. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with the marketplace, subagent panel, delegation tools and optional provider packs. GitHub lists this edition as a prerelease. |
 
 Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
 
 ## Windows x64 desktop and bridge
 
-The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding.
+The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding. When quit confirmation is on in your settings, the app asks in its own window and falls back to the native prompt if the window cannot answer.
 
 ### Build from source
 
