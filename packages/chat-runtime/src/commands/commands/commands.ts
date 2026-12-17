@@ -74,7 +74,6 @@ import {
 	stopBackgroundTaskInputSchema,
 	type UndoTurnFilesInput,
 	type UpdateQueuedPromptInput,
-	type UserContent,
 	undoTurnFilesInputSchema,
 	updateQueuedPromptInputSchema,
 } from "@superset/chat/protocol";
