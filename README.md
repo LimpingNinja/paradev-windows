@@ -1,6 +1,6 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
-> **`feat/provider-platform` is a development branch.** It combines the [Windows port][port] and [shared chat core][core] with downloadable chat providers. The existing Windows and QoL downloads below are separate builds.
+> **The `feat/provider-platform` foundation** combines the [Windows port][port] and [shared chat core][core] with downloadable chat providers. The subagent panel, agent tooling, Muse and Devin branches each extend this platform independently. See the [branch map](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for their roles.
 
 ## Chat Agent Marketplace
 
@@ -29,29 +29,16 @@ The port includes the desktop app and its installer, the standalone bridge, ConP
 
 ### Build from source
 
-Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. In PowerShell, build the bridge before the desktop, because the desktop build recompiles native modules for Electron.
+Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. From the root of your chosen branch in PowerShell, build the bridge before the desktop, because the desktop build recompiles native modules for Electron.
 
 ```powershell
-git clone --branch feat/provider-platform https://github.com/LimpingNinja/paradev-windows.git
-Set-Location paradev-windows
 bun install --frozen --ignore-scripts
 bun run --cwd packages/cli build:dist --target=win32-x64
 ```
 
 Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
 
-### Merge `feat/windows` into an upstream checkout
-
-On a clean topic branch based on the [upstream snapshot][snapshot], merge the feature tip.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/windows
-git merge --no-ff FETCH_HEAD
-```
-
 [upstream]: https://github.com/ParadevAI/Paradev
-
-[snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
 
 [port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
 
@@ -63,23 +50,6 @@ git merge --no-ff FETCH_HEAD
 - **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
 - **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
 - **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
-
-### Use the core alone
-
-On a clean topic branch based on the [upstream snapshot][snapshot], merge the core to develop another provider.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/chat-core
-git merge --no-ff FETCH_HEAD
-```
-
-Use the Bun version in `.bun-version`. To check the shared pieces, run the following from the repository root.
-
-```sh
-bun install --frozen --ignore-scripts
-bun test packages/chat-runtime/src/harness/acp packages/chat/src/core/harness
-bun run --cwd packages/cli test src/commands/mcp/
-```
 
 [core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
