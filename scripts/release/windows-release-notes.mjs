@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 
 const UPSTREAM_REPOSITORY = "ParadevAI/Paradev";
@@ -51,6 +52,116 @@ export function parseReleaseTag(value) {
 		version,
 		key: [...version.split("."), run ?? 0, attempt ?? 0].map(Number),
 	};
+}
+
+const BUILD_RECORD =
+	/^<!-- paradev-windows:build id=(\S+) date=(\d{4}-\d{2}-\d{2}) upstream=([0-9a-f]{40}) windows=([0-9a-f]{40}) qol=([0-9a-f]{40}|-) -->$/gm;
+export const BUILDS_SECTION_START = "<!-- paradev-windows:builds -->";
+export const BUILDS_SECTION_END = "<!-- /paradev-windows:builds -->";
+
+/** Stable build identifier for one shipped source provenance. */
+export function windowsBuildId({ upstream, windows, qol }) {
+	const digest = createHash("sha256")
+		.update(`${upstream}|${windows}|${qol || "-"}`)
+		.digest("hex");
+	return `b-${digest.slice(0, 10)}`;
+}
+
+export function formatWindowsBuildRecord(record) {
+	return `<!-- paradev-windows:build id=${record.id} date=${record.date} upstream=${record.upstream} windows=${record.windows} qol=${record.qol || "-"} -->`;
+}
+
+/** Build records embedded in a release body, oldest first. */
+export function parseWindowsBuildRecords(body) {
+	const records = [];
+	for (const match of String(body ?? "").matchAll(BUILD_RECORD)) {
+		records.push({
+			id: match[1],
+			date: match[2],
+			upstream: match[3],
+			windows: match[4],
+			qol: match[5] === "-" ? null : match[5],
+		});
+	}
+	const seen = new Set();
+	for (const record of records) {
+		if (seen.has(record.id) || record.id !== windowsBuildId(record)) {
+			throw new Error(`Invalid Windows build record ${record.id}`);
+		}
+		seen.add(record.id);
+	}
+	return records;
+}
+
+/**
+ * Provenance of the last build shipped on one edition release. Prefers
+ * embedded build records and falls back to the Build details lines that
+ * every published edition carries. Returns null when neither parses, so
+ * malformed provenance fails closed instead of republishing.
+ */
+export function lastShippedBuild(release) {
+	if (!release) return null;
+	const records = parseWindowsBuildRecords(release.body);
+	const last = records.at(-1);
+	if (last) return last;
+	const body = String(release.body ?? "").replaceAll("\r\n", "\n");
+	const upstream = /- Upstream \S+ \(`([0-9a-f]{40})`\)/.exec(body)?.[1];
+	const windows = /- Windows integration `([0-9a-f]{40})`/.exec(body)?.[1];
+	const qolLine = /- QoL `([0-9a-f]{40})`/.exec(body)?.[1] ?? null;
+	const isQol = String(release.tag_name ?? "").startsWith("windows-qol-");
+	if (!upstream || !windows || (isQol && !qolLine)) return null;
+	return { upstream, windows, qol: isQol ? qolLine : null };
+}
+
+function buildDownloadNames(version, qol, id) {
+	return {
+		installer: `Paradev-${version}-x64-${id}.exe`,
+		bridge: `superset-win32-x64-${id}.tar.gz`,
+	};
+}
+
+/**
+ * Insert or refresh the visible updated-builds section. Everything
+ * outside the marked section stays byte-identical to the input body.
+ */
+export function upsertWindowsBuildsSection(
+	body,
+	records,
+	{ repository, tag, version, qol },
+) {
+	const lines = [BUILDS_SECTION_START, "## Updated builds", ""];
+	lines.push(
+		"The newest build is linked first. Original release files stay unchanged and downloadable. All files of one build share its build id in their file names, including provider packs. Install an updated build manually. The built-in updater keeps offering the original build.",
+		"",
+	);
+	for (const record of records.slice(1).reverse()) {
+		const names = buildDownloadNames(version, qol, record.id);
+		const base = `https://github.com/${repository}/releases/download/${tag}`;
+		const sources = [
+			`Windows \`${record.windows.slice(0, 7)}\``,
+			...(record.qol ? [`QoL \`${record.qol.slice(0, 7)}\``] : []),
+		].join(", ");
+		lines.push(
+			`- ${record.date} · build \`${record.id}\`: [Installer](${base}/${names.installer}) · [Bridge](${base}/${names.bridge}) — ${sources}`,
+		);
+	}
+	lines.push("", BUILDS_SECTION_END);
+	const section = lines.join("\n");
+
+	const normalized = String(body ?? "").replaceAll("\r\n", "\n");
+	const start = normalized.indexOf(BUILDS_SECTION_START);
+	const end = normalized.indexOf(BUILDS_SECTION_END);
+	if (start >= 0 && end > start) {
+		return `${normalized.slice(0, start)}${section}${normalized.slice(end + BUILDS_SECTION_END.length)}`;
+	}
+	if (start >= 0 || end >= 0) {
+		throw new Error("Windows builds section markers are unbalanced");
+	}
+	const changesAt = normalized.indexOf("\n## Changes");
+	if (changesAt >= 0) {
+		return `${normalized.slice(0, changesAt + 1)}${section}\n\n${normalized.slice(changesAt + 1)}`;
+	}
+	return `${normalized.trimEnd()}\n\n${section}\n`;
 }
 
 export function compareKeys(left, right) {

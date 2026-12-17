@@ -530,3 +530,56 @@ test("invalid provenance and channel mismatches are rejected", async () => {
 		/Invalid Windows release provenance/,
 	);
 });
+test("last shipped build reads the released 2.0.19 Build details per edition", () => {
+	const { lastShippedBuild } = releaseNotes;
+	// Exact Build details blocks from the published 2.0.19 releases.
+	// Neither body carries a hidden build record yet.
+	const stableBody = [
+		"## Build details",
+		"- Upstream desktop-v2.0.19 (`92f622bd186137bd508bb585024fadff536f0200`)",
+		"- Windows integration `46b45876fd644e6e25eaff340dcf3b74ad7a208e`",
+	].join("\n");
+	const qolBody = [
+		"## Build details",
+		"- Upstream desktop-v2.0.19 (`92f622bd186137bd508bb585024fadff536f0200`)",
+		"- Windows integration `46b45876fd644e6e25eaff340dcf3b74ad7a208e`",
+		"- QoL `6465f261ab75d56dffd706cb6852a9b8f2687b14`",
+	].join("\n");
+	assert.deepEqual(
+		lastShippedBuild({ tag_name: "windows-v2.0.19", body: stableBody }),
+		{
+			upstream: "92f622bd186137bd508bb585024fadff536f0200",
+			windows: "46b45876fd644e6e25eaff340dcf3b74ad7a208e",
+			qol: null,
+		},
+	);
+	assert.deepEqual(
+		lastShippedBuild({ tag_name: "windows-qol-v2.0.19", body: qolBody }),
+		{
+			upstream: "92f622bd186137bd508bb585024fadff536f0200",
+			windows: "46b45876fd644e6e25eaff340dcf3b74ad7a208e",
+			qol: "6465f261ab75d56dffd706cb6852a9b8f2687b14",
+		},
+	);
+	// A QoL body without its own QoL line has no usable baseline.
+	assert.equal(
+		lastShippedBuild({ tag_name: "windows-qol-v2.0.19", body: stableBody }),
+		null,
+	);
+	// A tampered hidden record throws instead of yielding a guess.
+	const record = {
+		upstream: "92f622bd186137bd508bb585024fadff536f0200",
+		windows: "46b45876fd644e6e25eaff340dcf3b74ad7a208e",
+		qol: null,
+		date: "2026-12-17",
+	};
+	record.id = releaseNotes.windowsBuildId(record);
+	const tampered = releaseNotes
+		.formatWindowsBuildRecord(record)
+		.replace(record.id, "b-0000000000");
+	assert.throws(
+		() =>
+			lastShippedBuild({ tag_name: "windows-v2.0.19", body: tampered }),
+		/Invalid Windows build record/,
+	);
+});

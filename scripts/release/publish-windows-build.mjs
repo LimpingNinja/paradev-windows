@@ -1,9 +1,44 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, readdirSync, statSync } from "node:fs";
+import {
+	copyFileSync,
+	createReadStream,
+	mkdtempSync,
+	readdirSync,
+	rmSync,
+	statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { windowsReleaseNotes } from "./windows-release-notes.mjs";
+import {
+	formatWindowsBuildRecord,
+	lastShippedBuild,
+	parseWindowsBuildRecords,
+	upsertWindowsBuildsSection,
+	windowsBuildId,
+	windowsReleaseNotes,
+} from "./windows-release-notes.mjs";
+
+/** Asset name for an additive build, keeping the real extension last. */
+export function additiveAssetName(name, buildId) {
+	for (const suffix of [".exe.blockmap", ".exe", ".tar.gz", ".pack.json"]) {
+		if (name.endsWith(suffix)) {
+			return `${name.slice(0, -suffix.length)}-${buildId}${suffix}`;
+		}
+	}
+	const dot = name.lastIndexOf(".");
+	if (dot < 1) throw new Error(`Cannot label release asset ${name}`);
+	return `${name.slice(0, dot)}-${buildId}${name.slice(dot)}`;
+}
+
+function sameProvenance(left, right) {
+	return (
+		left.upstream === right.upstream &&
+		left.windows === right.windows &&
+		(left.qol || null) === (right.qol || null)
+	);
+}
 
 function providerAssets(directory, required) {
 	const folder = join(directory, "providers");
@@ -121,6 +156,21 @@ export async function publishWindowsBuild(
 		}).trim();
 	}
 
+	const provenance = {
+		upstream: upstreamCommit,
+		windows: windowsCommit,
+		qol: qolCommit || null,
+	};
+	const buildDate = env.BUILD_DATE || new Date().toISOString().slice(0, 10);
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(buildDate)) {
+		throw new Error("Invalid Windows build date");
+	}
+	const currentRecord = {
+		id: windowsBuildId(provenance),
+		date: buildDate,
+		...provenance,
+	};
+
 	function viewRelease() {
 		try {
 			return JSON.parse(
@@ -129,7 +179,7 @@ export async function publishWindowsBuild(
 					"view",
 					tag,
 					"--json",
-					"url,name,isDraft,isPrerelease,targetCommitish,body,assets",
+					"url,name,isDraft,isPrerelease,targetCommitish,body,assets,publishedAt,createdAt",
 				]),
 			);
 		} catch (error) {
@@ -138,26 +188,54 @@ export async function publishWindowsBuild(
 		}
 	}
 
-	function missingAssets(release) {
-		if (
-			!release ||
-			release.name !== title ||
-			release.targetCommitish !== commit ||
-			release.isPrerelease !== Boolean(qolCommit) ||
-			normalizeNotes(release.body) !== normalizeNotes(notes)
-		) {
-			throw new Error(`Existing release ${tag} has different provenance`);
-		}
-		const expected = new Set(assets.map(({ name }) => name));
-		if (release.assets.some(({ name }) => !expected.has(name))) {
-			throw new Error(`Unexpected release asset on ${tag}`);
-		}
-		return assets.filter(({ name, size, digest }) => {
-			const uploaded = release.assets.find((asset) => asset.name === name);
+	function legacyBaseline(release) {
+		const shipped = lastShippedBuild({ tag_name: tag, body: release.body });
+		if (!shipped || shipped.id) return null;
+		const date = String(release.publishedAt ?? release.createdAt ?? "").slice(
+			0,
+			10,
+		);
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+		return { id: windowsBuildId(shipped), date, ...shipped };
+	}
+
+	// Earlier builds keep their own file names, including older provider
+	// pack versions. An asset is legitimate when it matches an edition
+	// file pattern and any build suffix belongs to a recorded build or
+	// to the build this run is about to record (an interrupted upload).
+	function isLegitimateAssetName(name, records, pendingId) {
+		const patterns = [
+			new RegExp(
+				`^Paradev-${version.replaceAll(".", "\\.")}-x64(-b-[0-9a-f]{10})?\\.exe(\\.blockmap)?$`,
+			),
+			/^latest\.yml$/,
+			/^superset-win32-x64(-b-[0-9a-f]{10})?\.tar\.gz$/,
+			/^[A-Za-z0-9._-]+(-b-[0-9a-f]{10})?\.pack\.json$/,
+			/^provider-author-kit(-b-[0-9a-f]{10})?\.zip$/,
+		];
+		if (!patterns.some((pattern) => pattern.test(name))) return false;
+		const suffix = /-(b-[0-9a-f]{10})\./.exec(name)?.[1];
+		if (!suffix) return true;
+		return suffix === pendingId || records.some((r) => r.id === suffix);
+	}
+
+	function additiveAssetsFor(buildId) {
+		return assets
+			.filter(({ name }) => name !== "latest.yml")
+			.map((asset) => ({
+				...asset,
+				uploadName: additiveAssetName(asset.name, buildId),
+			}));
+	}
+
+	function missingFrom(release, expected) {
+		return expected.filter((asset) => {
+			const name = asset.uploadName ?? asset.name;
+			const uploaded = release.assets.find((item) => item.name === name);
 			if (
 				uploaded &&
-				(uploaded.size !== size ||
-					(uploaded.digest && uploaded.digest !== digest))
+				(uploaded.size !== asset.size ||
+					(uploaded.digest && uploaded.digest !== asset.digest))
 			) {
 				throw new Error(
 					`Existing release asset differs from the build: ${name}`,
@@ -167,8 +245,40 @@ export async function publishWindowsBuild(
 		});
 	}
 
+	function validateRelease(release, baseline, records, pendingId = null) {
+		const expectedTarget = qolCommit ? baseline.qol : baseline.windows;
+		if (
+			!release ||
+			release.name !== title ||
+			release.targetCommitish !== expectedTarget ||
+			release.isPrerelease !== Boolean(qolCommit)
+		) {
+			throw new Error(`Existing release ${tag} has different provenance`);
+		}
+		if (
+			release.assets.some(
+				({ name }) => !isLegitimateAssetName(name, records, pendingId),
+			)
+		) {
+			throw new Error(`Unexpected release asset on ${tag}`);
+		}
+	}
+
+	function appendRecords(body, records) {
+		const present = new Set(
+			parseWindowsBuildRecords(body).map((record) => record.id),
+		);
+		const missing = records.filter((record) => !present.has(record.id));
+		if (!missing.length) return normalizeNotes(body) + "\n";
+		return `${normalizeNotes(body)}\n\n${missing.map(formatWindowsBuildRecord).join("\n")}\n`;
+	}
+
 	let release = viewRelease();
 	if (!release) {
+		const body = appendRecords(notes, [currentRecord]);
+		if (Buffer.byteLength(body) > 125_000) {
+			throw new Error("Invalid or oversized Windows release notes");
+		}
 		gh(
 			[
 				"release",
@@ -184,23 +294,114 @@ export async function publishWindowsBuild(
 				"-",
 				...channelFlags,
 			],
-			notes,
+			body,
 		);
 		release = viewRelease();
+		if (!release) throw new Error(`Unable to verify published release ${tag}`);
 	}
-	const missing = missingAssets(release);
-	if (release.isDraft && missing.length > 0) {
-		gh(["release", "upload", tag, ...missing.map((asset) => asset.path)]);
-		release = viewRelease();
+
+	const existingRecords = parseWindowsBuildRecords(release.body);
+	const baseline = existingRecords[0] ?? legacyBaseline(release);
+	if (!baseline) {
+		throw new Error(`Existing release ${tag} has different provenance`);
 	}
-	if (missingAssets(release).length > 0) {
-		throw new Error(`Release ${tag} is missing build assets`);
+	const records = existingRecords.length ? existingRecords : [baseline];
+	const existing = records.find((record) => sameProvenance(record, provenance));
+	const effective = existing ?? currentRecord;
+	const isBaselineBuild = sameProvenance(provenance, baseline);
+	validateRelease(
+		release,
+		baseline,
+		records,
+		isBaselineBuild ? null : effective.id,
+	);
+
+	if (isBaselineBuild) {
+		const missing = missingFrom(release, assets);
+		if (release.isDraft && missing.length > 0) {
+			gh(["release", "upload", tag, ...missing.map((asset) => asset.path)]);
+			release = viewRelease();
+			validateRelease(release, baseline, records);
+		}
+		if (missingFrom(release, assets).length > 0) {
+			throw new Error(`Release ${tag} is missing build assets`);
+		}
+		if (release.isDraft) {
+			gh(["release", "edit", tag, "--draft=false", ...channelFlags]);
+		}
+		const published = viewRelease();
+		if (!published || published.isDraft || missingFrom(published, assets).length > 0) {
+			throw new Error(`Unable to verify published release ${tag}`);
+		}
+		return published.url;
 	}
+
 	if (release.isDraft) {
-		gh(["release", "edit", tag, "--draft=false", ...channelFlags]);
+		throw new Error(`Existing release ${tag} has different provenance`);
 	}
+
+	// Extending a published release requires its original files. A
+	// missing original cannot be restored without replacing assets,
+	// so stop instead of publishing over a damaged release.
+	const originalNames = [
+		`Paradev-${version}-x64.exe`,
+		`Paradev-${version}-x64.exe.blockmap`,
+		"latest.yml",
+		"superset-win32-x64.tar.gz",
+	];
+	const presentNames = new Set(release.assets.map((asset) => asset.name));
+	if (originalNames.some((name) => !presentNames.has(name))) {
+		throw new Error(`Release ${tag} is missing original build assets`);
+	}
+
+	// Additive build: the original release, tag and assets never change.
+	// New files get dated-build names, then notes gain one record and a
+	// refreshed builds section. Uploads happen before the notes edit, so
+	// notes only ever link files that already exist.
+	const additive = additiveAssetsFor(effective.id);
+	const missingAdditive = missingFrom(release, additive);
+	if (missingAdditive.length > 0) {
+		const staging = mkdtempSync(join(tmpdir(), "paradev-windows-build-"));
+		try {
+			const staged = missingAdditive.map((asset) => {
+				const path = join(staging, asset.uploadName);
+				copyFileSync(asset.path, path);
+				return path;
+			});
+			gh(["release", "upload", tag, ...staged]);
+		} finally {
+			rmSync(staging, { recursive: true, force: true });
+		}
+		release = viewRelease();
+		validateRelease(release, baseline, [...records, effective]);
+		if (missingFrom(release, additive).length > 0) {
+			throw new Error(`Release ${tag} is missing build assets`);
+		}
+	}
+
+	if (!existing) {
+		const nextRecords = [...records, effective];
+		let body = upsertWindowsBuildsSection(release.body, nextRecords, {
+			repository,
+			tag,
+			version,
+			qol: Boolean(qolCommit),
+		});
+		body = appendRecords(body, nextRecords);
+		if (Buffer.byteLength(body) > 125_000) {
+			throw new Error("Invalid or oversized Windows release notes");
+		}
+		gh(["release", "edit", tag, "--notes-file", "-"], body);
+	}
+
 	const published = viewRelease();
-	if (!published || published.isDraft || missingAssets(published).length > 0) {
+	const finalRecords = published ? parseWindowsBuildRecords(published.body) : [];
+	if (
+		!published ||
+		published.isDraft ||
+		!finalRecords.some((record) => sameProvenance(record, provenance)) ||
+		missingFrom(published, additive).length > 0
+	) {
 		throw new Error(`Unable to verify published release ${tag}`);
 	}
 	return published.url;
