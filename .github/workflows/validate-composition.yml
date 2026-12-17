@@ -32,6 +32,11 @@ jobs:
           ref: ${{ matrix.branch == github.ref_name && github.sha || matrix.branch }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify the pushed release matches the Windows source
+        if: matrix.branch == 'feat/windows'
+        run: |
+          git merge-base --is-ancestor HEAD "$GITHUB_SHA"
+          git diff --exit-code HEAD "$GITHUB_SHA" -- apps packages providers plugins scripts/postinstall.ts package.json bun.lock patches
       - name: Verify the feature graph and both merge orders
         if: matrix.branch == 'Paradev-windows-QoL'
         run: bash scripts/release/validate-composition.sh
