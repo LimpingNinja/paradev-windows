@@ -119,24 +119,33 @@ export class StrictSelections {
 		} catch {
 			return this.refuse(value);
 		}
-		if (
-			category !== "mode" &&
-			configId !== null &&
-			invalidations !== this.invalidations
-		)
-			return this.refuse(value);
+		if (category === "mode" || configId === null) {
+			if (
+				this.active &&
+				this.expected &&
+				(this.active.modelId !== this.expected.modelId ||
+					(this.expected.effortId !== undefined &&
+						this.active.effortId !== this.expected.effortId))
+			)
+				return this.refuse(value);
+			const accepted =
+				configId === null
+					? this.option("mode")
+					: this.options.find((entry) => entry.id === configId);
+			if ((configId !== null || accepted) && accepted?.currentValue !== value)
+				return this.refuse(value);
+			this.failed = undefined;
+			return true;
+		}
+		if (invalidations !== this.invalidations) return this.refuse(value);
 		if (
 			before === this.options ||
 			!this.active ||
 			this.active.modelId !== this.expected?.modelId
 		)
 			return this.refuse(value);
-		const accepted =
-			configId === null
-				? this.option("mode")
-				: this.options.find((entry) => entry.id === configId);
-		if ((configId !== null || accepted) && accepted?.currentValue !== value)
-			return this.refuse(value);
+		const accepted = this.options.find((entry) => entry.id === configId);
+		if (accepted?.currentValue !== value) return this.refuse(value);
 		if (category === "model" && !this.expected.effortId)
 			this.expected = this.active;
 		if (this.active.effortId !== this.expected.effortId)

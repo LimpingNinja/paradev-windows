@@ -66,6 +66,27 @@ async function first(adapter: HarnessAdapter) {
 	return adapter.start({ cwd: "/w" })[Symbol.asyncIterator]().next();
 }
 
+test("workers receive host trust only for the bound session folder", async () => {
+	for (const trustedFolder of [undefined, "/other", "/w"]) {
+		const inner = fake([]);
+		const start = inner.start;
+		const adapter = lazyWorkerAdapter(
+			async () => ({
+				...inner,
+				start(options) {
+					expect(options.workspaceTrusted === true).toBe(
+						trustedFolder === "/w",
+					);
+					return start(options);
+				},
+			}),
+			trustedFolder,
+		);
+		await first(adapter);
+		await adapter.dispose();
+	}
+});
+
 test("an immediate prompt waits for startup and runs once, after start, in order", async () => {
 	const log: string[] = [];
 	const gate = deferred<HarnessAdapter>();

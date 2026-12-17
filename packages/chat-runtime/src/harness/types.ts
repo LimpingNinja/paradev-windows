@@ -46,6 +46,8 @@ export type ChatMcpServer =
 
 export type HarnessStartOptions = ChatSelections & {
 	cwd: string;
+	/** The host created this session folder and trusts it for agent startup. */
+	workspaceTrusted?: boolean;
 	/**
 	 * `quiet` loads the agent's history without replaying it as items.
 	 * `strict` means the native session must exist: when the agent reports it

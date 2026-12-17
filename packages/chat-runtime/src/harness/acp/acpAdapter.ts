@@ -549,6 +549,12 @@ export class AcpAdapter implements HarnessAdapter {
 	private modeConfigId: string | null = null;
 	private modeId: string | undefined;
 	private reportedModeId: string | undefined;
+	private modeBeforeRequest: string | undefined;
+	private readonly modeWaiters = new Set<{
+		wanted: string;
+		previous: string | undefined;
+		finish: (confirmed: boolean) => void;
+	}>();
 	private requiredMode?: { id: string; accepted: boolean };
 	private replanning = false;
 	/** The mode a replan left, while the session stays in the plan mode it entered. */
@@ -557,6 +563,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private readonly selectionsInFlight = new Set<Promise<void>>();
 	private readonly strict?: StrictSelections;
 	private pendingStart: { apply: (listed: boolean) => void } | null = null;
+	private startupRequiredMode?: { id: string; accepted: boolean };
 	private settleStartSelections: (taken: ChatSelections) => void = () => {};
 	private readonly takenStartSelections = new Promise<ChatSelections>(
 		(resolve) => {
@@ -882,6 +889,54 @@ export class AcpAdapter implements HarnessAdapter {
 		return this.options.clientApprovalModes ? this.modeId : this.reportedModeId;
 	}
 
+	private modeReportState(
+		wanted: string,
+		previous: string | undefined,
+	): "confirmed" | "conflict" | "waiting" {
+		if (this.reportedModeId === wanted) return "confirmed";
+		if (
+			this.reportedModeId !== undefined &&
+			this.reportedModeId !== previous
+		)
+			return "conflict";
+		return "waiting";
+	}
+
+	private noteReportedMode(modeId: string | undefined): void {
+		this.reportedModeId = modeId;
+		for (const waiter of [...this.modeWaiters]) {
+			const state = this.modeReportState(waiter.wanted, waiter.previous);
+			if (state !== "waiting") waiter.finish(state === "confirmed");
+		}
+	}
+
+	private awaitReportedMode(
+		wanted: string,
+		previous: string | undefined,
+	): Promise<boolean> {
+		const state = this.modeReportState(wanted, previous);
+		if (state !== "waiting") return Promise.resolve(state === "confirmed");
+		if (this.disposed || this.dead) return Promise.resolve(false);
+		return new Promise((resolve) => {
+			let timer: ReturnType<typeof setTimeout>;
+			const waiter = {
+				wanted,
+				previous,
+				finish: (confirmed: boolean) => {
+					clearTimeout(timer);
+					this.modeWaiters.delete(waiter);
+					resolve(confirmed);
+				},
+			};
+			timer = setTimeout(() => waiter.finish(false), this.requestTimeoutMs());
+			this.modeWaiters.add(waiter);
+		});
+	}
+
+	private releaseModeWaiters(): void {
+		for (const waiter of [...this.modeWaiters]) waiter.finish(false);
+	}
+
 	private selectPermissionMode(
 		modeId: string,
 		configId: string | null,
@@ -906,7 +961,9 @@ export class AcpAdapter implements HarnessAdapter {
 		configId: string | null,
 	): Promise<boolean> {
 		if (!this.client || !this.sessionId) return false;
-		this.reportedModeId = undefined;
+		this.releaseModeWaiters();
+		this.modeBeforeRequest = this.reportedModeId;
+		this.noteReportedMode(undefined);
 		if (this.strict) return this.changeSelection(configId, modeId);
 		try {
 			if (this.modeId && this.replans(this.modeId, modeId))
@@ -920,13 +977,29 @@ export class AcpAdapter implements HarnessAdapter {
 
 	private applyDefaultMode(modeId: string): Promise<boolean> {
 		const previous = this.modeId;
-		this.emitSession({ modeId });
+		this.modeId = modeId;
 		if (!this.client || !this.sessionId) return Promise.resolve(false);
 		const pending =
 			previous && this.replans(previous, modeId)
 				? this.replan(previous)
 				: this.requestMode(modeId);
 		this.trackSelection(pending);
+		void pending.then((response) => {
+			if (
+				response &&
+				typeof response === "object" &&
+				"configOptions" in response
+			) {
+				this.handleConfigOptions(response);
+				return;
+			}
+			const report = modeReportSchema.safeParse(response).data;
+			const current = report?.currentModeId ?? report?.modes?.currentModeId;
+			if (current) {
+				this.noteReportedMode(current);
+				this.emitSession({ modeId: current });
+			}
+		}, () => undefined);
 		void pending.catch((error: Error) => {
 			if (error instanceof AcpTimeoutError) {
 				this.emitNotice("error", unconfirmedSelectionMessage(error));
@@ -1069,14 +1142,14 @@ export class AcpAdapter implements HarnessAdapter {
 	): Promise<void> {
 		const previous = this.configRevision;
 		const changingMode = configId === null || configId === this.modeConfigId;
-		const previousMode = this.reportedModeId;
+		const previousMode = this.reportedModeId ?? this.modeBeforeRequest;
+		if (changingMode) this.modeBeforeRequest = undefined;
 		const response = await (configId === null
 			? this.requestMode(value)
 			: this.requestConfigOption(configId, value));
 		if (
 			changingMode &&
-			previousMode !== this.reportedModeId &&
-			this.reportedModeId !== value
+			this.modeReportState(value, previousMode) === "conflict"
 		)
 			throw new Error("Conflicting mode reports");
 		if (previous === this.configRevision) {
@@ -1107,17 +1180,35 @@ export class AcpAdapter implements HarnessAdapter {
 			const report = modeReportSchema.safeParse(response).data;
 			const current = report?.currentModeId ?? report?.modes?.currentModeId;
 			if (current) {
+				const configMode =
+					"configOptions" in response
+						? acpConfigOptionUpdateSchema
+								.safeParse(response)
+								.data?.configOptions.find(
+									(entry) =>
+										(entry.configId ?? entry.id) === this.modeConfigId ||
+										entry.category === "mode",
+								)?.currentValue
+						: undefined;
 				if (
 					(report?.modes?.currentModeId &&
 						report.modes.currentModeId !== current) ||
-					((this.reportedModeId !== previousMode ||
-						("configOptions" in response && this.modeConfigId)) &&
+					(typeof configMode === "string" && configMode !== current) ||
+					(this.reportedModeId !== undefined &&
+						this.reportedModeId !== previousMode &&
 						this.reportedModeId !== current)
 				)
 					throw new Error("Conflicting mode reports");
-				this.reportedModeId = current;
+				this.noteReportedMode(current);
 				if (this.modeId !== current) this.emitSession({ modeId: current });
 			}
+		}
+		if (changingMode && this.reportedModeId !== value) {
+			const confirmed = await this.awaitReportedMode(value, previousMode);
+			if (!confirmed)
+				throw new Error(
+					`The agent did not confirm permission mode "${value}". Check the mode and retry.`,
+				);
 		}
 	}
 
@@ -1174,10 +1265,7 @@ export class AcpAdapter implements HarnessAdapter {
 		this.configOptions = previous.map((option) =>
 			option.id === configId ? { ...option, currentValue: value } : option,
 		);
-		this.emitSession({
-			configOptions: this.configOptions,
-			...(configId === this.modeConfigId ? { modeId: value } : {}),
-		});
+		this.emitSession({ configOptions: this.configOptions });
 		const request = this.requestConfigOption(configId, value);
 		this.trackSelection(request);
 		request
@@ -1407,6 +1495,7 @@ export class AcpAdapter implements HarnessAdapter {
 	async dispose(): Promise<void> {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.releaseModeWaiters();
 		this.pendingStart?.apply(false);
 		this.settleStartSelections({});
 		this.stalePendingApprovals();
@@ -1505,6 +1594,15 @@ export class AcpAdapter implements HarnessAdapter {
 
 	private async bootstrap(startOptions: HarnessStartOptions): Promise<void> {
 		this.emitSession({ status: "starting" });
+		const requiredStartMode = this.startModeId(startOptions, false);
+		if (
+			startOptions.modeId &&
+			requiredStartMode &&
+			!this.options.clientApprovalModes
+		) {
+			this.requiredMode = { id: requiredStartMode, accepted: false };
+			this.startupRequiredMode = this.requiredMode;
+		}
 		try {
 			await this.ensureConnected(startOptions.cwd);
 			if (this.disposed || !this.client) return;
@@ -1596,7 +1694,7 @@ export class AcpAdapter implements HarnessAdapter {
 			}
 
 			if (parsed.success && parsed.data.modes?.currentModeId)
-				this.reportedModeId = parsed.data.modes.currentModeId;
+				this.noteReportedMode(parsed.data.modes.currentModeId);
 			this.emitSession({
 				status: this.statusAfterApprovals(),
 				harnessSessionId: this.sessionId,
@@ -2011,7 +2109,7 @@ export class AcpAdapter implements HarnessAdapter {
 				this.handleAvailableCommands(outer.data.update);
 				return;
 			case "current_mode_update":
-				this.reportedModeId = update.data.currentModeId;
+				this.noteReportedMode(update.data.currentModeId);
 				if (update.data.currentModeId && !this.options.clientApprovalModes) {
 					const previous = this.modeId;
 					if (previous !== update.data.currentModeId) this.strict?.invalidate();
@@ -2020,13 +2118,13 @@ export class AcpAdapter implements HarnessAdapter {
 						"configOptions" in outer.data.update &&
 						!this.handleConfigOptions(outer.data.update)
 					)
-						this.reportedModeId = undefined;
+						this.noteReportedMode(undefined);
 					this.replanAfterAgent(previous);
 				}
 				return;
 			case "config_option_update":
 				if (!this.handleConfigOptions(outer.data.update)) {
-					this.reportedModeId = undefined;
+					this.noteReportedMode(undefined);
 					this.strict?.invalidate();
 				}
 				this.restorePicksAfterContextReset();
@@ -2784,11 +2882,12 @@ export class AcpAdapter implements HarnessAdapter {
 		if (mode || this.modeConfigId) {
 			const report = modeReportSchema.safeParse(raw).data;
 			const sessionMode = report?.currentModeId ?? report?.modes?.currentModeId;
-			this.reportedModeId =
+			this.noteReportedMode(
 				modes.length === 1 &&
-				(!sessionMode || sessionMode === mode?.currentValue)
+					(!sessionMode || sessionMode === mode?.currentValue)
 					? mode?.currentValue
-					: undefined;
+					: undefined,
+			);
 		}
 		if (mode || this.strict) this.modeConfigId = mode?.id ?? null;
 		const previousModeId = this.modeId;
@@ -2961,6 +3060,8 @@ export class AcpAdapter implements HarnessAdapter {
 				? { id: modeId, accepted: false }
 				: undefined;
 		this.requiredMode = required;
+		if (!this.options.clientApprovalModes)
+			this.startupRequiredMode = required;
 		const finish = (taken: ChatSelections) => {
 			if (required) {
 				required.accepted =
@@ -3422,6 +3523,7 @@ export class AcpAdapter implements HarnessAdapter {
 	private handleExit(code: number | null): void {
 		if (this.disposed || this.dead) return;
 		this.dead = true;
+		this.releaseModeWaiters();
 		this.stalePendingApprovals();
 		for (const sessionId of [...this.subagents.keys()]) {
 			this.finishSubagent(sessionId, "failed");
@@ -3741,6 +3843,16 @@ export class AcpAdapter implements HarnessAdapter {
 		if (session.modeId) this.modeId = session.modeId;
 		if (session.modeId && session.modeId !== PLAN_MODE_ID)
 			this.replannedFrom = null;
+		if (
+			session.modeId &&
+			this.requiredMode &&
+			this.requiredMode === this.startupRequiredMode &&
+			!this.requiredMode.accepted &&
+			session.modeId !== this.requiredMode.id
+		) {
+			const { modeId: _unconfirmed, ...rest } = session;
+			session = rest;
+		}
 		this.emit({ kind: "session", session });
 	}
 
