@@ -17,8 +17,9 @@ in this package, so the host needs no Muse-specific code.
 | Chat | Full MSP sessions: start, quiet resume with workspace check, whole-session fork (no arbitrary message cut), prompt, steer, interrupt, `/compact`, skills as commands. Steer returns `false` only when Muse explicitly declines; a lost acknowledgement throws `MuseSteerUncertainError`, because the prompt may already have run and must not be resent |
 | Items | Agent text, reasoning, plans, tool calls with edit and diff detail, images, notices, token and context usage, quota-limit and auth failures |
 | Approvals | Native approval and user-input requests, answered through the host; pending requests are re-listed after resume |
-| Plugin trust | Host-managed MCP servers are offered only after the `sessionMcp` grant and an explicit workspace-trust approval; declining keeps ordinary chat on the same connection. Trust restarts the CLI host with `--trust-workspace` before the session starts |
-| Delegation | Advertised as `delegate` with `delegation` access, but not implemented in this worker. The host supplies its orchestration tools as managed MCP servers through the same pass-through, so they stay off until the `sessionMcp` grant and the same explicit workspace-trust approval; declining trust keeps chat without delegation tools |
+| Plugin tools | On start and resume, Paradev passes its tools through Muse’s `sessionMcp` capability. In untrusted folders, Muse’s selective admission feature enables only the host-supplied servers. The worker sets `MUSE_EXPERIMENTAL_SESSION_MCP_ADMISSION=1` on the Muse process. No user configuration is needed. |
+| Workspace trust | The single initial `muse serve` process gets `--trust-workspace` only when the host pre-trusts the chat folder (`workspaceTrusted`) or the user already trusted that exact folder in Muse (`~/.config/muse/trust.json`, read-only, no ancestor lookup). An explicit native deny always wins, and discovery never trusts a folder. Native tool approvals and approval modes are unchanged |
+| Delegation | Advertised as `delegate` with `delegation` access, but not implemented in this worker. The host supplies its orchestration tools as managed MCP servers through the same pass-through, so they follow the `sessionMcp` grant like any other host-managed server |
 | Children | Native subagents stay live after the parent turn, appear as background tasks, and support stop and message steering where Muse reports control |
 | Models | Live MSP `model/list`, then `muse exec --list-models`, then the bundled model list. A failed request and a successful empty result both fall back without locking a chat to an empty list. Effort `max` is gated to the models that accept it |
 | Quota | `muse usage --json` mapped to current-window and weekly accounts with plan and reset dates; signed-out, missing CLI and unreadable output are distinct states |
@@ -29,9 +30,11 @@ Approval modes: `onRequest` (default), `promptUnmatched`, `denyUnmatched`,
 against the mode Muse reports, corrected with `session/setApprovalMode`
 and read back when needed; if Muse does not apply it, the start fails
 instead of running with different privileges. Mid-session mode changes
-follow the same rule: the adapter reads the actual mode back, refuses the
-change if Muse kept the old mode, and holds new turns until the change
-is settled.
+follow the same rule: the adapter accepts a correlated `effectiveMode`
+result or a scoped read-back of this session's mode, refuses the change
+if Muse kept the old mode, and holds new turns until the change is
+settled. An unverifiable result keeps the last confirmed mode and the
+live session, so the change can be retried.
 
 ## Package layout
 
@@ -86,8 +89,8 @@ newer) installed and signed in (`muse login`). Stage the built artifact,
 never the source folder — for example with a pack:
 
 ```sh
-paradev providers verify muse-1.0.0.pack.json
-paradev providers stage-pack muse-1.0.0.pack.json --trust-local --install
+paradev providers verify muse-1.0.2.pack.json
+paradev providers stage-pack muse-1.0.2.pack.json --trust-local --install
 ```
 
 `--trust-local` approves an unsigned local pack on that machine only;
