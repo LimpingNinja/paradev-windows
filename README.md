@@ -1,31 +1,34 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
-> **This is the [`Paradev-windows-QoL`](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) branch.** QoL releases from this branch pair the [Windows port][port] with downloadable chat provider packages. The base Windows download below is a separate build without those packages.
+> **`Paradev-windows-QoL` combines every fork feature in one Windows build.** It pairs the [Windows port][port] with downloadable chat providers, the subagent panel and automatic delegation tools. GitHub lists QoL builds as prereleases. For stable Paradev on Windows without the extras, choose the Windows edition below.
 
-## Chat Agent Marketplace
+## What QoL adds
 
-In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**.
+- **Downloadable chat providers.** Install Muse, Devin or a pack of your own without rebuilding Paradev, and update or roll a pack back on its own.
+- **A panel for child agents.** Native and linked subagents stay grouped under their parent with live status, approvals and archive actions.
+- **Delegation without setup.** Supported agents receive delegation tools and skills whenever a chat starts or resumes, in any repository.
 
-1. Download the `.pack.json` file for an optional provider from the [QoL release](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol). The release also includes `provider-author-kit.zip` for authors. To build packs locally, run `bun run providers/build.ts --pack` at the repository root after installing dependencies.
-2. Open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
-3. Stage and install the package. Follow the provider’s setup instructions if it requires a separate CLI or sign-in.
+## Try QoL
 
-Compatible providers can be added and updated without rebuilding Paradev. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
+1. Download the **x64 .exe** installer from the [QoL releases](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol). Under **Updated builds** on a release, the first dated entry links the newest installer and bridge. Feature builds install manually, because the in-app updater does not deliver same-version updates.
+2. From the same release, take the `.pack.json` for Muse or Devin. For an updated build, match the build ID of your installer. The release also carries `provider-author-kit.zip` for pack authors.
+3. Open **Settings → Agents → Open Chat Agent Marketplace → Import provider package**. Review the publisher, digest and requested access, then stage and install. Only approve packages you trust. Provider workers run with your operating system account's permissions.
+4. Sign in to the provider's own CLI on the machine that runs your workspace. Muse uses `muse login` and Devin uses `devin auth login`.
 
-The branch also adds recovery for interrupted chats and [cross-provider delegation](docs/agent-tooling.md). Supported agents can start a linked child session, follow its work in the parent transcript and receive its result. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
+The [provider guide](providers/README.md) covers the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) lists the end-to-end checks. [Cross-provider delegation](docs/agent-tooling.md#cross-provider-subagents) explains how linked child chats behave.
 
 ## Download Paradev for Windows
 
 | Edition | What you get |
 | --- | --- |
 | [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with additional chat integrations. GitHub lists this edition as a prerelease. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with the marketplace, subagent panel, delegation tools and optional provider packs. GitHub lists this edition as a prerelease. |
 
-Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches. For the QoL additions, see the [QoL history](QoL-History.md) and the static [patch inventory](QoL-Features/patches.md).
+Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches. For what each QoL build contains, see the [QoL history](QoL-History.md) and the [patch inventory](QoL-Features/patches.md).
 
 ## Windows x64 desktop and bridge
 
-The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding.
+The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding. When quit confirmation is on in your settings, the app asks in its own window and falls back to the native prompt if the window cannot answer.
 
 ### Build from source
 
@@ -44,14 +47,9 @@ Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#wi
 
 [port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
 
-## Shared chat core
+## Where the pieces come from
 
-The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes [feat/chat-core][core] and the Windows port. QoL adds the independent [subagent panel](https://github.com/LimpingNinja/paradev-windows/tree/feat/subagent-panel), [agent tooling](https://github.com/LimpingNinja/paradev-windows/tree/feat/agent-tooling), [Muse](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) changes.
-
-- **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
-- **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
-- **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
-- **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
+QoL integrates source branches instead of carrying its own copies. [release/windows](https://github.com/LimpingNinja/paradev-windows/tree/release/windows) provides the standard Windows build. [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) adds the marketplace runtime over the [Windows port][port] and [feat/chat-core][core]. The [subagent panel](https://github.com/LimpingNinja/paradev-windows/tree/feat/subagent-panel), [agent tooling](https://github.com/LimpingNinja/paradev-windows/tree/feat/agent-tooling), [Muse](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) branches each extend that platform independently. A fix lands on the branch that owns it, and QoL picks it up at the next integration.
 
 [core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
