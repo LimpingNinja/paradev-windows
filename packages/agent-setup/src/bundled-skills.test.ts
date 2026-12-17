@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { RENAMED_PLUGIN_ENTRIES } from "@superset/shared/slash-commands";
@@ -12,6 +13,7 @@ import { CLAUDE_PLUGIN_NAME } from "./managed-skills";
  */
 
 const SKILLS_DIR = path.join(getBundledPluginDir(), "skills");
+const REPO_ROOT = path.resolve(SKILLS_DIR, "..", "..", "..");
 const SPEC_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SPEC_KEYS = new Set([
 	"name",
@@ -32,11 +34,12 @@ interface ParsedSkill {
 }
 
 function parseSkill(content: string): ParsedSkill {
-	expect(content.startsWith("---\n")).toBe(true);
-	const end = content.indexOf("\n---\n", 4);
+	const text = content.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+	expect(text.startsWith("---\n")).toBe(true);
+	const end = text.indexOf("\n---\n", 4);
 	expect(end).toBeGreaterThan(0);
 	const frontmatter: Record<string, string> = {};
-	for (const line of content.slice(4, end).split("\n")) {
+	for (const line of text.slice(4, end).split("\n")) {
 		if (line.trim() === "") continue;
 		const match = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
 		// Every frontmatter line must be a top-level `key: value`.
@@ -45,7 +48,27 @@ function parseSkill(content: string): ParsedSkill {
 		const [, key, raw] = match;
 		frontmatter[key] = raw.replace(/^"(.*)"$/, "$1");
 	}
-	return { frontmatter, body: content.slice(end + "\n---\n".length) };
+	return { frontmatter, body: text.slice(end + "\n---\n".length) };
+}
+
+let gitModes: Map<string, string> | null = null;
+
+function gitTrackedMode(absPath: string): string | undefined {
+	if (gitModes === null) {
+		gitModes = new Map();
+		const out = execFileSync(
+			"git",
+			["ls-files", "-s", "-z", "--", "plugins/paradev/skills"],
+			{ cwd: REPO_ROOT, encoding: "utf-8" },
+		);
+		for (const entry of out.split("\0")) {
+			const match = /^(\d+) [0-9a-f]+ \d+\t(.+)$/.exec(entry);
+			if (match) gitModes.set(match[2] as string, match[1] as string);
+		}
+	}
+	return gitModes.get(
+		path.relative(REPO_ROOT, absPath).split(path.sep).join("/"),
+	);
 }
 
 const skillDirs = readdirSync(SKILLS_DIR).filter((name) =>
@@ -102,7 +125,11 @@ describe("bundled plugin skills", () => {
 					const abs = path.join(SKILLS_DIR, dir, rel);
 					expect(existsSync(abs)).toBe(true);
 					if (rel.startsWith("scripts/")) {
-						expect(statSync(abs).mode & 0o111).not.toBe(0);
+						if (process.platform === "win32") {
+							expect(gitTrackedMode(abs)).toBe("100755");
+						} else {
+							expect(statSync(abs).mode & 0o111).not.toBe(0);
+						}
 					}
 				}
 			});
@@ -110,7 +137,9 @@ describe("bundled plugin skills", () => {
 			it("has Codex interface metadata", () => {
 				const yamlPath = path.join(SKILLS_DIR, dir, "agents", "openai.yaml");
 				expect(existsSync(yamlPath)).toBe(true);
-				const yaml = readFileSync(yamlPath, "utf-8");
+				const yaml = readFileSync(yamlPath, "utf-8")
+					.replace(/\r\n/g, "\n")
+					.replace(/\r/g, "\n");
 				expect(yaml).toMatch(/^interface:\n/);
 				for (const key of [
 					"display_name",
