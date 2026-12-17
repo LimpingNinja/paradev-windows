@@ -16,7 +16,7 @@ Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x
 
 The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding. When quit confirmation is on in your settings, the app asks in its own window and falls back to the native prompt if the window cannot answer.
 
-Download the Windows edition above for normal use. Build this branch when you want to change the port itself. This branch adds no marketplace, provider packs, subagent panel or delegation tools. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) builds those features on this port, and Windows QoL ships them together.
+Download the Windows edition above for normal use. Build this branch when you want to change the port itself. This branch adds no marketplace, provider packs, subagent panel or delegation tools. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) and its feature branches build on the same stable upstream source and are independent of the Windows port. [Windows QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) is the only branch that ships this port and those features together.
 
 ### Build from source
 
@@ -32,12 +32,6 @@ bun run --cwd packages/cli build:dist --target=win32-x64
 Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
 
 [upstream]: https://github.com/ParadevAI/Paradev
-
-[snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
-
-[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
-
-[core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
 ---
 
