@@ -22,6 +22,7 @@ import {
 } from "../terminal-agents/agent-config";
 import { fanOutAgentLifecycle } from "../trpc/router/notifications/fan-out-agent-lifecycle";
 import type { SessionAccount } from "../trpc/router/usage/session-account/session-account";
+import { nameWorkspaceFromChatTitle } from "../trpc/router/workspace-creation/utils/workspace-naming-job";
 import type { HostServiceContext } from "../types";
 import { harnessBinary } from "./acpCatalogue";
 import { providerForHarness } from "./providers";
@@ -47,6 +48,7 @@ type BoundChat = {
 	agentSessionId?: string;
 	lastEventType?: AgentLifecycleEventType;
 	lastReply?: string;
+	title?: string;
 	backgroundTasks?: BackgroundTask[];
 	queuedPrompts: number;
 	pid?: number;
@@ -293,7 +295,7 @@ export function createChatAgentBridge(
 			if (event.type === "turn") {
 				const { status, error } = event.turn;
 				chat.endedTurn =
-					status === "failed" && error?.kind !== "usage_limit"
+					status === "failed"
 						? "failed"
 						: status === "interrupted" && error?.kind !== "host_stopped"
 							? "stopped"
@@ -326,6 +328,18 @@ export function createChatAgentBridge(
 				});
 				if (listChanged) bindingsChanged(chat.workspaceId);
 				else bindingsChangedSoon(chat.workspaceId);
+			}
+			const title = event.session.title;
+			if (title && title !== chat.title) {
+				chat.title = title;
+				nameWorkspaceFromChatTitle(
+					ctx,
+					chat.workspaceId,
+					envelope.sessionId,
+					title,
+				).catch((error) => {
+					console.warn("[workspace-title] chat title naming failed", error);
+				});
 			}
 			const harnessSessionId = event.session.harnessSessionId;
 			if (harnessSessionId && harnessSessionId !== chat.agentSessionId) {

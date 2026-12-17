@@ -74,6 +74,7 @@ import {
 	stopBackgroundTaskInputSchema,
 	type UndoTurnFilesInput,
 	type UpdateQueuedPromptInput,
+	type UserContent,
 	undoTurnFilesInputSchema,
 	updateQueuedPromptInputSchema,
 } from "@superset/chat/protocol";
@@ -379,6 +380,8 @@ export type ChatCommands = {
 	setConfigOption(input: SetConfigOptionInput): void | Promise<void>;
 	closeSession(input: CloseSessionInput): Promise<void>;
 	closeScope(scopeId: string): Promise<void>;
+	canRelaunchSession(sessionId: string): boolean;
+	relaunchSession(sessionId: string): Promise<boolean>;
 	forkSession(
 		input: ForkSessionCommandInput,
 	): Promise<CreateSessionResult | null>;
@@ -620,6 +623,25 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		const live = options.live.get(sessionId);
 		return live !== null && live.state.status !== "dead";
 	};
+	const relaunchable = (sessionId: string) => {
+		const live = options.live.get(sessionId);
+		if (!live || !options.sessions.get(sessionId)) return null;
+		const { status, harnessSessionId, backgroundTasks, usageLimit } =
+			live.state;
+		if (status === "dead" || status === "starting") return null;
+		if (!harnessSessionId || !live.cwd) return null;
+		if (live.busy || (backgroundTasks?.length ?? 0) > 0) return null;
+		if (live.queuedCount > 0 && !usageLimit) return null;
+		return { live, cwd: live.cwd, harnessSessionId, limited: !!usageLimit };
+	};
+	const heldForRelaunch = new Map<string, UserContent[][]>();
+	const promptHeldForRelaunch = (sessionId: string): void => {
+		const prompts = heldForRelaunch.get(sessionId);
+		if (!prompts) return;
+		options.live.require(sessionId).promptOnceStarted(prompts, [], () => {
+			heldForRelaunch.delete(sessionId);
+		});
+	};
 	const openOnAgentSession = (
 		input: z.output<typeof createSessionCommandSchema>,
 	): ChatSessionRow[] => {
@@ -643,6 +665,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		takeovers.releaseByOwner(sessionId);
 		options.sessions.markClosed(sessionId, { byUser: userClosed });
 		replays.delete(sessionId);
+		heldForRelaunch.delete(sessionId);
 		subagentItems.forget(sessionId);
 		for (const category of SELECTION_CATEGORIES) {
 			savedPicks.delete(`${sessionId}:${category}`);
@@ -1845,6 +1868,7 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 				throw error;
 			}
 			confirmLeaseOnStart(input.sessionId, attempt);
+			promptHeldForRelaunch(input.sessionId);
 			return { sessionId: input.sessionId, epoch: opened.epoch };
 		},
 
@@ -2263,10 +2287,39 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 			});
 		},
 
+		canRelaunchSession: (sessionId) => relaunchable(sessionId) !== null,
+
+		async relaunchSession(sessionId) {
+			const found = relaunchable(sessionId);
+			if (!found) return false;
+			const { live, cwd, harnessSessionId, limited } = found;
+			const queued = live.unfinished()?.pausedPrompts ?? [];
+			await options.live.dispose(sessionId);
+			if (options.sessions.get(sessionId)?.closedAt) {
+				options.journal.announce(sessionId);
+				return false;
+			}
+			if (limited && queued.length > 0) heldForRelaunch.set(sessionId, queued);
+			commands.continueSession({
+				sessionId,
+				cwd,
+				harnessSessionId,
+				agentConfigId: live.agentConfigId,
+				terminalId: live.terminalId,
+			});
+			if (limited && queued.length === 0) {
+				options.live
+					.require(sessionId)
+					.promptOnceStarted([[{ type: "text", text: CONTINUE_PROMPT }]]);
+			}
+			return true;
+		},
+
 		async closeScope(scopeId) {
 			const closed = await options.live.disposeScope(scopeId);
 			for (const sessionId of closed) {
 				replays.delete(sessionId);
+				heldForRelaunch.delete(sessionId);
 				subagentItems.forget(sessionId);
 				options.journal.announce(sessionId);
 			}
@@ -2344,7 +2397,9 @@ export function createCommands(options: CommandsOptions): ChatCommands {
 		getQueue(input) {
 			const parsed: GetSessionInput = getSessionInputSchema.parse(input);
 			const session = options.live.get(parsed.sessionId);
-			if (!session) return { live: false, paused: false, prompts: [] };
+			if (!session) {
+				return { live: false, paused: false, limited: false, prompts: [] };
+			}
 			return { live: true, ...session.queueState };
 		},
 

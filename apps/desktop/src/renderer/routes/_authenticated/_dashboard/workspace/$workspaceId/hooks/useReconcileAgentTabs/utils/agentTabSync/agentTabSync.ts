@@ -10,6 +10,7 @@ import {
 	isChatSessionReopened,
 	isChatTerminalIgnored,
 } from "../../../../utils/closedChatSessions";
+import { isTerminalClosing } from "../../../../utils/closingTerminals";
 import {
 	readPendingChatStops,
 	readPendingChatStopTerminalIds,
@@ -152,6 +153,7 @@ function hidingIn(workspaceId: string): AgentTabHiding {
 			isChatTerminalIgnored(terminalId) || stoppingTerminals.has(terminalId),
 		isTerminalHidden: (terminalId) =>
 			backgrounded.has(terminalId) ||
+			isTerminalClosing(terminalId) ||
 			isTerminalReplacementCancelled(terminalId),
 		isChatReopenedHere: isChatSessionReopened,
 	};

@@ -1,10 +1,11 @@
 import type { ChatRuntime } from "@superset/chat-runtime";
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { workspaces } from "../../../db/schema";
 import { resolveHostAgentConfig } from "../../../terminal-agents/agent-config";
 import type { HostServiceContext } from "../../../types";
+import { notTombstoned } from "../../../workspaces/archive-state";
 import { chatContinuationTarget, chatLaunchTarget } from "../agents/agents";
 import { seedDefaultsIfEmpty } from "../settings/agent-configs";
 import { seedWorkspaceAgentTrust } from "../workspace-creation/shared/seed-agent-trust";
@@ -59,7 +60,7 @@ export function requireSessionWorkspace(
 ) {
 	const workspace = ctx.db.query.workspaces
 		.findFirst({
-			where: and(eq(workspaces.id, workspaceId), isNull(workspaces.archivedAt)),
+			where: and(eq(workspaces.id, workspaceId), notTombstoned),
 		})
 		.sync();
 	if (!workspace)
