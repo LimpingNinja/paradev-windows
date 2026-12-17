@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: ${{ fromJSON(github.ref_name == 'release/windows' && '["feat/windows"]' || '["feat/chat-core","feat/muse-chat","feat/devin-chat","feat/provider-platform","Paradev-windows-QoL"]') }}
+        branch: ${{ fromJSON(github.ref_name == 'release/windows' && '["feat/windows"]' || '["feat/chat-core","feat/muse-chat","feat/devin-chat","feat/provider-platform","feat/subagent-panel","feat/muse-provider","feat/devin-provider","feat/agent-tooling","Paradev-windows-QoL"]') }}
     runs-on: ${{ (matrix.branch == 'feat/windows' || matrix.branch == 'feat/provider-platform') && 'windows-2025' || 'ubuntu-latest' }}
     timeout-minutes: 20
     defaults:
@@ -75,6 +75,30 @@ jobs:
           bun test packages/shared/src/chat-providers.test.ts packages/agent-setup/src/provider-store packages/chat-runtime/src/providerWorker
           bun run --cwd packages/host-service test src/chat-v3/providers/registry.test.ts src/trpc/router/providers/ src/trpc/router/usage/provider-quota.test.ts src/trpc/router/usage/history/provider-history.test.ts
           bun run --cwd packages/cli test src/commands/providers/
+      - name: Check shared session identity, permissions and worker trust
+        if: matrix.branch == 'feat/provider-platform' || matrix.branch == 'Paradev-windows-QoL'
+        working-directory: packages/host-service
+        run: bun test src/chat-v3/agentIdentity.test.ts src/chat-v3/providers/lazyAdapter.test.ts src/trpc/router/subagents/
+      - name: Check subagent controls and session navigation
+        if: matrix.branch == 'feat/subagent-panel' || matrix.branch == 'Paradev-windows-QoL'
+        run: |
+          (cd packages/chat-runtime && bun test src/subagents/subagentLinks/)
+          (cd packages/host-service && bun test src/trpc/router/subagents/subagents.test.ts)
+          (cd apps/desktop && bun test ComposerChips.test.tsx subagentRows.test.ts linkedSubagents.test.ts historyEntries.test.ts findStrayChatSessions.test.ts agentTabSync.test.ts reconcileAgentTabs.test.ts focusChatSession.test.ts)
+      - name: Check the Muse worker
+        if: matrix.branch == 'feat/muse-provider'
+        run: bun test providers/muse
+      - name: Check the Devin worker
+        if: matrix.branch == 'feat/devin-provider'
+        run: bun test providers/devin
+      - name: Check delegation tools and skills
+        if: matrix.branch == 'feat/agent-tooling' || matrix.branch == 'Paradev-windows-QoL'
+        run: |
+          bun run check:plugins
+          bun run check:tool-parity
+          bun test packages/agent-setup/src/bundled-skills.test.ts packages/agent-setup/src/managed-skills.test.ts
+          bun test packages/tools/src/operations/agents/models.test.ts packages/tools/src/operations/agents/profiles.test.ts
+          (cd packages/cli && bun test src/commands/agents/models/ src/commands/agents/profiles/ src/lib/subagents/serve.test.ts test/surface/surface.test.ts)
       - name: Check chat features
         if: runner.os == 'Linux'
         run: |

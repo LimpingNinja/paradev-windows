@@ -39,7 +39,7 @@ The picker shows pairs that Devin reports for your account. If none appear, chec
 
 New and resumed Devin and Muse chats pick up enabled [Paradev plugin tools](../../docs/plugins.md#muse-and-devin-chat). A local CLI bridge connects to the Paradev proxy on demand. The chat does not store the plugin credentials.
 
-Muse asks before enabling plugins because workspace trust also loads the project’s rules and skills. Choose **Continue without plugins** to keep chatting without granting trust. Reopen a stopped session after changing your enabled plugins.
+When you change your enabled plugins, start a new Devin chat or reopen a stopped session. For Muse, see [workspace trust and plugin tools](../../docs/plugins.md).
 
 ## Build Devin in instead (compiled route)
 

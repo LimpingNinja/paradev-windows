@@ -221,10 +221,11 @@ It supplies their MCP servers to Muse through MSP and to Devin through ACP.
 The host leaves your personal Muse and Devin configuration files alone.
 To pick up a plugin change, start a new chat or reopen a stopped session.
 
-Muse requires workspace trust to run these servers. **Trust and enable plugins**
-also lets Muse load rules and skills from this workspace. Choose **Continue
-without plugins** to chat without granting that trust. Model discovery does
-not start plugin servers.
+Muse can admit the MCP servers supplied by Paradev without granting workspace
+trust. This requires session MCP support and selective admission in Muse.
+The host can pre-trust a folder it created for a project-less session. Muse
+also honors its saved decision for that exact folder. A saved denial takes
+precedence. Model discovery does not start plugin servers.
 
 For a connected plugin, the local CLI checks that the server still belongs to
 an enabled plugin and connects to the Paradev proxy on the first tool request.

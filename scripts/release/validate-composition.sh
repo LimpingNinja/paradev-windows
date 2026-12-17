@@ -55,16 +55,23 @@ merge_source() {
 }
 
 # List future QoL feature branches in merge order and add their entries to the release inventory.
-qol_patches=()
+qol_patches=(
+  feat/subagent-panel
+  feat/muse-provider
+  feat/devin-provider
+  feat/agent-tooling
+)
 expected=$platform
 git merge-base --is-ancestor "$platform" HEAD
 for branch in "${qol_patches[@]}"; do
   patch=$(git rev-parse "$remote/$branch")
   git merge-base --is-ancestor "$patch" HEAD
+  git diff --exit-code "$(git merge-base "$platform" "$patch")" "$patch" -- .github
   expected=$(merge_source "$expected" "$patch")
 done
 git diff --exit-code "$expected" HEAD -- "${source_paths[@]}"
-echo "Verified QoL provider platform composition"
+git diff --exit-code "$expected" HEAD -- AGENTS.md docs/agent-tooling.md plugins/paradev providers
+echo "Verified QoL provider platform and feature composition"
 
 legacy_tree() {
   local pair

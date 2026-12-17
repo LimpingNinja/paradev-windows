@@ -6,11 +6,15 @@
 - Signed packs and catalogs with publisher trust, separate from one-machine approval of an unsigned local pack.
 - `provider-author-kit.zip` with the SDK and an example provider for building packs without a Paradev checkout.
 - Plain ACP provider packages that run a standard ACP command with no Paradev worker.
-- Enabled Paradev plugin tools in Muse and Devin chats. Muse asks for workspace trust first.
+- Muse and Devin chats can use enabled Paradev plugins. With selective admission, Muse can use host tools without trusting the workspace.
+- Switch Muse approval modes while a request is pending. Resuming a chat restores requests that still need an answer.
+- New provider chats can resume after a pack update when their provider identity and profile stay the same.
 - Chat approvals, permission modes and provider-specific controls, including Codex Fast Mode.
 - Image and file attachments, with a linked file when the model cannot accept an inline image.
 - Recovery for interrupted chats, including restored unsent prompts and a clear notice when a chat is blocked.
-- Native subagent activity in Muse and Devin chats.
+- Group native and linked subagents in one panel. Open a child in a tab, detach it or archive finished work.
+- Launch and follow up with OpenCode under a confirmed full-access parent. Devin and other ACP agents wait for confirmation of a requested permission mode.
+- Use linked agent tools directly in supported chats. Look up profiles, models and effort options when needed. Bundled skills support delegation, advice, committee reviews and handoffs.
 - [Cross-provider delegation](../docs/agent-tooling.md#cross-provider-subagents) with clickable child transcripts, a link back to the parent, and completion notifications.
 - Sidebar quota rings with reset times. Temporary refresh failures keep the last successful reading for the same account.
 - Provider models, sign-in state and usage or token history in Agents and Usage settings, where the provider reports it.
