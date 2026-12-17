@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { QuitConfirmationDialog } from "./QuitConfirmationDialog";
 
 const meta = {
@@ -19,9 +19,9 @@ export const Default: Story = {
 	play: async ({ args, canvasElement }) => {
 		const body = within(canvasElement.ownerDocument.body);
 		const quit = await body.findByRole("button", { name: "Quit" });
-		await expect(
-			body.getByText("Are you sure you want to quit?"),
-		).toBeVisible();
+		await waitFor(() =>
+			expect(body.getByText("Are you sure you want to quit?")).toBeVisible(),
+		);
 		await userEvent.click(body.getByRole("button", { name: "Cancel" }));
 		await expect(args.onCancel).toHaveBeenCalledTimes(1);
 		await expect(args.onConfirm).not.toHaveBeenCalled();
