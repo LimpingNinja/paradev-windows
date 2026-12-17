@@ -143,9 +143,7 @@ export const Open: Story = {
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Open Chat Agent Marketplace" }),
 		);
-		await waitFor(() =>
-			expect(canvas.getByText("Acme Agent")).toBeVisible(),
-		);
+		await waitFor(() => expect(canvas.getByText("Acme Agent")).toBeVisible());
 		await expect(
 			canvas.getByRole("heading", { name: "Available to install" }),
 		).toBeVisible();
