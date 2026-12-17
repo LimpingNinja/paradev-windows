@@ -1629,6 +1629,9 @@ msgstr "Archiver l'environnement"
 msgid "Archive failed"
 msgstr "Échec de l'archivage"
 
+msgid "Archive finished"
+msgstr "Archiver les sous-agents terminés"
+
 msgid "Archive selected cloud workspaces"
 msgstr "Archiver les espaces de travail cloud sélectionnés"
 
@@ -1646,6 +1649,9 @@ msgstr "Archiver l'espace de travail"
 
 msgid "Archive {environmentName}?"
 msgstr "Archiver {environmentName} ?"
+
+msgid "Archive {name}"
+msgstr "Archiver {name}"
 
 msgid "Archived"
 msgstr "Archivés"
@@ -4841,6 +4847,9 @@ msgstr "Impossible de les ajouter au groupe"
 msgid "Couldn't add this repo"
 msgstr "Impossible d'ajouter ce dépôt"
 
+msgid "Couldn't archive the subagent"
+msgstr "Impossible d’archiver le sous-agent"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Impossible de demander une description à l’espace de travail"
 
@@ -4913,6 +4922,9 @@ msgstr "Impossible de créer l'espace de travail"
 
 msgid "Couldn't delete the group"
 msgstr "Impossible de supprimer le groupe"
+
+msgid "Couldn't detach the subagent"
+msgstr "Impossible de détacher le sous-agent"
 
 msgid "Couldn't discard changes"
 msgstr "Impossible d'abandonner les modifications"
@@ -6118,6 +6130,12 @@ msgstr "Renderer desktop"
 
 msgid "Destructive"
 msgstr "Destructif"
+
+msgid "Detach"
+msgstr "Détacher"
+
+msgid "Detach {name}"
+msgstr "Détacher {name}"
 
 msgid "Detached"
 msgstr "Détachée"
@@ -7704,6 +7722,9 @@ msgstr "Échec de l'envoi de l'avatar"
 
 msgid "Failed to upload logo"
 msgstr "Échec de l'envoi du logo"
+
+msgid "Failed {count}"
+msgstr "Échecs {count}"
 
 msgid "Failure"
 msgstr "Échec"
@@ -11458,6 +11479,9 @@ msgstr "Nécessite votre attention"
 msgid "Needs input"
 msgstr "Saisie requise"
 
+msgid "Needs input {count}"
+msgstr "Saisie requise {count}"
+
 msgid "Needs me"
 msgstr "Besoin de moi"
 
@@ -13443,6 +13467,9 @@ msgstr "Ouvrir {filePath}"
 
 msgid "Open {name}"
 msgstr "Ouvrir {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Ouvrir {name} dans un onglet"
 
 msgid "Open {parentLabel}"
 msgstr "Ouvrir {parentLabel}"
@@ -16736,6 +16763,9 @@ msgstr "Exécution de bun test…"
 msgid "Running now"
 msgstr "Exécution en cours"
 
+msgid "Running {count}"
+msgstr "En cours {count}"
+
 msgid "Running…"
 msgstr "En cours…"
 
@@ -19097,6 +19127,10 @@ msgstr "Chat de sous-agent"
 
 msgid "Subagents"
 msgstr "Sous-agents"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Sous-agents · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Sous-agents · {count}"

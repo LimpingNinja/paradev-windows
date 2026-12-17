@@ -1629,6 +1629,9 @@ msgstr "環境をアーカイブ"
 msgid "Archive failed"
 msgstr "アーカイブに失敗しました"
 
+msgid "Archive finished"
+msgstr "完了したサブエージェントをアーカイブ"
+
 msgid "Archive selected cloud workspaces"
 msgstr "選択したクラウドワークスペースをアーカイブ"
 
@@ -1646,6 +1649,9 @@ msgstr "ワークスペースをアーカイブ"
 
 msgid "Archive {environmentName}?"
 msgstr "{environmentName} をアーカイブしますか？"
+
+msgid "Archive {name}"
+msgstr "{name}をアーカイブ"
 
 msgid "Archived"
 msgstr "アーカイブ済み"
@@ -4841,6 +4847,9 @@ msgstr "グループに追加できませんでした"
 msgid "Couldn't add this repo"
 msgstr "このリポジトリを追加できませんでした"
 
+msgid "Couldn't archive the subagent"
+msgstr "サブエージェントをアーカイブできませんでした"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "ワークスペースに説明を依頼できませんでした"
 
@@ -4913,6 +4922,9 @@ msgstr "ワークスペースを作成できませんでした"
 
 msgid "Couldn't delete the group"
 msgstr "グループを削除できませんでした"
+
+msgid "Couldn't detach the subagent"
+msgstr "サブエージェントを切り離せませんでした"
 
 msgid "Couldn't discard changes"
 msgstr "変更を破棄できませんでした"
@@ -6118,6 +6130,12 @@ msgstr "デスクトップレンダラー"
 
 msgid "Destructive"
 msgstr "Destructive"
+
+msgid "Detach"
+msgstr "切り離す"
+
+msgid "Detach {name}"
+msgstr "{name}を切り離す"
 
 msgid "Detached"
 msgstr "切断中"
@@ -7704,6 +7722,9 @@ msgstr "アバターのアップロードに失敗しました"
 
 msgid "Failed to upload logo"
 msgstr "ロゴのアップロードに失敗しました"
+
+msgid "Failed {count}"
+msgstr "失敗 {count}"
 
 msgid "Failure"
 msgstr "失敗"
@@ -11458,6 +11479,9 @@ msgstr "要対応"
 msgid "Needs input"
 msgstr "入力待ち"
 
+msgid "Needs input {count}"
+msgstr "入力待ち {count}"
+
 msgid "Needs me"
 msgstr "自分の対応が必要"
 
@@ -13443,6 +13467,9 @@ msgstr "{filePath}を開く"
 
 msgid "Open {name}"
 msgstr "{name} を開く"
+
+msgid "Open {name} in a tab"
+msgstr "{name}をタブで開く"
 
 msgid "Open {parentLabel}"
 msgstr "{parentLabel}を開く"
@@ -16736,6 +16763,9 @@ msgstr "bun testを実行中…"
 msgid "Running now"
 msgstr "実行中"
 
+msgid "Running {count}"
+msgstr "実行中 {count}"
+
 msgid "Running…"
 msgstr "実行中…"
 
@@ -19097,6 +19127,10 @@ msgstr "サブエージェントチャット"
 
 msgid "Subagents"
 msgstr "サブエージェント"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "サブエージェント · {0}"
 
 msgid "Subagents · {count}"
 msgstr "サブエージェント · {count}"

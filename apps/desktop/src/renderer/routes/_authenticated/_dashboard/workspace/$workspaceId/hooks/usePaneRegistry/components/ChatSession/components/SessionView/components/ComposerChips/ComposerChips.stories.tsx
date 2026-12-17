@@ -8,7 +8,14 @@ import {
 } from "renderer/lib/storybook/layoutChecks";
 import { expect, fn, within } from "storybook/test";
 import { ComposerChips } from "./ComposerChips";
-import { MANY_TASKS, NOW, SHELLS, SUBAGENTS } from "./fixtures";
+import {
+	LINKED_CHILDREN,
+	MANY_TASKS,
+	NATIVE_ITEMS,
+	NOW,
+	SHELLS,
+	SUBAGENTS,
+} from "./fixtures";
 
 const meta = {
 	component: ComposerChips,
@@ -33,6 +40,11 @@ const meta = {
 		onOpenSubagent: fn(),
 		onStopTask: fn(async () => {}),
 		onMoveToBackground: fn(),
+		onOpenLinkedSubagent: fn(),
+		onOpenLinkedSubagentTab: fn(),
+		onArchiveLinkedSubagent: fn(async () => true),
+		onDetachLinkedSubagent: fn(async () => true),
+		onStopLinkedSubagent: fn(async () => true),
 	},
 } satisfies Meta<typeof ComposerChips>;
 
@@ -48,16 +60,12 @@ export const SubagentsOnly: Story = { args: { backgroundTasks: SUBAGENTS } };
 
 export const ShellsOnly: Story = { args: { backgroundTasks: SHELLS } };
 
-export const SubagentsShownByTurn: Story = {
-	args: { hiddenSubagents: new Set(["sub-1", "sub-2"]) },
+export const LinkedNeedsInput: Story = {
+	args: { items: NATIVE_ITEMS, linkedSubagents: LINKED_CHILDREN },
 	play: async ({ canvasElement }) => {
-		const count = 2;
 		await expect(
-			within(canvasElement).queryByRole("button", {
-				name: (name) =>
-					name.startsWith(i18n._(msg({ message: `Subagents · ${count}` }))),
-			}),
-		).toBeNull();
+			within(canvasElement).getByRole("button", { name: /Needs input 1/ }),
+		).toBeVisible();
 	},
 };
 

@@ -137,6 +137,30 @@ function requireSubagentChild(
 	return { ...result, link };
 }
 
+const linkedChildInput = z.object({
+	workspaceId: z.string().uuid(),
+	parentSessionId: z.string().min(1),
+	childSessionId: z.string().min(1),
+});
+
+function requireLinkedChild(
+	ctx: SessionContext,
+	input: z.infer<typeof linkedChildInput>,
+) {
+	requireChatSession(ctx, input.workspaceId, input.parentSessionId);
+	const result = requireSubagentChild(
+		ctx,
+		input.workspaceId,
+		input.childSessionId,
+	);
+	if (result.link.parentSessionId !== input.parentSessionId)
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: `Subagent ${input.childSessionId} not found in workspace ${input.workspaceId}.`,
+		});
+	return result;
+}
+
 function titleFor(prompt: string, title: string | undefined): string {
 	if (title) return title;
 	const line = prompt
@@ -144,6 +168,23 @@ function titleFor(prompt: string, title: string | undefined): string {
 		.map((part) => part.trim())
 		.find(Boolean);
 	return line ? line.slice(0, TITLE_LIMIT) : "Subagent";
+}
+
+function subtreeActive(
+	chat: ChatRuntime,
+	workspaceId: string,
+	sessionId: string,
+	seen = new Set<string>(),
+): boolean {
+	if (seen.has(sessionId)) return false;
+	seen.add(sessionId);
+	return chat.subagents
+		.listForParent(workspaceId, sessionId)
+		.some(
+			(view) =>
+				childIsActive(chat, view) ||
+				subtreeActive(chat, workspaceId, view.childSessionId, seen),
+		);
 }
 
 function childIsActive(chat: ChatRuntime, view: SubagentLinkView): boolean {
@@ -529,10 +570,20 @@ export function createSubagentsRouter(options: SubagentsRouterOptions = {}) {
 					.listForParent(input.workspaceId, input.parentSessionId)
 					.map((view) => {
 						const row = chat.sessions.get(view.childSessionId);
+						const live = chat.live.get(view.childSessionId);
+						const liveState =
+							live && live.state.status !== "dead" ? live.state : null;
+						const modelId = liveState?.modelId;
 						return {
 							...view,
 							presetId: row ? presetIdForSession(ctx.db, row, providers) : null,
 							agentConfigId: row?.agentConfigId ?? null,
+							needsInput: liveState
+								? liveState.status === "awaiting_input"
+								: row?.status === "awaiting_input",
+							archived: row?.closedByUser === true,
+							canManage: true,
+							...(modelId ? { modelId } : {}),
 						};
 					});
 			}),
@@ -741,6 +792,102 @@ export function createSubagentsRouter(options: SubagentsRouterOptions = {}) {
 					limit: input.limit,
 					before: input.before,
 				});
+			}),
+
+		detach: protectedProcedure
+			.input(linkedChildInput)
+			.mutation(({ ctx, input }) => {
+				const { chat, link } = requireLinkedChild(ctx, input);
+				const detached = chat.subagents.detach({
+					scopeId: input.workspaceId,
+					parentSessionId: input.parentSessionId,
+					childSessionId: input.childSessionId,
+				});
+				if (!detached)
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: `Subagent ${input.childSessionId} not found in workspace ${input.workspaceId}.`,
+					});
+				if (link.commandId) {
+					if (!getSubagentCommand(chat.db, link.commandId))
+						reserveSubagentCommand(chat.db, {
+							commandId: link.commandId,
+							kind: "create",
+							digest: digestSubagentCommand({
+								detached: link.commandId,
+								childSessionId: link.childSessionId,
+							}),
+							scopeId: input.workspaceId,
+							parentSessionId: link.parentSessionId,
+							childSessionId: link.childSessionId,
+							parentItemId: link.parentItemId,
+							parentTurnId: link.parentTurnId,
+							title: link.title,
+							depth: link.depth,
+						});
+					settleSubagentCommand(chat.db, link.commandId, "dispatched", {
+						childSessionId: link.childSessionId,
+						result: linkResult(link),
+					});
+				}
+				chat.journal.announce(input.childSessionId);
+				chat.journal.announce(input.parentSessionId);
+				return {
+					...linkResult(link),
+					detached: true as const,
+				};
+			}),
+
+		archive: protectedProcedure
+			.input(linkedChildInput)
+			.mutation(async ({ ctx, input }) => {
+				const { chat, link } = requireLinkedChild(ctx, input);
+				const row = chat.sessions.get(input.childSessionId);
+				if (row?.closedByUser)
+					return {
+						childSessionId: input.childSessionId,
+						parentSessionId: input.parentSessionId,
+						archived: true as const,
+					};
+				const views = chat.subagents.listForParent(
+					input.workspaceId,
+					link.parentSessionId,
+				);
+				const self = views.find(
+					(view) => view.childSessionId === input.childSessionId,
+				);
+				const live = chat.live.get(input.childSessionId);
+				const childBusy =
+					(self ? childIsActive(chat, self) : false) ||
+					(row?.queuedCount ?? 0) > 0 ||
+					(live !== null &&
+						live.state.status !== "dead" &&
+						live.queueState.prompts.length > 0);
+				const descendantBusy = subtreeActive(
+					chat,
+					input.workspaceId,
+					input.childSessionId,
+				);
+				const recoverable =
+					chat.commands.getSession({ sessionId: input.childSessionId })
+						.recovery !== undefined;
+				if (childBusy || descendantBusy || recoverable)
+					throw new TRPCError({
+						code: "CONFLICT",
+						message:
+							"This subagent still has work running or waiting to recover. Finish, stop, or recover it before archiving.",
+					});
+				await chat.commands.closeSession({
+					sessionId: input.childSessionId,
+					userClosed: true,
+				});
+				chat.journal.announce(input.childSessionId);
+				chat.journal.announce(input.parentSessionId);
+				return {
+					childSessionId: input.childSessionId,
+					parentSessionId: input.parentSessionId,
+					archived: true as const,
+				};
 			}),
 	});
 }

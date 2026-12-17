@@ -1629,6 +1629,9 @@ msgstr "Archive environment"
 msgid "Archive failed"
 msgstr "Archive failed"
 
+msgid "Archive finished"
+msgstr "Archive finished"
+
 msgid "Archive selected cloud workspaces"
 msgstr "Archive selected cloud workspaces"
 
@@ -1646,6 +1649,9 @@ msgstr "Archive workspace"
 
 msgid "Archive {environmentName}?"
 msgstr "Archive {environmentName}?"
+
+msgid "Archive {name}"
+msgstr "Archive {name}"
 
 msgid "Archived"
 msgstr "Archived"
@@ -4841,6 +4847,9 @@ msgstr "Couldn't add them to the group"
 msgid "Couldn't add this repo"
 msgstr "Couldn't add this repo"
 
+msgid "Couldn't archive the subagent"
+msgstr "Couldn't archive the subagent"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Couldn't ask the workspace for a description"
 
@@ -4913,6 +4922,9 @@ msgstr "Couldn't create workspace"
 
 msgid "Couldn't delete the group"
 msgstr "Couldn't delete the group"
+
+msgid "Couldn't detach the subagent"
+msgstr "Couldn't detach the subagent"
 
 msgid "Couldn't discard changes"
 msgstr "Couldn't discard changes"
@@ -6118,6 +6130,12 @@ msgstr "Desktop renderer"
 
 msgid "Destructive"
 msgstr "Destructive"
+
+msgid "Detach"
+msgstr "Detach"
+
+msgid "Detach {name}"
+msgstr "Detach {name}"
 
 msgid "Detached"
 msgstr "Detached"
@@ -7704,6 +7722,9 @@ msgstr "Failed to upload avatar"
 
 msgid "Failed to upload logo"
 msgstr "Failed to upload logo"
+
+msgid "Failed {count}"
+msgstr "Failed {count}"
 
 msgid "Failure"
 msgstr "Failure"
@@ -11458,6 +11479,9 @@ msgstr "Needs attention"
 msgid "Needs input"
 msgstr "Needs input"
 
+msgid "Needs input {count}"
+msgstr "Needs input {count}"
+
 msgid "Needs me"
 msgstr "Needs me"
 
@@ -13443,6 +13467,9 @@ msgstr "Open {filePath}"
 
 msgid "Open {name}"
 msgstr "Open {name}"
+
+msgid "Open {name} in a tab"
+msgstr "Open {name} in a tab"
 
 msgid "Open {parentLabel}"
 msgstr "Open {parentLabel}"
@@ -16736,6 +16763,9 @@ msgstr "Running bun test…"
 msgid "Running now"
 msgstr "Running now"
 
+msgid "Running {count}"
+msgstr "Running {count}"
+
 msgid "Running…"
 msgstr "Running…"
 
@@ -19097,6 +19127,10 @@ msgstr "Subagent chat"
 
 msgid "Subagents"
 msgstr "Subagents"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Subagents · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Subagents · {count}"

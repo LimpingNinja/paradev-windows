@@ -98,6 +98,7 @@ export function useChatHistory({
 				? { agentConfigId: current.agent.configId }
 				: {}),
 		},
+		(id) => chatProviders.byHarness(id)?.id,
 	);
 	const isCurrent = (entry: HistoryEntry) =>
 		(entry.sessionId !== null && entry.sessionId === current.sessionId) ||
