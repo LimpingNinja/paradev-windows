@@ -1,8 +1,19 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
 >
-> **`feat/chat-core` supplies shared chat infrastructure.** On its own, the core adds no provider or Windows support.
+> **`feat/chat-core` is the shared foundation under Paradev chat providers.** It sits on an [earlier upstream snapshot][snapshot] and adds no provider and no Windows support on its own.
 > For a Windows build with downloadable providers, use [Windows QoL][qol].
+
+## Shared chat core
+
+This branch keeps the shared pieces small and separate, so foundation work stays easy to review on its own. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes everything here, and most readers want that branch or the finished Windows QoL edition. Come here to change the foundation itself. To write a new provider, use the [provider SDK](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/providers/README.md) instead of these internals.
+
+- **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
+- **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
+- **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
+- **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
+
+Automation typechecks and tests this branch on its own. A foundation regression shows up here before it can hide inside a larger feature.
 
 ## Download Paradev for Windows
 
@@ -19,14 +30,7 @@ Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x
 
 [qol]: https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL
 
-## Shared chat core
-
-[feat/chat-core][core] is the original foundation on an [earlier upstream snapshot][snapshot]. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes it. For new providers, use the [provider SDK](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/providers/README.md).
-
-- **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
-- **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
-- **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
-- **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
+[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
 
 [core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
