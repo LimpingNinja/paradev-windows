@@ -13,20 +13,26 @@ concurrency:
 jobs:
   source:
     if: github.repository == 'LimpingNinja/paradev-windows' && !github.event.deleted
-    name: Check ${{ matrix.branch }}
+    name: Check ${{ matrix.branch }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         branch: [feat/chat-core, feat/provider-platform, feat/subagent-panel, feat/muse-provider, feat/devin-provider, feat/agent-tooling, Paradev-windows-QoL]
-    runs-on: ${{ matrix.branch == 'feat/provider-platform' && 'windows-2025' || 'ubuntu-latest' }}
+        include:
+          - branch: Paradev-windows-QoL
+            os: windows-2025
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
       run:
         shell: bash
     steps:
-      - name: Enable long paths before checking out the desktop source
+      - name: Enable long paths and LF line endings before checkout
         if: runner.os == 'Windows'
-        run: git config --global core.longpaths true
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ matrix.branch == github.ref_name && github.sha || matrix.branch }}
@@ -38,7 +44,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
-      - name: Verify stable main, Windows and independent QoL features
+      - name: Verify stable main, portable features and Windows composition
         if: matrix.branch == 'Paradev-windows-QoL'
         run: bash scripts/release/validate-composition.sh --fetch-upstream
       - name: Test Windows release planning and notes
@@ -53,7 +59,7 @@ jobs:
           bun run --cwd apps/desktop typecheck
       - name: Check Windows support
         if: runner.os == 'Windows'
-        run: bun test apps/desktop/vite/helpers.test.ts packages/host-service/src/chat-v3/agentCli.test.ts
+        run: bun test apps/desktop/vite/helpers.test.ts packages/host-service/src/chat-v3/agentCli.test.ts packages/chat-runtime/src/harness/acp/rpcClient/rpcClient.test.ts
       - name: Build provider packs and verify the installed local fixture
         if: matrix.branch == 'feat/provider-platform' || matrix.branch == 'Paradev-windows-QoL'
         run: |

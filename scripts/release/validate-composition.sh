@@ -53,15 +53,19 @@ check_source() {
   git show "$ref:README.md" | awk -v name="$branch" 'NR <= 20 && index($0, name) { found = 1 } END { exit !found }'
   cmp <(git show "$ref:README.md" | tail -c "$upstream_readme_size") <(git show "$upstream:README.md")
 }
-core_base=$(git merge-base "$port_base" "$core")
-anchor=$(git merge-base --all "$windows" "$core")
-test "$(git rev-parse "$anchor^")" = "$core_base"
-test "$(git diff --name-only "$core_base" "$anchor")" = "README.md"
+
+check_portable() {
+  local ref=$1 branch=$2 parent=$3
+  check_source "$ref" "$branch" "$port_base"
+  git merge-base --is-ancestor "$parent" "$ref"
+  test "$ref" != "$parent"
+  test "$(git merge-base --all "$release" "$ref")" = "$port_base"
+  git diff --exit-code "$port_base" "$ref" -- scripts/release
+}
+
 check_source "$windows" "feat/windows" "$port_base"
-check_source "$core" "feat/chat-core" "$core_base"
-check_source "$platform" "feat/provider-platform" "$port_base"
-git merge-base --is-ancestor "$windows" "$platform"
-git merge-base --is-ancestor "$core" "$platform"
+check_portable "$core" "feat/chat-core" "$port_base"
+check_portable "$platform" "feat/provider-platform" "$core"
 git merge-base --is-ancestor "$windows" "$release"
 git merge-base --is-ancestor "$release" HEAD
 git merge-base --is-ancestor "$platform" HEAD
@@ -99,23 +103,131 @@ qol_patches=(
   feat/devin-provider
   feat/agent-tooling
 )
-expected=$platform
-reverse_order=()
+patches=()
 for branch in "${qol_patches[@]}"; do
   echo "Checking $branch against the provider platform"
   patch=$(git rev-parse "$remote/$branch")
+  check_portable "$patch" "$branch" "$platform"
   git merge-base --is-ancestor "$patch" HEAD
-  test "$patch" != "$platform"
-  test "$(git merge-base --all "$expected" "$patch")" = "$platform"
-  git diff --exit-code "$platform" "$patch" -- .github
-  expected=$(merge_source "$expected" "$patch")
-  reverse_order=("$patch" "${reverse_order[@]}")
+  for other in "${patches[@]}"; do
+    test "$(git merge-base --all "$other" "$patch")" = "$platform"
+  done
+  patches+=("$patch")
 done
-reverse=$platform
-for patch in "${reverse_order[@]}"; do
-  reverse=$(merge_source "$reverse" "$patch")
-done
-git diff --exit-code "$expected" "$reverse"
-git diff --exit-code "$expected" HEAD -- "${product_paths[@]}" \
+
+portable=
+check_orders() {
+  local current=$1 next merged i
+  shift
+  if (( $# == 0 )); then
+    if [[ -z "$portable" ]]; then
+      portable=$current
+    else
+      git diff --exit-code "$portable" "$current"
+    fi
+    return
+  fi
+  for ((i=1; i <= $#; i++)); do
+    next=${!i}
+    merged=$(merge_source "$current" "$next")
+    check_orders "$merged" "${@:1:i-1}" "${@:i+1}"
+  done
+}
+check_orders "$platform" "${patches[@]}"
+
+# Replay the original Windows overlaps once, then merge later edits from each side.
+windows_base=9837f3e81e21e580742a89ec16ccb74f78a4bc72
+panel_base=9dca37f93d3ba2449e0966df55504a03ba2e6cb5
+qol_base=0a5848c7e94cf596efe183e942fd38b7c2095ef1
+git merge-base --is-ancestor "$windows_base" "$windows"
+git merge-base --is-ancestor "$panel_base" "$remote/feat/subagent-panel"
+git merge-base --is-ancestor "$qol_base" HEAD
+
+catalogs=(packages/i18n/locales/{cs,de,en,es,fr,id,it,ja,ko,nl,pl,pt-BR,ru,tr,uk,vi,zh-CN,zh-TW}/messages.po)
+conflicts=(
+  packages/agent-setup/src/paths.test.ts
+  packages/cli/src/commands/stop/command.ts
+  packages/host-service/src/chat-v3/agentEnv.ts
+  packages/host-service/src/daemon/DaemonSupervisor.ts
+  "${catalogs[@]}"
+)
+result=$(git merge-tree --write-tree --name-only --no-messages "$windows_base" "$panel_base") || test "$?" = 1
+mapfile -t output <<< "$result"
+diff -u <(printf '%s\n' README.md "${conflicts[@]}") <(printf '%s\n' "${output[@]:1}")
+
+scratch=$(mktemp -d)
+trap 'rm -f "$scratch/index"; rmdir "$scratch"' EXIT
+export GIT_INDEX_FILE=$scratch/index
+git read-tree "${output[0]}"
+
+# Git merged these files cleanly but missed Windows packaging, process and pipe integration.
+windows_integration=(
+  apps/desktop/.gitignore
+  apps/desktop/electron-builder.ts
+  apps/desktop/electron.vite.config.ts
+  apps/desktop/src/lib/electron-app/factories/app/setup.ts
+  apps/desktop/src/main/index.ts
+  apps/desktop/src/main/lib/app-environment.test.ts
+  apps/desktop/src/main/lib/app-environment.ts
+  apps/desktop/src/main/lib/legacy-app-name/pin.ts
+  apps/desktop/src/main/lib/terminal-host/client.ts
+  apps/desktop/src/main/provider-test/index.ts
+  apps/desktop/src/main/provider-test/provider-test.test.ts
+  apps/desktop/src/main/provider-test/provider-test.ts
+  apps/desktop/src/shared/constants.ts
+  apps/desktop/src/shared/provider-test.test.ts
+  apps/desktop/src/shared/provider-test.ts
+  packages/chat-runtime/src/harness/acp/rpcClient/rpcClient.ts
+  packages/chat-runtime/src/providerWorker/proxy.ts
+  packages/cli/src/lib/host/terminal-daemon.ts
+  packages/host-service/src/daemon/DaemonSupervisor.test.ts
+  packages/host-service/src/daemon/manifest.ts
+)
+git ls-tree "$qol_base" -- "${conflicts[@]}" "${windows_integration[@]}" | git update-index --index-info
+
+apply_since() {
+  local base=$1 tip=$2 snapshot merged
+  git ls-tree "$base" -- README.md "${catalogs[@]}" | git update-index --index-info
+  snapshot=$(git commit-tree "$(git write-tree)" -p "$base" -m "Verify Windows overlaps")
+  merged=$(merge_source "$snapshot" "$tip")
+  git read-tree "$merged"
+}
+apply_since "$windows_base" "$windows"
+apply_since "$panel_base" "$portable"
+
+git ls-tree "$qol_base" -- "${catalogs[@]}" | git update-index --index-info
+changed_catalogs=$(
+  git diff --name-only "$windows_base" "$windows" -- "${catalogs[@]}"
+  git diff --name-only "$panel_base" "$portable" -- "${catalogs[@]}"
+)
+if [[ -n "$changed_catalogs" ]]; then
+  # Published catalogs have a different order. Compare complete PO entries for later edits.
+  node --input-type=module - "$windows_base" "$windows" "$panel_base" "$portable" "$qol_base" "$changed_catalogs" <<'NODE'
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+
+const [, , winBase, win, panel, portable, published, paths] = process.argv;
+for (const path of new Set(paths.split("\n"))) {
+  const entries = ref => execFileSync("git", ["show", ref + ":" + path], { encoding: "utf8" })
+    .replace(/\n$/, "").split("\n\n");
+  const expected = new Set(entries(published));
+  for (const [base, tip] of [[winBase, win], [panel, portable]]) {
+    const before = new Set(entries(base));
+    const after = new Set(entries(tip));
+    for (const entry of before) {
+      if (!after.has(entry)) assert(expected.delete(entry), "Overlapping translation edits in " + path);
+    }
+    for (const entry of after) {
+      if (!before.has(entry)) expected.add(entry);
+    }
+  }
+  assert.deepEqual(entries("HEAD").sort(), [...expected].sort(), path);
+  const blob = execFileSync("git", ["rev-parse", "HEAD:" + path], { encoding: "utf8" }).trim();
+  execFileSync("git", ["update-index", "--cacheinfo", "100644", blob, path]);
+}
+NODE
+fi
+
+git diff --cached --exit-code HEAD -- "${product_paths[@]}" \
   ':(exclude)QoL-Features' ':(exclude)QoL-History.md' ':(exclude)docs/plugins.md'
-echo "Verified Windows, provider platform and independent QoL features"
+echo "Verified 24 portable feature orders and their Windows QoL composition"
