@@ -8,6 +8,8 @@ import {
 	ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { CLIError } from "@superset/cli-framework";
+import { AGENT_MODEL_GUIDANCE } from "@superset/tools/operations/agents/models";
+import { AGENT_PROFILE_GUIDANCE } from "@superset/tools/operations/agents/profiles";
 import {
 	assertAgent,
 	assertPrompt,
@@ -25,10 +27,15 @@ export const SUBAGENT_TOOL_NAMES = [
 	"subagents_send",
 	"subagents_stop",
 	"subagents_read",
+	"subagents_profiles",
+	"subagents_models",
 ] as const;
 
 const SCOPE_NOTE =
-	"The workspace and parent session are bound by the host when it launches this server. Do not pass a workspace or parent id: tool arguments cannot change the scope. Send, read and stop first check the child against the bound parent's children on the host, so a child of another parent in the same workspace is refused.";
+	"Workspace and parent are host-bound. Arguments cannot change them. Send, read and stop refuse another parent's child.";
+
+export const SUBAGENT_INSTRUCTIONS =
+	"Use subagents_create directly with known exact values. Call subagents_profiles with {} once only when the configuration is unclear. Call subagents_models once only when a model or effort name is unresolved. Treat an unknown catalog as unverified. Reuse known answers. Keep one stable commandId per intent. Keep childSessionId for follow-ups. Wait for the completion notice and do not poll. Report unavailable tools or choices plainly. Never silently switch provider, workspace, session kind or permissions. Never fall back to shell help, a new workspace, a terminal or a standalone session.";
 
 function stringProperty(description: string) {
 	return { type: "string", description };
@@ -37,17 +44,19 @@ function stringProperty(description: string) {
 export const SUBAGENT_TOOLS = [
 	{
 		name: "subagents_create",
-		description: `Create a cross-provider subagent as a real chat session under the bound parent session. Returns childSessionId, parentSessionId and parentItemId. Pass commandId to make a retry safe. ${SCOPE_NOTE}`,
+		description: `Create a cross-provider subagent as a real chat session under the bound parent session. Returns childSessionId, parentSessionId and parentItemId. Use known exact agent, model, effort and mode values directly. Only when the configuration is unclear, pick an agent UUID with subagents_profiles, and only when a model or effort name is unresolved, look it up once with subagents_models. Pass one stable commandId per intent to make a retry safe, then wait for the completion notice instead of polling. ${SCOPE_NOTE}`,
 		inputSchema: {
 			type: "object",
 			properties: {
 				agent: stringProperty(
-					"Chat-capable agent preset id (e.g. `claude`, `codex`) or HostAgentConfig instance UUID.",
+					"Chat-capable agent preset id (e.g. `claude`, `codex`) or HostAgentConfig instance UUID. Prefer an agent UUID from subagents_profiles; a preset id resolves to its default row.",
 				),
 				prompt: stringProperty("Initial prompt for the subagent."),
-				model: stringProperty("Model for this launch (agent-specific)."),
+				model: stringProperty(
+					"Exact model id for this launch (agent-specific); omit it for the agent default. If the exact id is unknown, check subagents_models.",
+				),
 				effort: stringProperty(
-					"Reasoning effort for this launch (agent-specific).",
+					"Exact reasoning effort id for the chosen model (agent-specific); omit it for the agent default. If the exact id is unknown, check subagents_models.",
 				),
 				mode: stringProperty(
 					"Launch mode for this chat session (agent-specific).",
@@ -73,7 +82,7 @@ export const SUBAGENT_TOOLS = [
 	},
 	{
 		name: "subagents_send",
-		description: `Send a follow-up prompt to a child session of the bound parent. ${SCOPE_NOTE}`,
+		description: `Send a follow-up prompt to a child session of the bound parent. If the child is busy the prompt queues for its next turn; it never steers or interrupts a running turn. ${SCOPE_NOTE}`,
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -132,6 +141,33 @@ export const SUBAGENT_TOOLS = [
 				},
 			},
 			required: ["childSessionId"],
+			additionalProperties: false,
+		},
+	},
+	{
+		name: "subagents_profiles",
+		description: `List redacted chat launch choices for this host. ${AGENT_PROFILE_GUIDANCE} Call with {} only when the configuration is unclear, then create with the returned agent UUID.`,
+		inputSchema: {
+			type: "object",
+			properties: {},
+			required: [],
+			additionalProperties: false,
+		},
+	},
+	{
+		name: "subagents_models",
+		description: `List chat models and effort IDs in the bound workspace. ${AGENT_MODEL_GUIDANCE} Call once per agent only when a model or effort name is unresolved.`,
+		inputSchema: {
+			type: "object",
+			properties: {
+				agent: stringProperty(
+					"Chat-capable agent preset id or HostAgentConfig instance UUID, as for subagents_create.",
+				),
+				query: stringProperty(
+					"Optional case-insensitive substring filter over model id and label, for long lists.",
+				),
+			},
+			required: ["agent"],
 			additionalProperties: false,
 		},
 	},
@@ -203,10 +239,25 @@ function toErrorResult(error: unknown): CallToolResult {
 	};
 }
 
+function assertOnlyKeys(
+	tool: string,
+	args: Record<string, unknown>,
+	allowed: readonly string[],
+	hint: string,
+): void {
+	const extra = Object.keys(args).filter((key) => !allowed.includes(key));
+	if (extra.length) {
+		throw new CLIError(
+			`Unsupported field${extra.length > 1 ? "s" : ""} for ${tool}: ${extra.join(", ")}`,
+			hint,
+		);
+	}
+}
+
 export function createSubagentsServer(scoped: ScopedSubagentBackend): Server {
 	const server = new Server(
 		{ name: "paradev-subagents", version: "1.0.0" },
-		{ capabilities: { tools: {} } },
+		{ capabilities: { tools: {} }, instructions: SUBAGENT_INSTRUCTIONS },
 	);
 	server.setRequestHandler(ListToolsRequestSchema, async () => ({
 		tools: SUBAGENT_TOOLS.map((tool) => ({ ...tool })),
@@ -260,6 +311,34 @@ export function createSubagentsServer(scoped: ScopedSubagentBackend): Server {
 							before: optionalCursor(args),
 						}),
 					);
+				case "subagents_profiles":
+					assertOnlyKeys(
+						"subagents_profiles",
+						args,
+						[],
+						"Pass {} only. The workspace and host come from the bound scope",
+					);
+					return toCallToolResult(await scoped.profiles());
+				case "subagents_models": {
+					assertOnlyKeys(
+						"subagents_models",
+						args,
+						["agent", "query"],
+						"Pass only agent and an optional query. The workspace and host come from the bound scope",
+					);
+					if (args.query !== undefined && typeof args.query !== "string") {
+						throw new CLIError(
+							"Invalid query",
+							"Pass query as a string, or omit it",
+						);
+					}
+					return toCallToolResult(
+						await scoped.models({
+							agent: assertAgent(requiredString(args, "agent") || undefined),
+							query: typeof args.query === "string" ? args.query : undefined,
+						}),
+					);
+				}
 				default:
 					return toErrorResult(
 						new Error(`Unknown tool: ${request.params.name}`),

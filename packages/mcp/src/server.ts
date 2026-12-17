@@ -15,8 +15,12 @@ export function createMcpServer(options?: McpServerOptions): McpServer {
 		{ name: "superset", version: packageJson.version },
 		{
 			capabilities: { tools: {}, resources: {} },
-			instructions:
-				"Paradev orchestrates parallel AI coding agents in isolated Git worktrees on a user's registered machines. Use these tools to manage tasks, create workspaces (branch- or PR-scoped worktrees), launch coding-agent sessions, open terminals, and schedule recurring automations on behalf of the authenticated user. IDs are host-scoped: call hosts_list first, then projects_list/workspaces_list on that host. Tools annotated destructive can delete, overwrite or replace real user data, such as a whole trigger set or a prompt: confirm with the user before calling them. Tools annotated open-world reach outside Paradev's own data: they call Linear or other connected providers, publish pages, or run commands and agents that can change files on the user's machines.",
+			instructions: [
+				"For linked delegation, use the chat host's subagents_create directly in the current workspace when the target is known. Skip host, project and workspace discovery. If a required linked tool is missing, report that and do not substitute a separate session, terminal or workspace.",
+				"Use this server's general tools to manage tasks, create branch or PR workspaces, launch independent agents, open terminals and schedule recurring automations for the authenticated user. IDs are host-scoped. For external routing, call hosts_list first, then projects_list or workspaces_list on the selected host.",
+				"Tools annotated destructive can delete, overwrite or replace real user data, such as a whole trigger set or a prompt. Confirm with the user before calling them.",
+				"Tools annotated open-world reach outside Paradev's own data. They call Linear or other connected providers, publish pages, or run commands and agents that can change files on the user's machines.",
+			].join(" "),
 		},
 	);
 	registerTools(server, { onToolCall: options?.onToolCall });

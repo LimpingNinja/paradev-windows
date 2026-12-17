@@ -6,12 +6,24 @@ export const BUNDLED_SKILLS = [
 		description: "Audit your Paradev usage and set up the features you're missing",
 	},
 	{
+		name: "advisor",
+		description: "Get a second opinion from one independent agent",
+	},
+	{
+		name: "agents",
+		description: "Choose a chat agent, model, effort, and mode for delegated work",
+	},
+	{
 		name: "automate",
 		description: "Turn a recurring chore into a scheduled Paradev automation",
 	},
 	{
 		name: "browser",
 		description: "Open, screenshot, read, and drive web pages in a workspace browser pane",
+	},
+	{
+		name: "committee",
+		description: "Get two independent reviewers to analyze a hard problem",
 	},
 	{
 		name: "computer",
@@ -34,12 +46,16 @@ export const BUNDLED_SKILLS = [
 		description: "Report a Paradev bug, feature request, or feedback privately or on GitHub",
 	},
 	{
+		name: "handoff",
+		description: "Hand the current task to another agent with full context",
+	},
+	{
 		name: "integrations",
 		description: "List and call the tools your connected integrations expose",
 	},
 	{
 		name: "orchestrate",
-		description: "Coordinate coding agents through Paradev CLI",
+		description: "Delegate and coordinate work with linked chat agents",
 	},
 	{
 		name: "page",
