@@ -1,57 +1,50 @@
+<!-- paradev-windows:intro -->
+<!-- paradev-windows:base desktop-v2.0.19 92f622bd186137bd508bb585024fadff536f0200 -->
+
 > [!CAUTION]
-> **🔴 Unofficial Windows fork. The `main` branch cannot run Paradev on Windows by itself.**
->
-> [ParadevAI/Paradev](https://github.com/ParadevAI/Paradev) is the upstream project. This fork keeps upstream source on `main` with just this README introduction and a small hourly release scheduler. For Windows, download a build below or check out a Windows branch.
+> **Unofficial Windows fork of [Paradev](https://github.com/ParadevAI/Paradev).** The `main` branch mirrors the [stable upstream desktop version](apps/desktop/package.json#L6). To run Paradev on Windows, [download the latest stable Windows build](https://github.com/LimpingNinja/paradev-windows/releases/latest) or choose Windows QoL below.
 
 ## Download Paradev for Windows
 
-| Edition | What you get |
-| --- | --- |
-| [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | The same Windows port with [Muse Code](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL/QoL-Features/MuseCode) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL/QoL-Features/DevinCode) native chat. GitHub marks this edition as a prerelease so **Latest** stays on Windows. |
+| Edition | What you get | Integration branch |
+| --- | --- | --- |
+| [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows x64 port, including the desktop app and standalone bridge. | [release/windows](https://github.com/LimpingNinja/paradev-windows/tree/release/windows) |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows plus the Chat Agent Marketplace, subagent panel and delegation tools. GitHub lists this edition as a prerelease. | [Paradev-windows-QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) |
 
-Choose the **x64 .exe** for the desktop app or **superset-win32-x64.tar.gz** for the standalone bridge. The installer is unsigned. Both editions keep the upstream app version. The suffix on the release tag identifies the build revision.
+Each edition has one release per version. Under **Updated builds**, the first dated entry links the newest **Installer** and **Bridge**. For QoL provider packs, choose files with the same build ID under **Assets**. Install feature builds manually. The in-app updater does not deliver same-version builds.
 
-## Build Windows from source
+The original unsigned **x64 .exe** and **superset-win32-x64.tar.gz** remain under **Assets**. Use them if there is no **Updated builds** section. Browse [all releases](https://github.com/LimpingNinja/paradev-windows/releases) for earlier versions.
 
-Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. In PowerShell, use `feat/windows` for Windows alone or replace it with `Paradev-windows-QoL` for both chats.
-
-```powershell
-git clone --branch feat/windows https://github.com/LimpingNinja/paradev-windows.git
-Set-Location paradev-windows
-bun install --frozen --ignore-scripts
-bun run --cwd packages/cli build:dist --target=win32-x64
-```
-
-Then follow the [Windows desktop build instructions](https://github.com/LimpingNinja/paradev-windows/blob/feat/windows/apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Build the bridge first because the desktop build recompiles native modules for Electron. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
+For [Muse Code](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL/QoL-Features/MuseCode) or [Devin](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL/QoL-Features/DevinCode), download the matching `.pack.json` from a QoL release. In Windows QoL, open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Review access before installing. Sign in to the provider CLI on the machine that runs the workspace.
 
 ## Choose individual features
 
-Each feature starts from the same [upstream snapshot](https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661). Source branches contain no fork release workflows. Both chat branches include the shared chat commit, so you can merge either directly into a compatible upstream checkout, in either order, with or without Windows.
+Each source branch includes its prerequisites. The four branches based on `feat/provider-platform` are independent. You can use one without merging the other three. The [QoL feature list](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/QoL-Features/patches.md) describes the combined edition.
 
-| Branch | Contents |
-| --- | --- |
-| [feat/windows](https://github.com/LimpingNinja/paradev-windows/tree/feat/windows) | Windows desktop, terminal, host, CLI and packaging support. |
-| [feat/chat-core](https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core) | Shared provider registration, plugin tools, model discovery and usage views. |
-| [feat/muse-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) | Shared core and [Muse-specific changes](https://github.com/LimpingNinja/paradev-windows/compare/feat/chat-core...feat/muse-chat), including MSP sessions, approvals and usage. |
-| [feat/devin-chat](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat) | Shared core and [Devin-specific changes](https://github.com/LimpingNinja/paradev-windows/compare/feat/chat-core...feat/devin-chat), including ACP sessions, Fusion pairs and quotas. |
+| Branch | Responsibility | Built on |
+| --- | --- | --- |
+| [main](https://github.com/LimpingNinja/paradev-windows/tree/main) | Upstream product files, this introduction and the [release scheduler](https://github.com/LimpingNinja/paradev-windows/blob/main/.github/workflows/build-upstream-windows.yml). | Published stable upstream desktop release |
+| [feat/windows](https://github.com/LimpingNinja/paradev-windows/tree/feat/windows) | Windows desktop and installer, ConPTY terminals, host and CLI compatibility, notifications and quit confirmation. | Stable upstream desktop source |
+| [feat/chat-core](https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core) | Shared chat transport, registration, plugin tools, model discovery and usage views. CI checks this branch separately. The platform already includes it, so you can skip a separate merge. | Earlier upstream snapshot, independent of Windows |
+| [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) | Marketplace, provider SDK and worker runtime, trust and permissions, chat recovery and continuity across pack updates. | `feat/windows` and `feat/chat-core` |
+| [feat/subagent-panel](https://github.com/LimpingNinja/paradev-windows/tree/feat/subagent-panel) | Group native and linked children under their parent, inspect approvals, open tabs, detach or archive. | `feat/provider-platform` |
+| [feat/agent-tooling](https://github.com/LimpingNinja/paradev-windows/tree/feat/agent-tooling) | Deliver delegation tools and skills on launch and resume, discover profiles and models, and steer linked agents. | `feat/provider-platform` |
+| [feat/muse-provider](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-provider) | Muse Code pack with MSP sessions, approvals and usage. | `feat/provider-platform` · Muse Code CLI 1.4.28 or later |
+| [feat/devin-provider](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-provider) | Devin pack with ACP sessions, Fusion pairs and quotas. | `feat/provider-platform` · Devin CLI |
+| [release/windows](https://github.com/LimpingNinja/paradev-windows/tree/release/windows) | Standard Windows builds and release automation. | `feat/windows` |
+| [Paradev-windows-QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) | Integrates all four features and ships provider packs and the author kit. | `release/windows`, the platform and all four independent branches |
 
-For example, to add just Devin, run the following on a clean topic branch based on the upstream snapshot. Merge the branch tip to bring in its shared parent. Git includes that parent only once if you also merge Muse.
+## Build Windows from source
 
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/devin-chat
-git merge --no-ff FETCH_HEAD
-```
+Use [feat/windows](https://github.com/LimpingNinja/paradev-windows/tree/feat/windows) for the port alone or [Paradev-windows-QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) for the full edition. Install Git for Windows, the Bun version in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**.
 
-## How releases work
-
-[release/windows](https://github.com/LimpingNinja/paradev-windows/tree/release/windows) combines the Windows feature and build automation. [Paradev-windows-QoL](https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL) combines that branch with the two chat branches. See the [QoL history and screenshots](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/QoL-History.md).
-
-Pushes to an integration branch build its edition. The [hourly check](https://github.com/LimpingNinja/paradev-windows/actions/workflows/build-upstream-windows.yml) checks both editions for missing builds. Release jobs apply the feature changes to a published upstream desktop tag, so a source checkout can be ahead of a download. The original branch tips are preserved under `archive/pre-split/` tags.
+Follow the [Windows x64 build guide](https://github.com/LimpingNinja/paradev-windows/blob/feat/windows/apps/desktop/BUILDING.md#windows-x64-local-build). Build the bridge before the desktop because the desktop build recompiles native modules for Electron. For local packs, see [building and distributing providers](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/providers/README.md#distribution-packs-and-the-author-kit).
 
 ---
 
 ## Upstream README
+
+<!-- /paradev-windows:intro -->
 
 <div align="center">
 

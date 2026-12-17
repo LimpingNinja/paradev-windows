@@ -9,15 +9,28 @@ on:
       upstream_tag:
         description: Published desktop tag to rebuild in both channels (leave blank to check for new releases)
         type: string
+  workflow_run:
+    workflows: ["Validate composition"]
+    types: [completed]
+    branches: [release/windows, Paradev-windows-QoL]
 
 permissions:
   contents: read
 
 jobs:
   windows:
-    if: github.repository == 'LimpingNinja/paradev-windows' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'LimpingNinja/paradev-windows' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     uses: LimpingNinja/paradev-windows/.github/workflows/windows-pipeline.yml@release/windows
     permissions:
       contents: write
+      actions: read
+    secrets:
+      MAIN_SYNC_TOKEN: ${{ secrets.MAIN_SYNC_TOKEN }}
     with:
       upstream_tag: ${{ inputs.upstream_tag || '' }}
