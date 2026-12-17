@@ -548,3 +548,25 @@ test("user input timed out settles as stale and clear drops pending state", asyn
 	await approvals.respond("a1", { type: "accept" });
 	expect(calls).toEqual([]);
 });
+
+test("a settled approval is not re-opened by a stale request replay", () => {
+	const { approvals, events } = setup();
+	approvals.handle("approval/requested", shellRequested(), "turn-1");
+	approvals.handle(
+		"approval/resolved",
+		{ approvalId: "a1", decision: "approved", policyResult: "allow" },
+		"turn-1",
+	);
+	approvals.handle("approval/requested", shellRequested(), "turn-1");
+	expect(items(events).map((item) => item.status)).toEqual([
+		"pending",
+		"answered",
+	]);
+	approvals.clear();
+	approvals.handle("approval/requested", shellRequested(), "turn-1");
+	expect(items(events).map((item) => item.status)).toEqual([
+		"pending",
+		"answered",
+		"pending",
+	]);
+});

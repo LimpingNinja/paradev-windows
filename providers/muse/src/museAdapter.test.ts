@@ -13,11 +13,16 @@ function fixture({
 	listModelIds,
 	pluginMcpServers,
 	grantMcp = true,
-	trust = true,
+	nativeDecision,
 	steer = "ok",
 	initialMode = "onRequest",
 	applyMode = true,
 	modeAck = "ok",
+	modeResult = "empty",
+	nativePending = false,
+	resumePending = false,
+	resolveListedPending = false,
+	openedSessionId,
 }: {
 	root?: string;
 	interrupt?: boolean;
@@ -25,26 +30,69 @@ function fixture({
 	listModelIds?: (cwd: string) => Promise<string[]>;
 	pluginMcpServers?: () => ChatMcpServer[];
 	grantMcp?: boolean;
-	trust?: boolean;
+	nativeDecision?: "trusted" | "denied";
 	steer?: "ok" | "decline" | "drop";
 	initialMode?: string;
 	applyMode?: boolean;
 	modeAck?: "ok" | "decline" | "drop";
+	modeResult?: "empty" | "effective" | "effective-no-last" | "stale-command";
+	nativePending?: boolean;
+	resumePending?: boolean;
+	resolveListedPending?: boolean;
+	openedSessionId?: string;
 } = {}) {
 	let actualMode = initialMode;
 	let applyModeNow = applyMode;
+	let readOverride: { mode?: string; sessionId?: string } | null = null;
+	const nativePendingRequest = {
+		approvalId: "a1",
+		sessionId: "s",
+		turnId: "t-pending",
+		itemId: "item-1",
+		toolName: "shell",
+		rawArgs: "{}",
+		currentRequirementId: { approvalId: "a1", sourceIndex: 0 },
+		availableChoices: [
+			{
+				choiceId: "allow-once",
+				decision: "approved",
+				label: "Allow once",
+				scope: "once",
+			},
+		],
+		subject: {
+			kind: "shell",
+			command: "git status",
+			stages: [
+				{
+					position: 1,
+					totalStages: 1,
+					argv: ["git", "status"],
+					requirementId: { approvalId: "a1", sourceIndex: 0 },
+					resolution: { kind: "unresolved" },
+				},
+			],
+		},
+	};
 	const frames: { method: string; params: Record<string, unknown> }[] = [];
+	const launches: boolean[] = [];
 	const events: AdapterEvent[] = [];
 	let handlers: StdioTransportHandlers;
 	const notify = (method: string, params: Record<string, unknown>) =>
 		handlers.onLine(
 			JSON.stringify({ method, params: { sessionId: "s", ...params } }),
 		);
+	const pendingApproval = Promise.withResolvers<string>();
 	const started = Promise.withResolvers<string>();
 	const done = Promise.withResolvers<void>();
 	const adapter = new MuseAdapter({
 		listModelIds,
 		pluginMcpServers,
+		nativeTrustDecision: () => nativeDecision,
+		launch: async (trusted) => {
+			launches.push(trusted);
+			return { command: "muse" };
+		},
 		fallbackModels: [{ id: "bundled", label: "Bundled" }],
 		interruptTimeoutMs: interrupt ? 1000 : 1,
 		steerTimeoutMs: 30,
@@ -79,12 +127,43 @@ function fixture({
 						}
 						if (applyModeNow) actualMode = params.mode;
 						if (modeAck === "drop") return;
+						if (modeResult !== "empty") {
+							const commandId =
+								modeResult === "stale-command" ? "stale" : params.commandId;
+							h.onLine(
+								JSON.stringify({
+									id,
+									result: {
+										commandId,
+										status: "accepted",
+										applyOutcome: "completed",
+										effectiveMode: {
+											mode: actualMode,
+											lastCommandId:
+												modeResult === "effective-no-last" ? null : commandId,
+											source: "approvalReconfigure",
+										},
+									},
+								}),
+							);
+							return;
+						}
 					}
 					const session = {
-						sessionId: "s",
+						sessionId:
+							method === "session/resume"
+								? (openedSessionId ?? "s")
+								: method === "session/read"
+									? (readOverride?.sessionId ?? "s")
+									: "s",
 						workspaceRoot: root,
 						modelId: "wonder",
-						approvalMode: { mode: actualMode },
+						approvalMode: {
+							mode:
+								method === "session/read"
+									? (readOverride?.mode ?? actualMode)
+									: actualMode,
+						},
 					};
 					let result: unknown = {};
 					switch (method) {
@@ -103,7 +182,16 @@ function fixture({
 						case "session/read":
 						case "session/start":
 						case "session/resume":
-							result = { session };
+							result =
+								(method !== "session/start" && nativePending) || resumePending
+									? { session, pendingRequests: [nativePendingRequest] }
+									: { session };
+							break;
+						case "approval/listPending":
+							result = {
+								approvals: resumePending ? [nativePendingRequest] : [],
+								userInputs: [],
+							};
 							break;
 						case "session/list":
 							result = { sessions: [session], nextCursor: null };
@@ -141,15 +229,36 @@ function fixture({
 							break;
 					}
 					h.onLine(JSON.stringify({ id, result }));
+					if (method === "session/resume" && resumePending)
+						h.onLine(
+							JSON.stringify({
+								method: "approval/request",
+								id: 99,
+								params: nativePendingRequest,
+							}),
+						);
+					if (method === "approval/listPending" && resolveListedPending)
+						h.onLine(
+							JSON.stringify({
+								method: "approval/resolved",
+								params: {
+									sessionId: "s",
+									turnId: "t-pending",
+									approvalId: "a1",
+									decision: "abort",
+								},
+							}),
+						);
 				},
 			};
 		},
 	});
-	function start(resume = false, modeId?: string) {
+	function start(resume = false, modeId?: string, workspaceTrusted?: boolean) {
 		const stream = adapter.start({
 			cwd: "/work",
 			effortId: "low",
 			modeId,
+			workspaceTrusted,
 			resume: resume ? { harnessSessionId: "s", quiet: true } : undefined,
 		});
 		return (async () => {
@@ -159,12 +268,8 @@ function fixture({
 					event.kind === "item" &&
 					event.item.kind === "approval_request" &&
 					event.item.status === "pending"
-				) {
-					adapter.respondToApproval(event.item.id, {
-						type: "option",
-						optionId: trust ? "trust" : "skip",
-					});
-				}
+				)
+					pendingApproval.resolve(event.item.id);
 				if (event.kind === "turn" && event.turn.status !== "running")
 					done.resolve();
 			}
@@ -173,13 +278,18 @@ function fixture({
 	return {
 		adapter,
 		frames,
+		launches,
 		events,
 		start,
 		notify,
 		started: started.promise,
+		pendingApproval: pendingApproval.promise,
 		done: done.promise,
 		setApplyMode: (value: boolean) => {
 			applyModeNow = value;
+		},
+		setReadOverride: (value: { mode?: string; sessionId?: string } | null) => {
+			readOverride = value;
 		},
 		publishedMode: () =>
 			events
@@ -383,8 +493,14 @@ test("plugin MCP servers go only to a granted session start or resume", async ()
 	const f = fixture({ pluginMcpServers });
 	await f.adapter.discoverModels("/work");
 	expect(calls).toBe(0);
+	expect(f.launches).toEqual([false]);
 	expect(f.frames.find((n) => n.method === "initialize")?.params).toMatchObject(
-		{ capabilities: { requestedCapabilities: ["sessionMcp"] } },
+		{
+			capabilities: {
+				requestedCapabilities: ["sessionMcp"],
+				experimentalApi: true,
+			},
+		},
 	);
 	const drained = f.start(true);
 	await f.adapter.startSelections();
@@ -392,6 +508,7 @@ test("plugin MCP servers go only to a granted session start or resume", async ()
 	expect(
 		f.frames.find((n) => n.method === "session/resume")?.params.config,
 	).toEqual({
+		admitSessionMcpServers: true,
 		mcpServers: {
 			dummy: {
 				transport: "stdio",
@@ -411,24 +528,113 @@ test("plugin MCP servers go only to a granted session start or resume", async ()
 	await f.adapter.dispose();
 	await drained;
 });
-test("declining workspace trust continues on the same connection without plugin configuration", async () => {
+test("plugin servers are sent on start without a trust prompt or relaunch", async () => {
 	const f = fixture({
-		trust: false,
 		pluginMcpServers: () => [
 			{ name: "demo", command: "node", args: [], env: {} },
 		],
 	});
 	const drained = f.start();
 	await f.adapter.startSelections();
+	expect(f.launches).toEqual([false]);
 	expect(f.frames.filter((e) => e.method === "initialize")).toHaveLength(1);
 	expect(
-		f.frames.find((e) => e.method === "session/start")?.params,
-	).not.toHaveProperty("config");
+		f.frames.find((e) => e.method === "session/start")?.params.config,
+	).toEqual({
+		admitSessionMcpServers: true,
+		mcpServers: {
+			demo: {
+				transport: "stdio",
+				command: "node",
+				args: [],
+				env: {},
+				mode: "optional",
+			},
+		},
+	});
+	expect(
+		f.events.some(
+			(e) => e.kind === "item" && e.item.kind === "approval_request",
+		),
+	).toBe(false);
+	await f.adapter.dispose();
+	await drained;
+});
+test("the serve launch is trusted only for host-trusted or natively trusted workspaces", async () => {
+	const cases: {
+		nativeDecision?: "trusted" | "denied";
+		workspaceTrusted?: boolean;
+		expected: boolean;
+	}[] = [
+		{ expected: false },
+		{ workspaceTrusted: true, expected: true },
+		{ nativeDecision: "trusted", expected: true },
+		{ nativeDecision: "denied", workspaceTrusted: true, expected: false },
+		{ nativeDecision: "denied", expected: false },
+	];
+	for (const { nativeDecision, workspaceTrusted, expected } of cases) {
+		const f = fixture({ nativeDecision });
+		const drained = f.start(false, undefined, workspaceTrusted);
+		await f.adapter.startSelections();
+		expect(f.launches).toEqual([expected]);
+		await f.adapter.dispose();
+		await drained;
+	}
+});
+test("ordinary native approvals still reach the host and are answered", async () => {
+	const f = fixture();
+	const drained = f.start();
+	f.adapter.prompt([{ type: "text", text: "Run it" }]);
+	const turnId = await f.started;
+	f.notify("approval/requested", {
+		turnId,
+		approvalId: "a1",
+		itemId: "item-1",
+		toolName: "shell",
+		rawArgs: "{}",
+		currentRequirementId: { approvalId: "a1", sourceIndex: 0 },
+		availableChoices: [
+			{
+				choiceId: "allow-once",
+				decision: "approved",
+				label: "Allow once",
+				scope: "once",
+			},
+			{
+				choiceId: "deny-once",
+				decision: "denied",
+				label: "Deny",
+				scope: "once",
+			},
+		],
+		subject: {
+			kind: "shell",
+			command: "git status",
+			stages: [
+				{
+					position: 1,
+					totalStages: 1,
+					argv: ["git", "status"],
+					requirementId: { approvalId: "a1", sourceIndex: 0 },
+					resolution: { kind: "unresolved" },
+				},
+			],
+		},
+	});
+	expect(await f.pendingApproval).toBe("a1");
+	f.adapter.respondToApproval("a1", {
+		type: "option",
+		optionId: "allow-once",
+	});
+	expect(f.frames.some((n) => n.params.approvalId === "a1")).toBe(true);
+	f.notify("turn/completed", { turnId, terminal: "completed" });
+	await f.done;
 	await f.adapter.dispose();
 	await drained;
 });
 test("an unavailable server is sent optional so the session still starts", async () => {
 	const f = fixture({
+		nativeDecision: "trusted",
 		pluginMcpServers: () => [
 			{
 				name: "dead",
@@ -649,6 +855,213 @@ test("an explicitly refused mode change returns false and keeps the actual mode"
 	expect(f.publishedMode()).toBe("allowAll");
 	await f.adapter.dispose();
 	await drained;
+});
+async function pendingFixture(options: Parameters<typeof fixture>[0]) {
+	const f = fixture(options);
+	const drained = f.start();
+	f.adapter.prompt([{ type: "text", text: "Run it" }]);
+	const turnId = await f.started;
+	f.notify("approval/requested", {
+		turnId,
+		approvalId: "a1",
+		itemId: "item-1",
+		toolName: "shell",
+		rawArgs: "{}",
+		currentRequirementId: { approvalId: "a1", sourceIndex: 0 },
+		availableChoices: [
+			{
+				choiceId: "allow-once",
+				decision: "approved",
+				label: "Allow once",
+				scope: "once",
+			},
+		],
+		subject: {
+			kind: "shell",
+			command: "git status",
+			stages: [
+				{
+					position: 1,
+					totalStages: 1,
+					argv: ["git", "status"],
+					requirementId: { approvalId: "a1", sourceIndex: 0 },
+					resolution: { kind: "unresolved" },
+				},
+			],
+		},
+	});
+	expect(await f.pendingApproval).toBe("a1");
+	return { f, drained, turnId };
+}
+test("a correlated effectiveMode confirms a switch at a pending approval without answering it", async () => {
+	const { f, drained, turnId } = await pendingFixture({
+		modeResult: "effective",
+		nativePending: true,
+	});
+	expect(await f.adapter.setMode("allowAll")).toBe(true);
+	expect(f.publishedMode()).toBe("allowAll");
+	const setIndex = f.frames.findIndex(
+		(n) => n.method === "session/setApprovalMode",
+	);
+	expect(
+		f.frames.some((n, i) => i > setIndex && n.method === "session/read"),
+	).toBe(false);
+	expect(f.frames.some((n) => n.method === "approval/decide")).toBe(false);
+	expect(
+		f.events.some((e) => e.kind === "session" && e.session.status === "dead"),
+	).toBe(false);
+	f.adapter.respondToApproval("a1", {
+		type: "option",
+		optionId: "allow-once",
+	});
+	expect(f.frames.some((n) => n.method === "approval/decide")).toBe(true);
+	f.notify("turn/completed", { turnId, terminal: "completed" });
+	await f.done;
+	await f.adapter.dispose();
+	await drained;
+});
+test("a scoped read confirms the mode when the read carries a native pending request", async () => {
+	const { f, drained, turnId } = await pendingFixture({
+		nativePending: true,
+	});
+	expect(await f.adapter.setMode("allowAll")).toBe(true);
+	expect(f.publishedMode()).toBe("allowAll");
+	expect(f.frames.some((n) => n.method === "approval/decide")).toBe(false);
+	expect(
+		f.events.some((e) => e.kind === "session" && e.session.status === "dead"),
+	).toBe(false);
+	f.notify("turn/completed", { turnId, terminal: "completed" });
+	await f.done;
+	await f.adapter.dispose();
+	await drained;
+});
+test("a stale effectiveMode command falls back to the scoped read", async () => {
+	const f = fixture({ modeResult: "stale-command" });
+	const drained = f.start();
+	await f.adapter.startSelections();
+	expect(await f.adapter.setMode("allowAll")).toBe(true);
+	const setIndex = f.frames.findIndex(
+		(n) => n.method === "session/setApprovalMode",
+	);
+	expect(
+		f.frames.some((n, i) => i > setIndex && n.method === "session/read"),
+	).toBe(true);
+	await f.adapter.dispose();
+	await drained;
+});
+test("an unverifiable mode result keeps the session and last mode and can be retried", async () => {
+	const f = fixture({ initialMode: "allowAll" });
+	const drained = f.start(false, "allowAll");
+	await f.adapter.startSelections();
+	f.setReadOverride({ sessionId: "other" });
+	expect(await f.adapter.setMode("denyUnmatched")).toBe(false);
+	expect(f.publishedMode()).toBe("allowAll");
+	expect(
+		f.events.some((e) => e.kind === "session" && e.session.status === "dead"),
+	).toBe(false);
+	f.setReadOverride(null);
+	expect(await f.adapter.setMode("denyUnmatched")).toBe(true);
+	expect(f.publishedMode()).toBe("denyUnmatched");
+	await f.adapter.dispose();
+	await drained;
+});
+test("resume re-lists a native pending approval pointer without a kind", async () => {
+	const f = fixture({ resumePending: true });
+	const drained = f.start(true);
+	expect(await f.pendingApproval).toBe("a1");
+	expect(f.frames.some((n) => n.method === "approval/listPending")).toBe(true);
+	expect(
+		f.events.some((e) => e.kind === "session" && e.session.status === "dead"),
+	).toBe(false);
+	await f.adapter.dispose();
+	await drained;
+});
+test("resume rejects a different session id before any mode correction", async () => {
+	const wrongRead = fixture();
+	wrongRead.setReadOverride({ sessionId: "other" });
+	await wrongRead.start(true, "denyUnmatched");
+	expect(wrongRead.frames.some((n) => n.method === "session/resume")).toBe(
+		false,
+	);
+	expect(
+		wrongRead.frames.some((n) => n.method === "session/setApprovalMode"),
+	).toBe(false);
+	const wrongResume = fixture({
+		openedSessionId: "other",
+		initialMode: "allowAll",
+	});
+	await wrongResume.start(true, "denyUnmatched");
+	expect(wrongResume.frames.some((n) => n.method === "session/resume")).toBe(
+		true,
+	);
+	expect(
+		wrongResume.frames.some((n) => n.method === "session/setApprovalMode"),
+	).toBe(false);
+	expect(
+		wrongResume.events.some(
+			(e) => e.kind === "session" && e.session.harnessSessionId !== undefined,
+		),
+	).toBe(false);
+	expect(
+		wrongResume.events.some(
+			(e) => e.kind === "session" && e.session.status === "dead",
+		),
+	).toBe(true);
+});
+test("an effectiveMode without its last command id falls back to the scoped read", async () => {
+	const f = fixture({ modeResult: "effective-no-last" });
+	const drained = f.start();
+	await f.adapter.startSelections();
+	expect(await f.adapter.setMode("allowAll")).toBe(true);
+	const setIndex = f.frames.findIndex(
+		(n) => n.method === "session/setApprovalMode",
+	);
+	expect(
+		f.frames.some((n, i) => i > setIndex && n.method === "session/read"),
+	).toBe(true);
+	await f.adapter.dispose();
+	await drained;
+});
+test("a replayed first mode notification cannot override later verified modes, a later one can", async () => {
+	const f = fixture({ modeResult: "effective" });
+	const drained = f.start();
+	await f.adapter.startSelections();
+	expect(await f.adapter.setMode("allowAll")).toBe(true);
+	const firstId = f.frames.find((n) => n.method === "session/setApprovalMode")
+		?.params.commandId;
+	expect(await f.adapter.setMode("onRequest")).toBe(true);
+	expect(await f.adapter.setMode("denyUnmatched")).toBe(true);
+	expect(f.publishedMode()).toBe("denyUnmatched");
+	f.notify("session/approvalModeChanged", {
+		commandId: firstId,
+		mode: "allowAll",
+	});
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	expect(f.publishedMode()).toBe("denyUnmatched");
+	f.notify("session/approvalModeChanged", {
+		commandId: "external-later",
+		mode: "promptUnmatched",
+	});
+	for (let i = 0; i < 50 && f.publishedMode() !== "promptUnmatched"; i++)
+		await new Promise((resolve) => setTimeout(resolve, 2));
+	expect(f.publishedMode()).toBe("promptUnmatched");
+	await f.adapter.dispose();
+	await drained;
+});
+test("resume does not re-open an approval resolved alongside the pending list", async () => {
+	const f = fixture({ resumePending: true, resolveListedPending: true });
+	const drained = f.start(true);
+	expect(await f.pendingApproval).toBe("a1");
+	await f.adapter.startSelections();
+	await f.adapter.dispose();
+	await drained;
+	expect(
+		f.events.flatMap((e) =>
+			e.kind === "item" && e.item.kind === "approval_request"
+				? [e.item.status]
+				: [],
+		),
+	).toEqual(["pending", "answered"]);
 });
 test("an empty MSP snapshot uses the CLI's live model list ahead of bundled choices", async () => {
 	const f = fixture({

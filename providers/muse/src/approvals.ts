@@ -344,6 +344,7 @@ function questionFields(questions: Question[]): FormField[] {
 
 export class MuseApprovals {
 	private readonly pending = new Map<string, Pending>();
+	private readonly settled = new Set<string>();
 
 	constructor(
 		private readonly command: Command,
@@ -412,6 +413,7 @@ export class MuseApprovals {
 	clear(): void {
 		const pending = [...this.pending.values()];
 		this.pending.clear();
+		this.settled.clear();
 		for (const entry of pending) {
 			this.emit({
 				kind: "item",
@@ -433,6 +435,7 @@ export class MuseApprovals {
 		const requirement = parseRequirement(params.currentRequirementId);
 		const choices = parseChoices(params.availableChoices);
 		if (!approvalId || !requirement || choices.length === 0) return;
+		if (this.settled.has(approvalId)) return;
 		const subject = parseSubject(params.subject);
 		const toolName = text(params.toolName) ?? "Tool";
 		const rawArgs = text(params.rawArgs);
@@ -520,6 +523,7 @@ export class MuseApprovals {
 	private approvalResolved(params: Record<string, unknown>): void {
 		const approvalId = text(params.approvalId);
 		if (!approvalId) return;
+		this.settled.add(approvalId);
 		const existing = this.pending.get(approvalId);
 		if (!existing || existing.type !== "approval") return;
 		this.pending.delete(approvalId);
@@ -545,6 +549,7 @@ export class MuseApprovals {
 		const userInputId = text(params.userInputId);
 		const questions = parseQuestions(params.questions);
 		if (!userInputId || questions.length === 0) return;
+		if (this.settled.has(userInputId)) return;
 		const resolvedTurnId = turnId || text(params.turnId) || "unattributed";
 		const existing = this.pending.get(userInputId);
 		const key = JSON.stringify(questions);
@@ -576,6 +581,7 @@ export class MuseApprovals {
 	private userInputSettled(params: Record<string, unknown>): void {
 		const userInputId = text(params.userInputId);
 		if (!userInputId) return;
+		this.settled.add(userInputId);
 		const existing = this.pending.get(userInputId);
 		if (!existing || existing.type !== "userInput") return;
 		this.pending.delete(userInputId);
