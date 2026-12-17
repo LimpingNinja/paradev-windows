@@ -188,6 +188,7 @@ export function useUndoableChatClose({
 	return useCallback(
 		(pane) => {
 			const data = pane.data as ChatPaneData;
+			if (data.linkedParent) return;
 			const { sessionId, terminalId } = data;
 			const reopenTerminal = ignoreChatTerminal(terminalId);
 			void stopStrayChats(terminalId, sessionId);

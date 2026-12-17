@@ -7,7 +7,7 @@ import type {
 	UserContent,
 } from "@superset/chat/protocol";
 import { isDurableEnvelope } from "@superset/chat/protocol";
-import { and, asc, desc, eq, gte, like } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, like } from "drizzle-orm";
 import type { ChatDb, SubagentLinkRow } from "../../db";
 import { chatJournal, chatSessionsLocal, chatSubagentLinks } from "../../db";
 import type { ChatJournal } from "../../journal";
@@ -305,6 +305,74 @@ export class SubagentLinks {
 			if (this.get(childSessionId)?.status === "running") active++;
 		}
 		return active;
+	}
+
+	/**
+	 * Removes one link so the child stands alone. The child keeps running
+	 * and keeps its own children; the parent item loses its controls and
+	 * completions stop reaching the parent. Null: no such link.
+	 */
+	detach(input: {
+		scopeId: string;
+		parentSessionId: string;
+		childSessionId: string;
+	}): SubagentLinkRow | null {
+		const link = this.get(input.childSessionId);
+		if (
+			!link ||
+			link.scopeId !== input.scopeId ||
+			link.parentSessionId !== input.parentSessionId
+		)
+			return null;
+		const current = this.currentParentItem(link);
+		if (current) {
+			const historic: ToolCall = {
+				...current,
+				subagent: false,
+				canSteer: false,
+				canStop: false,
+			};
+			delete historic.subagentStatus;
+			if (historic.status === "running") {
+				historic.status = "completed";
+				historic.completedAtMs = this.now();
+				historic.rawOutput = {
+					childSessionId: link.childSessionId,
+					status: link.status,
+					detached: true,
+				};
+			}
+			this.appendParentItem(link, historic);
+		}
+		this.db
+			.delete(chatSubagentLinks)
+			.where(eq(chatSubagentLinks.childSessionId, link.childSessionId))
+			.run();
+		this.known.delete(link.childSessionId);
+		if (link.depth > 0) {
+			let frontier = [link.childSessionId];
+			while (frontier.length > 0) {
+				const descendants = this.db
+					.select()
+					.from(chatSubagentLinks)
+					.where(inArray(chatSubagentLinks.parentSessionId, frontier))
+					.all();
+				for (const descendant of descendants) {
+					this.db
+						.update(chatSubagentLinks)
+						.set({
+							depth: Math.max(1, descendant.depth - link.depth),
+							updatedAt: this.now(),
+						})
+						.where(
+							eq(chatSubagentLinks.childSessionId, descendant.childSessionId),
+						)
+						.run();
+				}
+				frontier = descendants.map((row) => row.childSessionId);
+			}
+		}
+		return link;
 	}
 
 	createdSince(parentSessionId: string, sinceMs: number): number {

@@ -1629,6 +1629,9 @@ msgstr "归档环境"
 msgid "Archive failed"
 msgstr "归档失败"
 
+msgid "Archive finished"
+msgstr "归档已完成的子智能体"
+
 msgid "Archive selected cloud workspaces"
 msgstr "归档选中的云工作区"
 
@@ -1646,6 +1649,9 @@ msgstr "归档工作区"
 
 msgid "Archive {environmentName}?"
 msgstr "归档 {environmentName}？"
+
+msgid "Archive {name}"
+msgstr "归档 {name}"
 
 msgid "Archived"
 msgstr "已归档"
@@ -4841,6 +4847,9 @@ msgstr "无法将他们加入群组"
 msgid "Couldn't add this repo"
 msgstr "无法添加此仓库"
 
+msgid "Couldn't archive the subagent"
+msgstr "无法归档子智能体"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "无法请求工作区生成描述"
 
@@ -4913,6 +4922,9 @@ msgstr "无法创建工作区"
 
 msgid "Couldn't delete the group"
 msgstr "无法删除分组"
+
+msgid "Couldn't detach the subagent"
+msgstr "无法分离子智能体"
 
 msgid "Couldn't discard changes"
 msgstr "无法放弃更改"
@@ -6118,6 +6130,12 @@ msgstr "桌面端渲染进程"
 
 msgid "Destructive"
 msgstr "危险"
+
+msgid "Detach"
+msgstr "分离"
+
+msgid "Detach {name}"
+msgstr "分离 {name}"
 
 msgid "Detached"
 msgstr "已分离"
@@ -7704,6 +7722,9 @@ msgstr "上传头像失败"
 
 msgid "Failed to upload logo"
 msgstr "上传标志失败"
+
+msgid "Failed {count}"
+msgstr "失败 {count}"
 
 msgid "Failure"
 msgstr "失败"
@@ -11458,6 +11479,9 @@ msgstr "需要处理"
 msgid "Needs input"
 msgstr "需要输入"
 
+msgid "Needs input {count}"
+msgstr "等待输入 {count}"
+
 msgid "Needs me"
 msgstr "需要我处理"
 
@@ -13443,6 +13467,9 @@ msgstr "打开{filePath}"
 
 msgid "Open {name}"
 msgstr "打开 {name}"
+
+msgid "Open {name} in a tab"
+msgstr "在标签页中打开 {name}"
 
 msgid "Open {parentLabel}"
 msgstr "打开 {parentLabel}"
@@ -16736,6 +16763,9 @@ msgstr "正在运行bun test…"
 msgid "Running now"
 msgstr "正在运行"
 
+msgid "Running {count}"
+msgstr "运行中 {count}"
+
 msgid "Running…"
 msgstr "运行中…"
 
@@ -19097,6 +19127,10 @@ msgstr "子智能体聊天"
 
 msgid "Subagents"
 msgstr "子智能体"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "子智能体 · {0}"
 
 msgid "Subagents · {count}"
 msgstr "子智能体 · {count}"

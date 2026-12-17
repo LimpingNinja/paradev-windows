@@ -16,3 +16,17 @@ test("finds the live sessions left on a closed chat's terminal that no pane hold
 	);
 	expect(strays.map((session) => session.sessionId)).toEqual(["leaked"]);
 });
+
+test("leaves delegated chats on the terminal alone", () => {
+	const sessions = [
+		{
+			sessionId: "child",
+			terminalId: "t",
+			live: true,
+			parentSessionId: "parent",
+		},
+		{ sessionId: "stray", terminalId: "t", live: true, parentSessionId: null },
+	];
+	const strays = findStrayChatSessions(sessions, "t", new Set());
+	expect(strays.map((session) => session.sessionId)).toEqual(["stray"]);
+});

@@ -97,6 +97,7 @@ describe("focusChatSession", () => {
 		expect(data.chatTitle).toBe("Billing review");
 		expect(data.agent).toEqual({ id: "codex", configId: "config-child" });
 		expect(data.linkedParent).toEqual(linkedParent);
+		expect(data.draftId).toBe("child-9");
 		expect(
 			focusChatSession({
 				store,
@@ -109,6 +110,22 @@ describe("focusChatSession", () => {
 			}),
 		).toBe("focused");
 		expect(store.getState().tabs).toHaveLength(1);
+	});
+
+	it("marks an existing tab when the user opens the child explicitly", () => {
+		const store = newStore();
+		focusChatSession({ store, session });
+		const linkedParent = {
+			sessionId: "parent",
+			title: "Review",
+			itemId: "task",
+		};
+		focusChatSession({ store, session: { ...session, linkedParent } });
+		const tabs = store.getState().tabs;
+		expect(tabs).toHaveLength(1);
+		expect(Object.values(tabs[0]?.panes ?? {})[0]?.data).toMatchObject({
+			linkedParent,
+		});
 	});
 
 	it("reopens a breadcrumb parent with its preset and config when its pane is gone", () => {

@@ -16,6 +16,14 @@ export interface LinkedSubagent {
 	/** The host agent config the child runs under, when the host says. */
 	agentConfigId?: string;
 	status: string;
+	/** The child waits on a person: an approval or a question is pending. */
+	needsInput?: boolean;
+	/** The child was archived, so the parent no longer lists it. */
+	archived?: boolean;
+	/** The model the child runs, when the host names it. */
+	modelId?: string;
+	/** The host accepts archive and detach for this child. */
+	canManage?: boolean;
 }
 
 /** The preset a linked child opens with; older hosts only name the agent. */
@@ -38,6 +46,7 @@ export function asLinkedSubagent(value: unknown): LinkedSubagent | null {
 	if (!childSessionId || !parentSessionId || !parentItemId) return null;
 	const presetId = text(value.presetId);
 	const agentConfigId = text(value.agentConfigId);
+	const modelId = text(value.modelId);
 	return {
 		childSessionId,
 		parentSessionId,
@@ -47,6 +56,10 @@ export function asLinkedSubagent(value: unknown): LinkedSubagent | null {
 		...(presetId ? { presetId } : {}),
 		...(agentConfigId ? { agentConfigId } : {}),
 		status: text(value.status),
+		...(value.needsInput === true ? { needsInput: true } : {}),
+		...(value.archived === true ? { archived: true } : {}),
+		...(modelId ? { modelId } : {}),
+		...(value.canManage === true ? { canManage: true } : {}),
 	};
 }
 
