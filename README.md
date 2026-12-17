@@ -2,14 +2,14 @@
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
 >
 > **`feat/chat-core` supplies shared chat infrastructure.** On its own, the core adds no provider or Windows support.
-> For a Windows build, also merge [feat/windows][port] or download Windows QoL.
+> For a Windows build with downloadable providers, use [Windows QoL][qol].
 
 ## Download Paradev for Windows
 
 | Edition | What you get |
 | --- | --- |
 | [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with native Muse Code and Devin chat. GitHub lists this edition as a prerelease. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with the marketplace and optional Muse Code and Devin packs. GitHub lists this edition as a prerelease. |
 
 Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
 
@@ -17,33 +17,16 @@ Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x
 
 [snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
 
-[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
+[qol]: https://github.com/LimpingNinja/paradev-windows/tree/Paradev-windows-QoL
 
 ## Shared chat core
 
-[feat/chat-core][core] provides the common pieces used by [Muse Code](https://github.com/LimpingNinja/paradev-windows/tree/feat/muse-chat) and [Devin](https://github.com/LimpingNinja/paradev-windows/tree/feat/devin-chat). Merge either provider to get the core automatically. Git includes it only once when you merge both.
+[feat/chat-core][core] is the original foundation on an [earlier upstream snapshot][snapshot]. The [provider platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) already includes it. For new providers, use the [provider SDK](https://github.com/LimpingNinja/paradev-windows/blob/Paradev-windows-QoL/providers/README.md).
 
 - **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
 - **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
 - **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
 - **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
-
-### Use the core alone
-
-On a clean topic branch based on the [upstream snapshot][snapshot], merge the core to develop another provider.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/chat-core
-git merge --no-ff FETCH_HEAD
-```
-
-Use the Bun version in `.bun-version`. To check the shared pieces, run the following from the repository root.
-
-```sh
-bun install --frozen --ignore-scripts
-bun test packages/chat-runtime/src/harness/acp packages/chat/src/core/harness
-bun run --cwd packages/cli test src/commands/mcp/
-```
 
 [core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
