@@ -3,7 +3,7 @@
 	"api": 1,
 	"id": "muse",
 	"harness": "muse-msp",
-	"version": "1.0.0",
+	"version": "1.0.2",
 	"label": "Muse Code",
 	"description": "Meta's terminal coding agent with persistent subagents and worktree fan-out, driven natively over MSP.",
 	"publisher": "paradev",
@@ -65,8 +65,16 @@
 	"startModes": {
 		"modes": [
 			{ "id": "onRequest", "label": "Default" },
-			{ "id": "promptUnmatched", "label": "Ask for approval" },
-			{ "id": "denyUnmatched", "label": "Deny unless allowed" },
+			{
+				"id": "promptUnmatched",
+				"label": "Ask for approval",
+				"permissionLevel": "auto"
+			},
+			{
+				"id": "denyUnmatched",
+				"label": "Deny unless allowed",
+				"permissionLevel": "ask"
+			},
 			{ "id": "allowAll", "label": "Full access", "fullAccess": true }
 		],
 		"defaultModeId": "onRequest"

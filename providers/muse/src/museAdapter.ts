@@ -31,11 +31,14 @@ import { MuseApprovals } from "./approvals";
 import { turnInput } from "./input";
 import { MuseItems } from "./items";
 import { MUSE_START_MODES } from "./modes";
+import { type NativeTrustDecision, nativeTrustDecision } from "./trust";
 import {
 	catalog,
 	commandId,
 	type Model,
+	modeApplied,
 	modelOptions,
+	modeRead,
 	opened,
 	record,
 	roster,
@@ -49,7 +52,10 @@ import {
 type MuseOptions = {
 	listModelIds?: (cwd: string) => Promise<string[]>;
 	fallbackModels?: readonly { id: string; label: string; efforts?: string[] }[];
-	launch?: () => Promise<{ command: string; env?: NodeJS.ProcessEnv }>;
+	launch?: (
+		trusted: boolean,
+	) => Promise<{ command: string; env?: NodeJS.ProcessEnv }>;
+	nativeTrustDecision?: (cwd: string) => NativeTrustDecision | undefined;
 	resolveAttachment?: ResolveAttachment;
 	/** Host-managed plugin MCP servers for a real session; read at start and resume, never for discovery. */
 	pluginMcpServers?: () => ChatMcpServer[];
@@ -118,20 +124,21 @@ export class MuseAdapter implements HarnessAdapter {
 		[];
 	private sent = false;
 	private sessionMcpGranted = false;
-	private trustRequest?: { id: string; answer: (decision: Decision) => void };
 	private cancelling = false;
 	private interruptTimer?: ReturnType<typeof setTimeout>;
 	private rosterVersion = 0;
 	private modeGate: Promise<void> | null = null;
+	private readonly issuedModeCommands = new Set<string>();
+	private verifiedModeCommandId?: string;
 
 	constructor(private readonly options: MuseOptions = {}) {}
 
-	private connect(cwd: string) {
-		this.connection ??= this.launch(cwd);
+	private connect(cwd: string, trusted = false) {
+		this.connection ??= this.launch(cwd, trusted);
 		return this.connection;
 	}
 	private async launch(cwd: string, trusted = false) {
-		const launch = await this.options.launch?.();
+		const launch = await this.options.launch?.(trusted);
 		if (this.closed) throw new Error("Muse session closed");
 		const client = new StdioRpcClient({
 			agentName: "Muse",
@@ -142,7 +149,12 @@ export class MuseAdapter implements HarnessAdapter {
 						{
 							command: launch?.command ?? "muse",
 							args: trusted ? ["serve", "--trust-workspace"] : ["serve"],
-							env: launch?.env,
+							env: this.options.pluginMcpServers
+								? {
+										...(launch?.env ?? process.env),
+										MUSE_EXPERIMENTAL_SESSION_MCP_ADMISSION: "1",
+									}
+								: launch?.env,
 							cwd,
 						},
 						handlers,
@@ -171,7 +183,7 @@ export class MuseAdapter implements HarnessAdapter {
 			{
 				clientInfo: { name: "paradev", version: "1" },
 				capabilities: this.options.pluginMcpServers
-					? { requestedCapabilities: ["sessionMcp"] }
+					? { requestedCapabilities: ["sessionMcp"], experimentalApi: true }
 					: {},
 			},
 			30000,
@@ -280,71 +292,16 @@ export class MuseAdapter implements HarnessAdapter {
 		return this.ready;
 	}
 
-	private async pluginConfig(cwd: string) {
+	private pluginConfig(trusted: boolean) {
 		if (!this.sessionMcpGranted || !this.options.pluginMcpServers) return;
 		const mcpServers = sessionMcpServers(this.options.pluginMcpServers());
 		if (!mcpServers) return;
-		const id = commandId();
-		const turnId = this.active?.id ?? id;
-		const item = {
-			kind: "approval_request" as const,
-			id,
-			targetItemId: null,
-			startedAtMs: Date.now(),
-			title: "Trust this workspace for Muse plugins?",
-			reason:
-				"Muse also loads workspace rules and skills when you enable plugin tools for this session.",
-			detail: [
-				{
-					type: "text" as const,
-					text: [cwd, Object.keys(mcpServers).join(", ")].join("\n"),
-				},
-			],
-			options: [
-				{
-					optionId: "skip",
-					label: "Continue without plugins",
-					kind: "reject_once" as const,
-				},
-				{
-					optionId: "trust",
-					label: "Trust and enable plugins",
-					kind: "allow_once" as const,
-				},
-			],
+		// Selective admission excludes repository MCP servers even in trusted folders.
+		return {
+			config: trusted
+				? { mcpServers }
+				: { mcpServers, admitSessionMcpServers: true },
 		};
-		const decision = await new Promise<Decision>((answer) => {
-			this.trustRequest = { id, answer };
-			this.pendingApprovals.add(id);
-			this.queue.push({
-				kind: "item",
-				turnId,
-				item: { ...item, status: "pending" },
-			});
-			this.publishStatus();
-		});
-		this.trustRequest = undefined;
-		this.pendingApprovals.delete(id);
-		if (this.closed) return;
-		this.queue.push({
-			kind: "item",
-			turnId,
-			item: {
-				...item,
-				status: "answered",
-				decision,
-				completedAtMs: Date.now(),
-			},
-		});
-		this.publish({ status: "starting" });
-		if (decision.type !== "option" || decision.optionId !== "trust") return;
-		// Muse fixes workspace trust when the stdio host starts, before session/start.
-		const previous = this.client;
-		this.client = undefined;
-		await previous?.close();
-		this.connection = this.launch(cwd, true);
-		await this.connection;
-		if (this.sessionMcpGranted) return { config: { mcpServers } };
 	}
 
 	private async open({
@@ -353,6 +310,7 @@ export class MuseAdapter implements HarnessAdapter {
 		modelId,
 		modeId,
 		effortId,
+		workspaceTrusted,
 	}: HarnessStartOptions) {
 		const requestedMode = resume ? modeId : (modeId ?? "onRequest");
 		if (
@@ -360,7 +318,13 @@ export class MuseAdapter implements HarnessAdapter {
 			!modes.modes.some((m) => m.id === requestedMode)
 		)
 			throw new Error(`Unknown Muse approval mode: ${requestedMode}`);
-		await this.connect(cwd);
+		const native = (this.options.nativeTrustDecision ?? nativeTrustDecision)(
+			cwd,
+		);
+		const trusted =
+			native === "trusted" ||
+			(native === undefined && workspaceTrusted === true);
+		await this.connect(cwd, trusted);
 		if (resume) {
 			const prior = opened.parse(
 				await this.request("session/read", {
@@ -368,15 +332,20 @@ export class MuseAdapter implements HarnessAdapter {
 					excludeItems: true,
 				}),
 			);
+			if (prior.session.sessionId !== resume.harnessSessionId)
+				throw new Error("Muse read a different session than requested");
 			if (!sameWorkspace(prior.session.workspaceRoot, cwd))
 				throw new Error("Muse session belongs to a different workspace");
 		}
-		const plugin = await this.pluginConfig(cwd);
+		const plugin = this.pluginConfig(trusted);
 		if (this.closed) return {};
+		const openCommandId = commandId();
+		this.issuedModeCommands.add(openCommandId);
 		const response = opened.parse(
 			resume
 				? await this.command("session/resume", {
 						sessionId: resume.harnessSessionId,
+						commandId: openCommandId,
 						modelId,
 						history: "inline",
 						excludeItems: resume.quiet,
@@ -384,13 +353,17 @@ export class MuseAdapter implements HarnessAdapter {
 					})
 				: await this.command("session/start", {
 						workspaceRoot: cwd,
+						commandId: openCommandId,
 						modelId,
 						approvalMode: requestedMode,
 						...plugin,
 					}),
 		);
 		const { session: current, history } = response;
+		if (resume && current.sessionId !== resume.harnessSessionId)
+			throw new Error("Muse resumed a different session than requested");
 		this.sessionId = current.sessionId;
+		this.verifiedModeCommandId = openCommandId;
 		if (current.activeTurnId && !this.active)
 			this.adoptTurn(current.activeTurnId);
 		// A requested approval mode must be the mode actually running. If the
@@ -401,17 +374,18 @@ export class MuseAdapter implements HarnessAdapter {
 			requestedMode !== undefined &&
 			current.approvalMode?.mode !== requestedMode
 		) {
+			const correctionId = commandId();
+			this.issuedModeCommands.add(correctionId);
 			await this.command("session/setApprovalMode", {
 				mode: requestedMode,
+				commandId: correctionId,
 			});
-			const verified = opened.parse(
-				await this.request("session/read", { excludeItems: true }),
-			);
-			const actualMode = verified.session.approvalMode?.mode;
+			const actualMode = await this.readActualMode();
 			if (actualMode !== requestedMode)
 				throw new Error(
 					`Muse did not apply the requested approval mode ${requestedMode} (running ${actualMode ?? "unknown"})`,
 				);
+			this.verifiedModeCommandId = correctionId;
 		}
 		this.selections = {
 			modelId: current.modelId ?? modelId,
@@ -458,11 +432,7 @@ export class MuseAdapter implements HarnessAdapter {
 		this.publishOptions();
 		for (const event of this.early.splice(0))
 			this.receive(event.method, event.params);
-		if (
-			response.pendingRequests?.some(
-				(r) => r.kind === "approval" || r.kind === "userInput",
-			)
-		) {
+		if (response.pendingRequests?.length) {
 			const pending = z
 				.object({ approvals: z.array(record), userInputs: z.array(record) })
 				.parse(await this.request("approval/listPending"));
@@ -540,14 +510,17 @@ export class MuseAdapter implements HarnessAdapter {
 		});
 	}
 	private async readActualMode(): Promise<string | undefined> {
-		const verified = opened.parse(
+		const verified = modeRead.safeParse(
 			await this.request(
 				"session/read",
 				{ excludeItems: true },
 				this.options.modeTimeoutMs,
 			),
 		);
-		return verified.session.approvalMode?.mode;
+		if (!verified.success || verified.data.session.sessionId !== this.sessionId)
+			return undefined;
+		const mode = verified.data.session.approvalMode?.mode;
+		return mode && modes.modes.some((m) => m.id === mode) ? mode : undefined;
 	}
 	async setMode(modeId: string) {
 		await this.ready;
@@ -559,12 +532,26 @@ export class MuseAdapter implements HarnessAdapter {
 		});
 		this.modeGate = gate;
 		try {
+			let actualMode: string | undefined;
+			let modeCommandId: string | undefined;
 			try {
-				await this.command(
-					"session/setApprovalMode",
-					{ mode: modeId },
-					this.options.modeTimeoutMs,
+				const id = commandId();
+				modeCommandId = id;
+				this.issuedModeCommands.add(id);
+				const applied = modeApplied.safeParse(
+					await this.command(
+						"session/setApprovalMode",
+						{ mode: modeId, commandId: id },
+						this.options.modeTimeoutMs,
+					),
 				);
+				if (
+					applied.success &&
+					applied.data.commandId === id &&
+					applied.data.effectiveMode.lastCommandId === id &&
+					modes.modes.some((m) => m.id === applied.data.effectiveMode.mode)
+				)
+					actualMode = applied.data.effectiveMode.mode;
 			} catch (error) {
 				if (error instanceof StdioRpcError) {
 					this.notice(
@@ -576,18 +563,17 @@ export class MuseAdapter implements HarnessAdapter {
 				}
 				// Lost ack: the change may have been applied. Read it back below.
 			}
-			// An ack alone does not prove the mode changed; Muse can silently
-			// keep the old mode. Only a read-back of the actual mode counts.
-			const actualMode = await this.readActualMode().catch(() => undefined);
+			// A bare ack does not prove the mode changed; Muse can silently
+			// keep the old mode. Only a correlated effectiveMode or a scoped
+			// read-back of this session's mode counts.
+			actualMode ??= await this.readActualMode().catch(() => undefined);
 			if (actualMode === modeId) {
+				if (modeCommandId) this.verifiedModeCommandId = modeCommandId;
 				this.selections.modeId = modeId;
 				this.publishOptions();
 				return true;
 			}
-			if (
-				actualMode !== undefined &&
-				modes.modes.some((m) => m.id === actualMode)
-			) {
+			if (actualMode !== undefined) {
 				this.selections.modeId = actualMode;
 				this.publishOptions();
 				this.notice(
@@ -596,11 +582,11 @@ export class MuseAdapter implements HarnessAdapter {
 				);
 				return false;
 			}
-			this.fail(
-				new Error(
-					`Muse approval mode could not be verified after requesting ${modeId}`,
-				),
+			this.notice(
+				`Muse approval mode could not be verified after requesting ${modeId} (running ${this.selections.modeId ?? "unknown"})`,
+				"error",
 			);
+			this.publishOptions();
 			return false;
 		} finally {
 			if (this.modeGate === gate) this.modeGate = null;
@@ -720,7 +706,6 @@ export class MuseAdapter implements HarnessAdapter {
 		}
 	}
 	cancelTurn() {
-		this.trustRequest?.answer({ type: "cancel" });
 		if (!this.active || this.cancelling) return;
 		if (!this.sent) {
 			this.finish("interrupted");
@@ -753,10 +738,6 @@ export class MuseAdapter implements HarnessAdapter {
 	}
 
 	respondToApproval(id: string, decision: Decision) {
-		if (this.trustRequest?.id === id) {
-			this.trustRequest.answer(decision);
-			return;
-		}
 		void this.approvals
 			.respond(id, decision)
 			.catch((error) => this.notice(message(error), "error"));
@@ -790,6 +771,14 @@ export class MuseAdapter implements HarnessAdapter {
 			method === "session/approvalModeChanged" &&
 			typeof params.mode === "string"
 		) {
+			const changedBy =
+				typeof params.commandId === "string" ? params.commandId : undefined;
+			if (
+				changedBy !== undefined &&
+				this.issuedModeCommands.has(changedBy) &&
+				changedBy !== this.verifiedModeCommandId
+			)
+				return;
 			this.selections.modeId = params.mode;
 			this.publishOptions();
 		}
@@ -981,8 +970,8 @@ export class MuseAdapter implements HarnessAdapter {
 	async dispose() {
 		if (this.closed) return;
 		this.closed = true;
-		this.trustRequest?.answer({ type: "cancel" });
 		clearTimeout(this.interruptTimer);
+		this.issuedModeCommands.clear();
 		this.approvals.clear();
 		this.queue.close();
 		this.items.reset();

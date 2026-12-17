@@ -15,6 +15,7 @@ describe("muse provider manifest", () => {
 		expect(manifest.harness).toBe(MUSE_HARNESS_ID);
 		expect(manifest.publisher).toBe("paradev");
 		expect(manifest.binary).toBe("muse");
+		expect(manifest.version).toBe("1.0.2");
 		expect(manifest.minVersion).toBe("1.4.28");
 		expect(manifest.loginArgs).toEqual(["login"]);
 		expect(manifest.engine).toEqual({ kind: "worker", entry: "worker.mjs" });
@@ -38,7 +39,7 @@ describe("muse provider manifest", () => {
 		]);
 		// Delegation is not implemented in this worker: the host supplies its
 		// orchestration tools as managed MCP servers, which the adapter passes
-		// through only after the sessionMcp grant and explicit workspace trust.
+		// through under the sessionMcp grant, independent of workspace trust.
 		expect(manifest.access).toContain("managedTools");
 		expect(manifest.access).toContain("delegation");
 	});
@@ -49,6 +50,23 @@ describe("muse provider manifest", () => {
 		);
 		expect(manifest.startModes?.modes.map((mode) => mode.id)).toEqual(
 			MUSE_START_MODES.modes.map((mode) => mode.id),
+		);
+		expect(manifest.startModes?.modes).toEqual([
+			{ id: "onRequest", label: "Default" },
+			{
+				id: "promptUnmatched",
+				label: "Ask for approval",
+				permissionLevel: "auto",
+			},
+			{
+				id: "denyUnmatched",
+				label: "Deny unless allowed",
+				permissionLevel: "ask",
+			},
+			{ id: "allowAll", label: "Full access", fullAccess: true },
+		]);
+		expect(MUSE_START_MODES.modes.map((mode) => mode.permissionLevel)).toEqual(
+			manifest.startModes?.modes.map((mode) => mode.permissionLevel) ?? [],
 		);
 		expect(manifest.models?.map((model) => model.id)).toEqual(
 			MUSE_FALLBACK_MODELS.map((model) => model.id),
