@@ -5,6 +5,7 @@ import { LanguageAwareI18nProvider } from "renderer/components/LanguageAwareI18n
 import { PostHogLocaleTagger } from "renderer/components/PostHogLocaleTagger";
 import { PostHogSurfaceTagger } from "renderer/components/PostHogSurfaceTagger";
 import { PostHogUserIdentifier } from "renderer/components/PostHogUserIdentifier";
+import { QuitConfirmation } from "renderer/components/QuitConfirmation";
 import { TelemetrySync } from "renderer/components/TelemetrySync";
 import { ThemedToaster } from "renderer/components/ThemedToaster";
 import { AuthProvider } from "renderer/providers/AuthProvider";
@@ -24,6 +25,7 @@ export function RootLayout({ children }: { children: ReactNode }) {
 						<DesktopNoticesGate>{children}</DesktopNoticesGate>
 						<ThemedToaster />
 						<Alerter />
+						<QuitConfirmation />
 					</AuthProvider>
 				</LanguageAwareI18nProvider>
 			</ElectronTRPCProvider>
