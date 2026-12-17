@@ -36,7 +36,29 @@ export const opened = z.object({
 	history: z
 		.object({ mode: z.string(), items: z.array(record).nullish() })
 		.optional(),
-	pendingRequests: z.array(z.object({ kind: z.string() })).optional(),
+	pendingRequests: z
+		.array(
+			z.object({
+				kind: z.string().optional(),
+				approvalId: z.string().min(1).optional(),
+			}),
+		)
+		.optional(),
+});
+export const modeApplied = z.object({
+	commandId: z.string().min(1),
+	status: z.literal("accepted"),
+	applyOutcome: z.literal("completed"),
+	effectiveMode: z.object({
+		mode: z.string().min(1),
+		lastCommandId: z.string().nullish(),
+	}),
+});
+export const modeRead = z.object({
+	session: z.object({
+		sessionId: z.string().min(1),
+		approvalMode: z.object({ mode: z.string().min(1) }).optional(),
+	}),
 });
 export const catalog = z.object({
 	models: z
