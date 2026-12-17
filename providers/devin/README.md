@@ -30,7 +30,7 @@ All `cognition.ai/*` keys live in `src/hooks.ts`. That file implements the gener
 
 ## Modes
 
-Chat modes are `accept-edits` (Code, the default), `smart`, `ask`, `plan` and `bypass` (Bypass Permissions, full access). Terminal `--permission-mode` accepts only `auto`, `accept-edits`, `smart` and `dangerous`. So chat `ask` and `plan` send no terminal flag, and full access has two names. `src/modes.ts` keeps both lists and the terminal conversion.
+Chat modes are `accept-edits` (Code, the default), `smart`, `ask`, `plan` and `bypass` (Bypass Permissions, full access). A requested chat mode must be reported back by the agent before a prompt is sent, so a mode the CLI only confirms in a later update still applies to the first turn. Terminal `--permission-mode` accepts only `auto`, `accept-edits`, `smart` and `dangerous`. So chat `ask` and `plan` send no terminal flag, and full access has two names. `src/modes.ts` keeps both lists and the terminal conversion.
 
 ## Models and Fusion
 

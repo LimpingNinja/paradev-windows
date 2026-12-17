@@ -72,6 +72,7 @@ function session(
 			resolveAttachment,
 		},
 		{
+			requestTimeoutMs: 20,
 			createTransport: (_, handlers) => {
 				transport = handlers;
 				return {
