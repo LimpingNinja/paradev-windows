@@ -1,6 +1,6 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
-> **`feat/windows` adds the Windows x64 desktop and standalone bridge.** Choose Windows QoL for the optional Muse Code and Devin chats.
+> **`feat/windows` adds the Windows x64 desktop and standalone bridge.** Choose Windows QoL for downloadable Muse Code and Devin packs.
 >
 
 ## Download Paradev for Windows
@@ -8,7 +8,7 @@
 | Edition | What you get |
 | --- | --- |
 | [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with native Muse Code and Devin chat. GitHub lists this edition as a prerelease. |
+| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with the marketplace and optional Muse Code and Devin packs. GitHub lists this edition as a prerelease. |
 
 Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
 
@@ -29,22 +29,7 @@ bun run --cwd packages/cli build:dist --target=win32-x64
 
 Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
 
-### Merge `feat/windows` into an upstream checkout
-
-On a clean topic branch based on the [upstream snapshot][snapshot], merge the feature tip.
-
-```sh
-git fetch https://github.com/LimpingNinja/paradev-windows.git feat/windows
-git merge --no-ff FETCH_HEAD
-```
-
 [upstream]: https://github.com/ParadevAI/Paradev
-
-[snapshot]: https://github.com/ParadevAI/Paradev/commit/f5e44cd2d14c7d852bbf9f54dad7f53a617dc661
-
-[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
-
-[core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
 ---
 
