@@ -8,7 +8,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { builtinModules } from "node:module";
+import { builtinModules, createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { providerManifestSchema } from "../packages/shared/src/chat-providers";
@@ -21,6 +21,7 @@ declare const Bun:
 				format: "esm";
 				minify: boolean;
 				external: string[];
+				plugins: import("bun").BunPlugin[];
 			}) => Promise<{
 				success: boolean;
 				outputs: { text: () => Promise<string> }[];
@@ -157,6 +158,24 @@ function readManifest(providerDir: string) {
 	return { manifest: result.data, raw };
 }
 
+const usageLimitPrefixes: import("bun").BunPlugin = {
+	name: "chat-usage-limit-prefixes",
+	setup(build) {
+		const runtime = join(providersRoot, "../packages/chat-runtime");
+		const usageLimit = join(runtime, "src/harness/usageLimit/usageLimit.ts");
+		build.onResolve({ filter: /^@anthropic-ai\/claude-agent-sdk$/ }, (args) => {
+			if (resolve(args.importer) !== usageLimit) return;
+			return { path: args.path, namespace: "usage-limit-prefixes" };
+		});
+		build.onLoad({ filter: /.*/, namespace: "usage-limit-prefixes" }, () => {
+			const { USAGE_LIMIT_ERROR_PREFIXES } = createRequire(
+				join(runtime, "package.json"),
+			)("@anthropic-ai/claude-agent-sdk");
+			return { loader: "object", exports: { USAGE_LIMIT_ERROR_PREFIXES } };
+		});
+	},
+};
+
 async function buildWorkerBundle(
 	providerDir: string,
 	id: string,
@@ -179,6 +198,7 @@ async function buildWorkerBundle(
 			format: "esm",
 			minify: false,
 			external: [],
+			plugins: [usageLimitPrefixes],
 		});
 	} catch (error) {
 		const nested =
