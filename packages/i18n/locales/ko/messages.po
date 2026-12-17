@@ -1629,6 +1629,9 @@ msgstr "환경 보관"
 msgid "Archive failed"
 msgstr "보관 실패"
 
+msgid "Archive finished"
+msgstr "완료된 하위 에이전트 보관"
+
 msgid "Archive selected cloud workspaces"
 msgstr "선택한 클라우드 워크스페이스 보관"
 
@@ -1646,6 +1649,9 @@ msgstr "워크스페이스 보관"
 
 msgid "Archive {environmentName}?"
 msgstr "{environmentName}을(를) 보관할까요?"
+
+msgid "Archive {name}"
+msgstr "{name} 보관"
 
 msgid "Archived"
 msgstr "보관됨"
@@ -4841,6 +4847,9 @@ msgstr "그룹에 추가하지 못했습니다"
 msgid "Couldn't add this repo"
 msgstr "이 리포지토리를 추가할 수 없습니다"
 
+msgid "Couldn't archive the subagent"
+msgstr "하위 에이전트를 보관할 수 없습니다"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "워크스페이스에 설명을 요청하지 못했습니다"
 
@@ -4913,6 +4922,9 @@ msgstr "워크스페이스를 만들지 못했습니다"
 
 msgid "Couldn't delete the group"
 msgstr "그룹을 삭제할 수 없습니다"
+
+msgid "Couldn't detach the subagent"
+msgstr "하위 에이전트를 분리할 수 없습니다"
 
 msgid "Couldn't discard changes"
 msgstr "변경 사항을 버리지 못했습니다"
@@ -6118,6 +6130,12 @@ msgstr "데스크톱 렌더러"
 
 msgid "Destructive"
 msgstr "위험"
+
+msgid "Detach"
+msgstr "분리"
+
+msgid "Detach {name}"
+msgstr "{name} 분리"
 
 msgid "Detached"
 msgstr "분리됨"
@@ -7704,6 +7722,9 @@ msgstr "아바타를 업로드하지 못했습니다"
 
 msgid "Failed to upload logo"
 msgstr "로고를 업로드하지 못했습니다"
+
+msgid "Failed {count}"
+msgstr "실패 {count}"
 
 msgid "Failure"
 msgstr "실패"
@@ -11458,6 +11479,9 @@ msgstr "확인 필요"
 msgid "Needs input"
 msgstr "입력 필요"
 
+msgid "Needs input {count}"
+msgstr "입력 필요 {count}"
+
 msgid "Needs me"
 msgstr "내 확인 필요"
 
@@ -13443,6 +13467,9 @@ msgstr "{filePath} 열기"
 
 msgid "Open {name}"
 msgstr "{name} 열기"
+
+msgid "Open {name} in a tab"
+msgstr "탭에서 {name} 열기"
 
 msgid "Open {parentLabel}"
 msgstr "{parentLabel} 열기"
@@ -16736,6 +16763,9 @@ msgstr "bun test 실행 중…"
 msgid "Running now"
 msgstr "지금 실행 중"
 
+msgid "Running {count}"
+msgstr "실행 중 {count}"
+
 msgid "Running…"
 msgstr "실행 중…"
 
@@ -19097,6 +19127,10 @@ msgstr "서브 에이전트 채팅"
 
 msgid "Subagents"
 msgstr "서브 에이전트"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "하위 에이전트 · {0}"
 
 msgid "Subagents · {count}"
 msgstr "서브 에이전트 · {count}"

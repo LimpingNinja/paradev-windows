@@ -1,4 +1,5 @@
-import type { BackgroundTask } from "@superset/chat/protocol";
+import type { SessionSnapshot } from "@superset/chat/core";
+import type { ApprovalRequest, BackgroundTask } from "@superset/chat/protocol";
 import { cn } from "@superset/ui/utils";
 import { useMemo } from "react";
 import { collectSessionWork } from "../../../../../../../../utils/collectAgentWork";
@@ -6,12 +7,17 @@ import {
 	CHAT_COLUMN_CLASSNAME,
 	CHAT_GUTTER_CLASSNAME,
 } from "../../../../constants";
+import type { LinkedSubagent } from "../../../../utils/linkedSubagents";
+import { buildSubagentRows, type SubagentRow } from "../../utils/subagentRows";
 import { LiveChangesPill } from "./components/LiveChangesPill";
 import { RunningTasksChip } from "./components/RunningTasksChip";
+import { SubagentsChip } from "./components/SubagentsChip";
 
 export function ComposerChips({
 	backgroundTasks,
-	hiddenSubagents,
+	items,
+	approvals,
+	linkedSubagents,
 	sessionId,
 	terminalId,
 	liveRefreshKey,
@@ -19,10 +25,17 @@ export function ComposerChips({
 	onOpenSubagent,
 	onStopTask,
 	onMoveToBackground,
+	onOpenLinkedSubagent,
+	onOpenLinkedSubagentTab,
+	onArchiveLinkedSubagent,
+	onDetachLinkedSubagent,
+	onStopLinkedSubagent,
 }: {
 	backgroundTasks: readonly BackgroundTask[] | undefined;
-	/** Subagents the running turn already shows. */
-	hiddenSubagents?: ReadonlySet<string>;
+	/** The session's items, so native children stay listed after their turn. */
+	items?: SessionSnapshot["items"] | undefined;
+	approvals?: readonly ApprovalRequest[] | undefined;
+	linkedSubagents?: readonly LinkedSubagent[] | undefined;
 	sessionId: string;
 	terminalId: string | undefined;
 	liveRefreshKey: number;
@@ -30,20 +43,65 @@ export function ComposerChips({
 	onOpenSubagent: (itemId: string) => void;
 	onStopTask: (taskId: string) => Promise<void>;
 	onMoveToBackground: (taskId: string) => void;
+	onOpenLinkedSubagent?: ((child: LinkedSubagent) => void) | undefined;
+	onOpenLinkedSubagentTab?:
+		| ((child: LinkedSubagent, detached?: boolean) => void)
+		| undefined;
+	onArchiveLinkedSubagent?:
+		| ((child: LinkedSubagent) => Promise<boolean>)
+		| undefined;
+	onDetachLinkedSubagent?:
+		| ((child: LinkedSubagent) => Promise<boolean>)
+		| undefined;
+	onStopLinkedSubagent?:
+		| ((child: LinkedSubagent) => Promise<boolean>)
+		| undefined;
 }) {
-	const { subagents, shells } = useMemo(() => {
-		const work = collectSessionWork(backgroundTasks, {
-			terminalId: terminalId ?? "",
-			sessionId,
-		});
-		return {
-			subagents: work.filter(
-				(item) =>
-					item.kind === "subagent" && !hiddenSubagents?.has(item.taskId),
-			),
-			shells: work.filter((item) => item.kind === "shell"),
-		};
-	}, [backgroundTasks, hiddenSubagents, sessionId, terminalId]);
+	const shells = useMemo(
+		() =>
+			collectSessionWork(backgroundTasks, {
+				terminalId: terminalId ?? "",
+				sessionId,
+			}).filter((item) => item.kind === "shell"),
+		[backgroundTasks, sessionId, terminalId],
+	);
+	const subagents = useMemo(
+		() =>
+			buildSubagentRows({
+				items,
+				backgroundTasks,
+				linked: linkedSubagents,
+				approvals,
+			}),
+		[items, backgroundTasks, linkedSubagents, approvals],
+	);
+	const openRow = (row: SubagentRow) => {
+		if (row.kind === "native") onOpenSubagent(row.itemId);
+		else onOpenLinkedSubagent?.(row.child);
+	};
+	const openInTab = onOpenLinkedSubagentTab
+		? (row: SubagentRow) => {
+				if (row.kind === "linked") onOpenLinkedSubagentTab(row.child);
+			}
+		: undefined;
+	const archiveLinked = onArchiveLinkedSubagent
+		? (row: SubagentRow) =>
+				row.kind === "linked"
+					? onArchiveLinkedSubagent(row.child)
+					: Promise.resolve(false)
+		: undefined;
+	const detachLinked = onDetachLinkedSubagent
+		? (row: SubagentRow) =>
+				row.kind === "linked"
+					? onDetachLinkedSubagent(row.child)
+					: Promise.resolve(false)
+		: undefined;
+	const stopLinked = onStopLinkedSubagent
+		? (row: SubagentRow) =>
+				row.kind === "linked"
+					? onStopLinkedSubagent(row.child)
+					: Promise.resolve(false)
+		: undefined;
 	return (
 		<div className="relative z-10 h-0">
 			<div
@@ -61,12 +119,15 @@ export function ComposerChips({
 							/>
 						)}
 						{subagents.length > 0 && (
-							<RunningTasksChip
-								kind="subagent"
+							<SubagentsChip
+								onArchiveLinked={archiveLinked}
+								onDetachLinked={detachLinked}
+								onStopLinked={stopLinked}
 								onMoveToBackground={onMoveToBackground}
-								onOpen={onOpenSubagent}
+								onOpen={openRow}
+								onOpenInTab={openInTab}
 								onStop={onStopTask}
-								work={subagents}
+								rows={subagents}
 							/>
 						)}
 						{shells.length > 0 && (

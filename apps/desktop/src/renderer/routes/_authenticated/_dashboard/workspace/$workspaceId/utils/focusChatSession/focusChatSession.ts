@@ -48,6 +48,13 @@ export function focusChatSession({
 				);
 			});
 			if (pane) {
+				const data = pane.data as ChatPaneData;
+				if (session.linkedParent && !data.linkedParent) {
+					paneStore.getState().setPaneData({
+						paneId: pane.id,
+						data: { ...data, linkedParent: session.linkedParent },
+					});
+				}
 				paneStore.getState().focusPane(pane.id);
 				return "focused";
 			}
@@ -86,7 +93,10 @@ export function addChatTab({
 					},
 					...(session.title ? { chatTitle: session.title } : {}),
 					...(session.linkedParent
-						? { linkedParent: session.linkedParent }
+						? {
+								linkedParent: session.linkedParent,
+								draftId: session.sessionId ?? undefined,
+							}
 						: {}),
 				} satisfies ChatPaneData,
 			},

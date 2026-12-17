@@ -1629,6 +1629,9 @@ msgstr "Ortamı arşivle"
 msgid "Archive failed"
 msgstr "Arşivlenemedi"
 
+msgid "Archive finished"
+msgstr "Tamamlanan alt ajanları arşivle"
+
 msgid "Archive selected cloud workspaces"
 msgstr "Seçili bulut çalışma alanlarını arşivle"
 
@@ -1646,6 +1649,9 @@ msgstr "Çalışma alanını arşivle"
 
 msgid "Archive {environmentName}?"
 msgstr "{environmentName} arşivlensin mi?"
+
+msgid "Archive {name}"
+msgstr "{name} adlı alt ajanı arşivle"
 
 msgid "Archived"
 msgstr "Arşivlenmiş"
@@ -4841,6 +4847,9 @@ msgstr "Gruba eklenemediler"
 msgid "Couldn't add this repo"
 msgstr "Bu depo eklenemedi"
 
+msgid "Couldn't archive the subagent"
+msgstr "Alt ajan arşivlenemedi"
+
 msgid "Couldn't ask the workspace for a description"
 msgstr "Çalışma alanından açıklama istenemedi"
 
@@ -4913,6 +4922,9 @@ msgstr "Çalışma alanı oluşturulamadı"
 
 msgid "Couldn't delete the group"
 msgstr "Grup silinemedi"
+
+msgid "Couldn't detach the subagent"
+msgstr "Alt ajan ayrılamadı"
 
 msgid "Couldn't discard changes"
 msgstr "Değişiklikler atılamadı"
@@ -6118,6 +6130,12 @@ msgstr "Masaüstü renderer"
 
 msgid "Destructive"
 msgstr "Yıkıcı"
+
+msgid "Detach"
+msgstr "Ayır"
+
+msgid "Detach {name}"
+msgstr "{name} adlı alt ajanı ayır"
 
 msgid "Detached"
 msgstr "Ayrılmış"
@@ -7704,6 +7722,9 @@ msgstr "Avatar yüklenemedi"
 
 msgid "Failed to upload logo"
 msgstr "Logo yüklenemedi"
+
+msgid "Failed {count}"
+msgstr "Başarısız {count}"
 
 msgid "Failure"
 msgstr "Başarısız"
@@ -11458,6 +11479,9 @@ msgstr "İlgi bekliyor"
 msgid "Needs input"
 msgstr "Giriş gerekiyor"
 
+msgid "Needs input {count}"
+msgstr "Girdi bekleyen {count}"
+
 msgid "Needs me"
 msgstr "Bana ihtiyaç duyuyor"
 
@@ -13443,6 +13467,9 @@ msgstr "Aç: {filePath}"
 
 msgid "Open {name}"
 msgstr "{name}'i aç"
+
+msgid "Open {name} in a tab"
+msgstr "{name} adlı alt ajanı sekmede aç"
 
 msgid "Open {parentLabel}"
 msgstr "{parentLabel} aç"
@@ -16736,6 +16763,9 @@ msgstr "bun test çalışıyor…"
 msgid "Running now"
 msgstr "Şimdi çalıştırılıyor"
 
+msgid "Running {count}"
+msgstr "Çalışan {count}"
+
 msgid "Running…"
 msgstr "Çalışıyor…"
 
@@ -19097,6 +19127,10 @@ msgstr "Alt ajan sohbeti"
 
 msgid "Subagents"
 msgstr "Alt ajanlar"
+
+#. placeholder {0}: visible.length
+msgid "Subagents · {0}"
+msgstr "Alt ajanlar · {0}"
 
 msgid "Subagents · {count}"
 msgstr "Alt ajanlar · {count}"

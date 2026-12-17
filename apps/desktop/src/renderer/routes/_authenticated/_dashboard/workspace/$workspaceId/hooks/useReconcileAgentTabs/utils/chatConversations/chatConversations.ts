@@ -10,6 +10,9 @@ export interface ListedChatSession {
 	launchTerminalId?: string | null;
 	closedAt?: number | null;
 	closedByUser?: boolean;
+	/** Set when another chat delegated to this one; such chats get no tab of their own. */
+	parentSessionId?: string | null;
+	parentItemId?: string | null;
 }
 
 export interface ChatConversation {
@@ -33,16 +36,20 @@ export function chatConversations(
 ): ChatConversation[] {
 	const byKey = new Map<string, ListedChatSession[]>();
 	for (const session of sessions) {
-		const key = chatConversationKey(session);
+		// A delegated chat never shares its parent's conversation, even on the
+		// same terminal, so it cannot take over the parent's tab.
+		const key = session.parentSessionId
+			? `linked:${session.sessionId}`
+			: chatConversationKey(session);
 		byKey.set(key, [...(byKey.get(key) ?? []), session]);
 	}
-	return [...byKey].map(([key, rows]) => {
+	return [...byKey.values()].map((rows) => {
 		const newestFirst = [...rows].sort((a, b) => b.updatedAt - a.updatedAt);
 		const current =
 			newestFirst.find((row) => row.live) ??
 			(newestFirst[0] as ListedChatSession);
 		return {
-			key,
+			key: chatConversationKey(current),
 			sessionIds: rows.map((row) => row.sessionId),
 			current,
 			open: isChatSessionOpen(current),

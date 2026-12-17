@@ -521,6 +521,9 @@ describe("subagents router", () => {
 				status: "idle",
 				presetId: "claude",
 				agentConfigId: "claude-config",
+				needsInput: false,
+				archived: false,
+				canManage: true,
 			},
 		]);
 
@@ -904,6 +907,269 @@ describe("subagents router", () => {
 			childSessionId: created.childSessionId,
 		});
 		expect(again).toMatchObject({ stopped: false, outcome: "already_paused" });
+	});
+
+	test("list marks a child waiting for input separately from its running status", async () => {
+		script.turns = [
+			[
+				{ kind: "turn", turn: turn("busy") },
+				{
+					kind: "session",
+					session: { status: "awaiting_input", modelId: "test-model" },
+				},
+			],
+		];
+		const created = await createChild();
+		await waitFor(
+			() =>
+				runtime.live.get(created.childSessionId)?.state.status ===
+				"awaiting_input",
+		);
+		const listed = await caller.list({
+			workspaceId: WORKSPACE,
+			parentSessionId: parentId,
+		});
+		expect(listed).toHaveLength(1);
+		expect(listed[0]).toMatchObject({
+			childSessionId: created.childSessionId,
+			status: "running",
+			needsInput: true,
+			archived: false,
+			canManage: true,
+			modelId: "test-model",
+		});
+	});
+
+	test("detach makes the child standalone, survives create replay and restart, and keeps descendant depth", async () => {
+		const request = { commandId: "detach-child" };
+		const created = await createChild(request);
+		const { childSessionId } = created;
+		await waitFor(
+			() => runtime.subagents.get(childSessionId)?.status === "idle",
+		);
+		const grandchild = await caller.create({
+			workspaceId: WORKSPACE,
+			parentSessionId: childSessionId,
+			agent: "claude-config",
+			prompt: "grandchild work",
+		});
+		await waitFor(
+			() => runtime.subagents.get(grandchild.childSessionId)?.status === "idle",
+		);
+		expect(runtime.subagents.get(grandchild.childSessionId)?.depth).toBe(2);
+
+		const before = await sessions.list({ workspaceId: WORKSPACE });
+		expect(
+			before.find((row) => row.sessionId === childSessionId)?.parentSessionId,
+		).toBe(parentId);
+
+		await expect(
+			caller.detach({
+				workspaceId: WORKSPACE,
+				parentSessionId: grandchild.childSessionId,
+				childSessionId,
+			}),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+		await expect(
+			caller.detach({
+				workspaceId: OTHER_WORKSPACE,
+				parentSessionId: parentId,
+				childSessionId,
+			}),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+		const detached = await caller.detach({
+			workspaceId: WORKSPACE,
+			parentSessionId: parentId,
+			childSessionId,
+		});
+		expect(detached).toEqual({ ...created, detached: true });
+		expect(
+			await caller.list({ workspaceId: WORKSPACE, parentSessionId: parentId }),
+		).toEqual([]);
+		expect(runtime.subagents.get(grandchild.childSessionId)?.depth).toBe(1);
+		expect(runtime.subagents.depthOf(childSessionId)).toBe(0);
+
+		const after = await sessions.list({ workspaceId: WORKSPACE });
+		expect(
+			after.find((row) => row.sessionId === childSessionId)?.parentSessionId,
+		).toBeNull();
+
+		const launchesBefore = launches.length;
+		expect(await createChild(request)).toEqual(created);
+		expect(launches).toHaveLength(launchesBefore);
+		expect(
+			await caller.list({ workspaceId: WORKSPACE, parentSessionId: parentId }),
+		).toEqual([]);
+
+		await sessions.send({
+			workspaceId: WORKSPACE,
+			sessionId: childSessionId,
+			prompt: "standalone now",
+		});
+		await waitFor(() =>
+			(adapters.get(childSessionId)?.prompted ?? []).some((content) =>
+				content.some(
+					(part) => part.type === "text" && part.text === "standalone now",
+				),
+			),
+		);
+
+		const next = await caller.create({
+			workspaceId: WORKSPACE,
+			parentSessionId: childSessionId,
+			agent: "claude-config",
+			prompt: "fresh depth",
+		});
+		expect(runtime.subagents.get(next.childSessionId)?.depth).toBe(1);
+
+		await restartFrom(chatDb.serialize());
+		expect(
+			await caller.list({ workspaceId: WORKSPACE, parentSessionId: parentId }),
+		).toEqual([]);
+		const listedAfterRestart = await sessions.list({ workspaceId: WORKSPACE });
+		expect(
+			listedAfterRestart.find((row) => row.sessionId === childSessionId)
+				?.parentSessionId,
+		).toBeNull();
+	});
+
+	test("archive closes a settled child as user-closed, keeps its transcript, and is idempotent", async () => {
+		const { childSessionId } = await createChild();
+		await waitFor(
+			() => runtime.subagents.get(childSessionId)?.status === "idle",
+		);
+
+		await expect(
+			caller.archive({
+				workspaceId: WORKSPACE,
+				parentSessionId: childSessionId,
+				childSessionId,
+			}),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+		const archived = await caller.archive({
+			workspaceId: WORKSPACE,
+			parentSessionId: parentId,
+			childSessionId,
+		});
+		expect(archived).toEqual({
+			childSessionId,
+			parentSessionId: parentId,
+			archived: true,
+		});
+		expect(runtime.sessions.get(childSessionId)?.closedByUser).toBe(true);
+		expect(() =>
+			runtime.commands.resumeRecoveredSession({
+				sessionId: childSessionId,
+				cwd: "/repo",
+			}),
+		).toThrow(/closed by the user/);
+		expect(runtime.sessions.get(childSessionId)?.closedByUser).toBe(true);
+		expect(runtime.live.get(childSessionId)).toBeNull();
+		expect(
+			await caller.list({ workspaceId: WORKSPACE, parentSessionId: parentId }),
+		).toMatchObject([{ childSessionId, archived: true }]);
+
+		const transcript = await caller.read({
+			workspaceId: WORKSPACE,
+			childSessionId,
+		});
+		expect(transcript.ok).toBe(true);
+		const listed = await sessions.list({ workspaceId: WORKSPACE });
+		expect(
+			listed.find((row) => row.sessionId === childSessionId)?.parentSessionId,
+		).toBe(parentId);
+
+		await restartFrom(chatDb.serialize());
+		expect(runtime.sessions.get(childSessionId)?.closedByUser).toBe(true);
+		expect(
+			await caller.archive({
+				workspaceId: WORKSPACE,
+				parentSessionId: parentId,
+				childSessionId,
+			}),
+		).toEqual({ childSessionId, parentSessionId: parentId, archived: true });
+	});
+
+	test("archive refuses a child with a busy great-grandchild", async () => {
+		const { childSessionId } = await createChild();
+		await waitFor(
+			() => runtime.subagents.get(childSessionId)?.status === "idle",
+		);
+		const grandchild = await caller.create({
+			workspaceId: WORKSPACE,
+			parentSessionId: childSessionId,
+			agent: "claude-config",
+			prompt: "grandchild work",
+		});
+		await waitFor(
+			() => runtime.subagents.get(grandchild.childSessionId)?.status === "idle",
+		);
+		script.turns = [[{ kind: "turn", turn: turn("busy") }]];
+		const greatGrandchild = await caller.create({
+			workspaceId: WORKSPACE,
+			parentSessionId: grandchild.childSessionId,
+			agent: "claude-config",
+			prompt: "great-grandchild work",
+		});
+		await waitFor(
+			() =>
+				runtime.live.get(greatGrandchild.childSessionId)?.turn?.status ===
+				"running",
+		);
+		await expect(
+			caller.archive({
+				workspaceId: WORKSPACE,
+				parentSessionId: parentId,
+				childSessionId,
+			}),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+		expect(runtime.sessions.get(childSessionId)?.closedByUser).toBe(false);
+		expect(runtime.live.get(greatGrandchild.childSessionId)?.turn?.status).toBe(
+			"running",
+		);
+	});
+
+	test("archive refuses an interrupted child waiting to recover after a restart", async () => {
+		script.turns = [[{ kind: "turn", turn: turn("busy") }]];
+		const { childSessionId } = await createChild();
+		await waitFor(
+			() => runtime.live.get(childSessionId)?.turn?.status === "running",
+		);
+		const image = chatDb.serialize();
+		await runtime.dispose();
+		chatDb = Database.deserialize(image);
+		runtime = createChatRuntime(runtimeOptions);
+		expect(
+			runtime.commands.getSession({ sessionId: childSessionId }).recovery,
+		).toBeDefined();
+		await expect(
+			caller.archive({
+				workspaceId: WORKSPACE,
+				parentSessionId: parentId,
+				childSessionId,
+			}),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+		expect(runtime.sessions.get(childSessionId)?.closedByUser).toBe(false);
+		expect(runtime.sessions.get(childSessionId)?.closedAt).toBeFalsy();
+	});
+
+	test("archive refuses a working child without interrupting it", async () => {
+		script.turns = [[{ kind: "turn", turn: turn("busy") }]];
+		const { childSessionId } = await createChild();
+		await waitFor(
+			() => runtime.live.get(childSessionId)?.turn?.status === "running",
+		);
+		await expect(
+			caller.archive({
+				workspaceId: WORKSPACE,
+				parentSessionId: parentId,
+				childSessionId,
+			}),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+		expect(runtime.live.get(childSessionId)?.turn?.status).toBe("running");
+		expect(runtime.sessions.get(childSessionId)?.closedByUser).toBe(false);
 	});
 
 	test("queued starts fill the cap, and reactivating an idle child is capped too", async () => {

@@ -90,6 +90,21 @@ describe("asLinkedSubagent", () => {
 		expect(parsed && linkedPresetId(parsed)).toBe("codex");
 	});
 
+	test("keeps the management fields a newer host sends", () => {
+		expect(
+			asLinkedSubagent({
+				...linked,
+				needsInput: true,
+				archived: false,
+				modelId: "gpt-5",
+				canManage: true,
+			}),
+		).toMatchObject({ needsInput: true, modelId: "gpt-5", canManage: true });
+		expect(
+			asLinkedSubagent({ ...linked, needsInput: "yes", canManage: 1 }),
+		).toEqual(linked);
+	});
+
 	test("empty or missing preset and config stay absent", () => {
 		const parsed = asLinkedSubagent({
 			...linked,

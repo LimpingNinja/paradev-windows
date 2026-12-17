@@ -1,19 +1,12 @@
 import type { ChatTransport } from "@superset/chat/client";
 import { presetForAcpHarness } from "@superset/chat/core";
 import type { DiscoveredSession } from "@superset/chat/protocol";
+import type { ChatSessionTarget } from "renderer/routes/_authenticated/_dashboard/workspace/$workspaceId/utils/focusChatSession";
 
 type SavedSession = Awaited<ReturnType<ChatTransport["listSessions"]>>[number];
 
-export interface HistoryEntry {
+export interface HistoryEntry extends ChatSessionTarget {
 	key: string;
-	presetId: string;
-	harness?: string;
-	/** The host agent config the chat runs under, kept apart from the preset. */
-	agentConfigId?: string;
-	harnessSessionId?: string;
-	sessionId: string | null;
-	terminalId?: string;
-	title?: string;
 	updatedAt: number;
 }
 
@@ -22,6 +15,7 @@ export function historyEntries(
 	native: DiscoveredSession[],
 	harness: string,
 	current: { presetId?: string; agentConfigId?: string } = {},
+	presetFor: (harness: string) => string | undefined = presetForAcpHarness,
 ): HistoryEntry[] {
 	// A journal stays listed when its provider is gone: the pane's own preset
 	// (or, failing everything, the harness id) names it until the provider's
@@ -42,6 +36,7 @@ export function historyEntries(
 			updatedAt: Date.parse(session.updatedAt ?? "") || 0,
 		});
 	}
+	const byId = new Map(saved.map((session) => [session.sessionId, session]));
 	const ordered = saved
 		.filter((session) => session.harness === harness)
 		.sort(
@@ -53,10 +48,22 @@ export function historyEntries(
 		if (seen.has(key)) continue;
 		seen.add(key);
 		const discovered = entries.get(key);
+		const parent = byId.get(session.parentSessionId ?? "");
 		entries.set(key, {
 			key,
 			presetId,
 			harness,
+			...(session.parentSessionId
+				? {
+						linkedParent: {
+							sessionId: session.parentSessionId,
+							itemId: session.parentItemId ?? "",
+							title: parent?.title ?? "",
+							presetId: parent ? presetFor(parent.harness) : undefined,
+							agentConfigId: parent?.agentConfigId ?? undefined,
+						},
+					}
+				: {}),
 			...(session.agentConfigId
 				? { agentConfigId: session.agentConfigId }
 				: discovered?.agentConfigId
