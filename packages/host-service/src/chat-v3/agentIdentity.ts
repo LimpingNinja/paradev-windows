@@ -47,7 +47,7 @@ export function currentIdentityRevision(
 					provider.id,
 					provider.publisher,
 					provider.harness,
-					provider.digest,
+					agentConfigId,
 					config?.command ?? provider.binary,
 					Object.keys(env)
 						.sort()
