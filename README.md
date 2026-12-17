@@ -1,57 +1,30 @@
 > [!CAUTION]
 > **🔴 Unofficial Paradev fork.** [ParadevAI/Paradev][upstream] is the upstream project.
-> **The `feat/provider-platform` foundation** combines the [Windows port][port] and [shared chat core][core] with downloadable chat providers. The subagent panel, agent tooling, Muse and Devin branches each extend this platform independently. See the [branch map](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for their roles.
 
-## Chat Agent Marketplace
+<!-- readme-intro:start -->
 
-In **Settings → Agents**, the sidebar groups profiles under **Chat Agents** and **Console-only Agents**.
+<!-- readme-intro:feat/subagent-panel -->
 
-1. Build this branch using the instructions below. Run `bun run providers/build.ts --pack` at the repository root to create local packs and the standalone author kit in `providers/artifacts/`.
-2. Open **Settings → Agents → Chat Agent Marketplace → Import provider package**. Choose a `.pack.json` file and review its publisher, digest and requested access. Only approve packages you trust. Provider workers run with your operating system account's permissions.
-3. Stage and install the package. Follow the provider’s setup instructions if it requires a separate CLI or sign-in.
+<!-- readme-intro:feat/agent-tooling -->
 
-Compatible providers can be added and updated without rebuilding Paradev. See the [provider guide](providers/README.md) for the SDK, signed catalogs and rollback, and the [verification guide](providers/verification/README.md) for the end-to-end checks.
+<!-- readme-intro:feat/muse-provider -->
 
-The branch also adds recovery for interrupted chats and [cross-provider delegation](docs/agent-tooling.md). Supported agents can start a linked child session, follow its work in the parent transcript and receive its result. Unconfirmed permission changes hold queued prompts until you confirm the mode and resume.
+<!-- readme-intro:feat/devin-provider -->
 
-## Download Paradev for Windows
+## Devin provider
 
-| Edition | What you get |
-| --- | --- |
-| [Windows](https://github.com/LimpingNinja/paradev-windows/releases/latest) | The Windows port of the latest supported stable Paradev release. |
-| [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) | Windows with additional chat integrations. GitHub lists this edition as a prerelease. |
+**`feat/devin-provider` carries version 1.0.1 of the Devin pack.** The pack runs Devin as a native Paradev chat agent over ACP, with Devin's own models, chat modes and quota reporting. Each chat uses its own Devin process, so closing a chat leaves the shared Devin daemon and terminal sessions alone.
 
-Choose the **x64 .exe** for the unsigned desktop installer or **superset-win32-x64.tar.gz** for the standalone bridge. See the [fork overview](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) for all feature branches.
+You need a current Devin CLI on the machine that runs your workspace, signed in with `devin auth login`. Chat modes are **Code** by default, **Smart**, **Ask**, **Plan** and **Bypass Permissions**. Fusion models keep the exact lead and sidekick pair Devin offers, and each side keeps its own effort level. The picker never substitutes a look-alike pair. Daily and weekly usage with reset times appears in Agents and Usage settings.
 
-## Windows x64 desktop and bridge
+**Try it.** Install [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol) and download the Devin `.pack.json` from the same release. For an **Updated builds** entry, use the pack with the same build ID as your installer. Import it under **Settings → Agents → Open Chat Agent Marketplace → Import provider package** and review the requested access first. To build the pack from this branch, run `bun run providers/build.ts --pack devin`. The [Devin provider guide](providers/devin/README.md) covers models, Fusion pairs, modes and quota.
 
-The port includes the desktop app and its installer, the standalone bridge, ConPTY terminals with PowerShell or Command Prompt, Git and process handling in the host and CLI, taskbar badges and notifications, and WinGet offers for Git and the GitHub CLI during onboarding.
 
-### Build from source
+<!-- readme-intro:end -->
 
-Use Git for Windows, the Bun version pinned in `.bun-version`, Node.js 22, Python and Visual Studio Build Tools with **Desktop development with C++**. From the root of your chosen branch in PowerShell, build the bridge before the desktop, because the desktop build recompiles native modules for Electron.
-
-```powershell
-bun install --frozen --ignore-scripts
-bun run --cwd packages/cli build:dist --target=win32-x64
-```
-
-Then follow the [Windows desktop build instructions](apps/desktop/BUILDING.md#windows-x64-local-build) starting at the environment variables. Find the installer in `apps/desktop/release/` and the bridge in `packages/cli/dist/`.
+**Where this fits.** This branch builds on [feat/provider-platform](https://github.com/LimpingNinja/paradev-windows/tree/feat/provider-platform) and the Windows port under it. The [branch map](https://github.com/LimpingNinja/paradev-windows/tree/main#choose-individual-features) shows how the feature branches combine. For this feature without building, download [Windows QoL](https://github.com/LimpingNinja/paradev-windows/releases?q=windows-qol). To build from this branch, follow the [Windows build guide](apps/desktop/BUILDING.md#windows-x64-local-build).
 
 [upstream]: https://github.com/ParadevAI/Paradev
-
-[port]: https://github.com/LimpingNinja/paradev-windows/tree/feat/windows
-
-## Shared chat core
-
-[feat/chat-core][core] provides the shared infrastructure for chat providers.
-
-- **Transport** — The [stdio JSON-RPC client](packages/chat-runtime/src/harness/stdioRpc) handles process startup, message framing, timeouts and shutdown for ACP and native sessions.
-- **Agent settings** — The [provider registry](packages/chat/src/core/harness) connects chat launch modes, sign-in commands and model discovery to the desktop.
-- **Plugin tools** — The host passes enabled [MCP servers](packages/host-service/src/chat-v3/pluginMcpServers.ts) when a supported session starts or resumes. Model discovery leaves the servers stopped.
-- **Usage** — Providers supply quota readers for the shared sidebar meters, Agents panel and Usage settings.
-
-[core]: https://github.com/LimpingNinja/paradev-windows/tree/feat/chat-core
 
 ---
 
