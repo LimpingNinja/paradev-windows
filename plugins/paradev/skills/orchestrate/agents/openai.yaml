@@ -1,4 +1,4 @@
 interface:
   display_name: "Paradev Orchestration"
-  short_description: "Coordinate coding agents through Paradev CLI"
-  default_prompt: "Use $paradev-orchestrate to delegate this work across terminal agents and coordinate their results."
+  short_description: "Delegate and coordinate work with linked chat agents"
+  default_prompt: "Use $paradev-orchestrate to delegate this work to linked chat agents in this workspace and coordinate their results."

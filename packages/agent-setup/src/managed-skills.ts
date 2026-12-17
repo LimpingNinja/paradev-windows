@@ -46,7 +46,15 @@ export const CLAUDE_PLUGIN_NAME = "paradev";
  * allowlist (the chat menu shouldn't mirror every skill); everything else in
  * the bundled plugin is provisioned automatically.
  */
-const COMMAND_SKILLS = ["feedback", "10x", "setup", "doctor"] as const;
+const COMMAND_SKILLS = [
+	"feedback",
+	"10x",
+	"setup",
+	"doctor",
+	"advisor",
+	"committee",
+	"handoff",
+] as const;
 
 export interface PluginSkillSource {
 	name: string;
@@ -73,6 +81,11 @@ export interface ManagedSkillsOptions {
 	installedPluginsFile?: string;
 }
 
+// A Windows checkout can hand SKILL.md over with CRLF endings.
+function toLf(content: string): string {
+	return content.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
 /**
  * Inserts the managed marker right after the frontmatter block so both the
  * writer and the reaper can tell managed files apart from user-authored ones.
@@ -81,23 +94,25 @@ export function withManagedMarker(
 	content: string,
 	marker: string = MANAGED_SKILL_MARKER,
 ): string {
-	if (content.includes(marker)) return content;
-	const frontmatterEnd = content.startsWith("---\n")
-		? content.indexOf("\n---\n", 4)
+	const text = toLf(content);
+	if (text.includes(marker)) return text;
+	const frontmatterEnd = text.startsWith("---\n")
+		? text.indexOf("\n---\n", 4)
 		: -1;
-	if (frontmatterEnd === -1) return `${marker}\n${content}`;
+	if (frontmatterEnd === -1) return `${marker}\n${text}`;
 	const insertAt = frontmatterEnd + "\n---\n".length;
-	return `${content.slice(0, insertAt)}${marker}\n${content.slice(insertAt)}`;
+	return `${text.slice(0, insertAt)}${marker}\n${text.slice(insertAt)}`;
 }
 
 /** Rewrites the frontmatter `name:` so it matches the destination directory. */
 export function setFrontmatterName(content: string, name: string): string {
-	if (!content.startsWith("---\n")) return content;
-	const frontmatterEnd = content.indexOf("\n---\n", 4);
-	if (frontmatterEnd === -1) return content;
-	const frontmatter = content.slice(0, frontmatterEnd);
+	const text = toLf(content);
+	if (!text.startsWith("---\n")) return text;
+	const frontmatterEnd = text.indexOf("\n---\n", 4);
+	if (frontmatterEnd === -1) return text;
+	const frontmatter = text.slice(0, frontmatterEnd);
 	const rewritten = frontmatter.replace(/^name:[^\n]*$/m, `name: ${name}`);
-	return rewritten + content.slice(frontmatterEnd);
+	return rewritten + text.slice(frontmatterEnd);
 }
 
 function isSkillDisabled(
@@ -210,9 +225,10 @@ async function syncDir(
 		fs.mkdirSync(path.dirname(target), { recursive: true });
 		// Skills may bundle scripts/; keep them runnable after provisioning.
 		const executable = (fs.statSync(source).mode & 0o111) !== 0;
+		const text = contents ?? fs.readFileSync(source, "utf-8");
 		writeFileIfChanged(
 			target,
-			contents ?? fs.readFileSync(source, "utf-8"),
+			relative.endsWith("SKILL.md") ? toLf(text) : text,
 			executable ? 0o755 : 0o644,
 		);
 	}

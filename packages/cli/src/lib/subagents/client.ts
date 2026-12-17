@@ -1,4 +1,19 @@
 import { CLIError } from "@superset/cli-framework";
+import type { ProviderDescriptor } from "@superset/shared/chat-providers";
+import {
+	AGENT_MODELS_QUERY_MAX,
+	type AgentModelsInput,
+	type AgentModelsQuery,
+	type AgentModelsResult,
+	fetchAgentModels,
+} from "@superset/tools/operations/agents/models";
+import {
+	type AgentProfileConfig,
+	type AgentProfilesResult,
+	fetchAgentProfiles,
+} from "@superset/tools/operations/agents/profiles";
+
+export type { AgentModelsResult, AgentProfilesResult };
 
 export interface SubagentScope {
 	workspaceId: string;
@@ -54,6 +69,8 @@ export interface SubagentStopResult {
 	stopped: boolean;
 }
 
+export type SubagentModelsInput = AgentModelsInput;
+
 export interface SubagentBackend {
 	create(input: SubagentCreateInput): Promise<SubagentCreateResult>;
 	list(input: SubagentScope): Promise<SubagentListItem[]>;
@@ -63,6 +80,8 @@ export interface SubagentBackend {
 		childSessionId: string;
 	}): Promise<SubagentStopResult>;
 	read(input: SubagentReadInput): Promise<unknown>;
+	models?(input: SubagentModelsInput): Promise<AgentModelsResult>;
+	profiles?(): Promise<AgentProfilesResult>;
 }
 
 export interface ScopedSubagentBackend {
@@ -87,6 +106,8 @@ export interface ScopedSubagentBackend {
 		limit?: number;
 		before?: SubagentCursor;
 	}): Promise<unknown>;
+	models(input: { agent: string; query?: string }): Promise<AgentModelsResult>;
+	profiles(): Promise<AgentProfilesResult>;
 }
 
 const UUID_PATTERN =
@@ -234,6 +255,20 @@ export function assertOptionalField(
 	return value;
 }
 
+export function assertModelsQuery(
+	value: string | undefined,
+): string | undefined {
+	if (value === undefined) return undefined;
+	const trimmed = value.trim();
+	if (!trimmed || trimmed.length > AGENT_MODELS_QUERY_MAX) {
+		throw new CLIError(
+			"Invalid query",
+			`Pass a query of at most ${AGENT_MODELS_QUERY_MAX} characters, or omit it`,
+		);
+	}
+	return trimmed;
+}
+
 export function assertChildOfParent(
 	children: readonly SubagentListItem[],
 	scope: SubagentScope,
@@ -254,6 +289,17 @@ export function assertChildOfParent(
 }
 
 type HostSubagentsClient = {
+	agents: { models: { query: AgentModelsQuery } };
+	settings: {
+		agentConfigs: {
+			list: { query: () => Promise<readonly AgentProfileConfig[]> };
+		};
+	};
+	providers: {
+		list: {
+			query: () => Promise<{ providers: readonly ProviderDescriptor[] }>;
+		};
+	};
 	subagents: {
 		create: {
 			mutate: (input: SubagentCreateInput) => Promise<SubagentCreateResult>;
@@ -295,6 +341,13 @@ export function backendFromHostClient(client: unknown): SubagentBackend {
 		send: (input) => callSubagents(() => host.subagents.send.mutate(input)),
 		stop: (input) => callSubagents(() => host.subagents.stop.mutate(input)),
 		read: (input) => callSubagents(() => host.subagents.read.query(input)),
+		models: (input) =>
+			fetchAgentModels((query) => host.agents.models.query(query), input),
+		profiles: () =>
+			fetchAgentProfiles({
+				configs: () => host.settings.agentConfigs.list.query(),
+				providers: () => host.providers.list.query(),
+			}),
 	};
 }
 
@@ -357,6 +410,30 @@ export function createScopedBackend(
 				...(limit !== undefined ? { limit } : {}),
 				...(before ? { before } : {}),
 			});
+		},
+		models: async (input) => {
+			const agent = assertAgent(input.agent);
+			const query = assertModelsQuery(input.query);
+			if (!backend.models) {
+				throw new CLIError(
+					"This host is too old for model lookup: update host-service",
+					"Update host-service or the Paradev desktop app on that host, then retry",
+				);
+			}
+			return backend.models({
+				workspaceId: bound.workspaceId,
+				agent,
+				...(query ? { query } : {}),
+			});
+		},
+		profiles: async () => {
+			if (!backend.profiles) {
+				throw new CLIError(
+					"This host is too old for profile lookup: update host-service",
+					"Update host-service or the Paradev desktop app on that host, then retry",
+				);
+			}
+			return backend.profiles();
 		},
 	};
 }

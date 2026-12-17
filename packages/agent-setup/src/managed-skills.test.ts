@@ -52,7 +52,15 @@ function seedBundledPlugin(): void {
 		path.join(BUNDLED_PLUGIN, ".claude-plugin", "plugin.json"),
 		JSON.stringify({ name: "paradev", version: "0.3.0" }),
 	);
-	for (const name of ["feedback", "10x", "orchestrate"]) {
+	for (const name of [
+		"feedback",
+		"10x",
+		"orchestrate",
+		"agents",
+		"advisor",
+		"committee",
+		"handoff",
+	]) {
 		const dir = path.join(BUNDLED_PLUGIN, "skills", name);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(path.join(dir, "SKILL.md"), skillMd(name));
@@ -175,7 +183,15 @@ describe("createManagedSkills", () => {
 				),
 			).name,
 		).toBe("paradev");
-		for (const name of ["feedback", "10x", "orchestrate"]) {
+		for (const name of [
+			"feedback",
+			"10x",
+			"orchestrate",
+			"agents",
+			"advisor",
+			"committee",
+			"handoff",
+		]) {
 			expect(
 				readFileSync(
 					path.join(claudePlugin, "skills", name, "SKILL.md"),
@@ -206,6 +222,10 @@ describe("createManagedSkills", () => {
 			"paradev-feedback",
 			"paradev-10x",
 			"paradev-orchestrate",
+			"paradev-agents",
+			"paradev-advisor",
+			"paradev-committee",
+			"paradev-handoff",
 		]) {
 			const content = readFileSync(
 				path.join(agentsSkills, dirName, "SKILL.md"),
@@ -221,15 +241,76 @@ describe("createManagedSkills", () => {
 		).toBe(true);
 	});
 
-	it("provisions in-app commands for feedback and 10x only", async () => {
+	it("normalizes a CRLF source skill on every surface", async () => {
+		writeFileSync(
+			path.join(BUNDLED_PLUGIN, "skills", "advisor", "SKILL.md"),
+			skillMd("advisor").split("\n").join("\r\n"),
+		);
+
 		await run();
 
-		for (const file of ["feedback.md", "10x.md"]) {
+		const agentsCopy = readFileSync(
+			path.join(agentsSkills, "paradev-advisor", "SKILL.md"),
+			"utf-8",
+		);
+		expect(agentsCopy.startsWith("---\n")).toBe(true);
+		expect(agentsCopy).toContain("name: paradev-advisor");
+		expect(agentsCopy).not.toContain("\r");
+		const agentsLines = agentsCopy.split("\n");
+		expect(agentsLines[agentsLines.indexOf("---", 1) + 1]).toBe(
+			PARADEV_MANAGED_SKILL_MARKER,
+		);
+		const commandCopy = readFileSync(
+			path.join(commandsDir, "advisor.md"),
+			"utf-8",
+		);
+		const commandLines = commandCopy.split("\n");
+		expect(commandLines[commandLines.indexOf("---", 1) + 1]).toBe(
+			MANAGED_SKILL_MARKER,
+		);
+		expect(commandCopy).not.toContain("\r");
+		const claudeCopy = readFileSync(
+			path.join(claudePlugin, "skills", "advisor", "SKILL.md"),
+			"utf-8",
+		);
+		expect(claudeCopy.startsWith("---\n")).toBe(true);
+		expect(claudeCopy).toContain("name: advisor");
+		expect(claudeCopy).not.toContain("\r");
+	});
+
+	it("provisions in-app commands for the curated menu only", async () => {
+		await run();
+
+		for (const file of [
+			"feedback.md",
+			"10x.md",
+			"advisor.md",
+			"committee.md",
+			"handoff.md",
+		]) {
 			expect(readFileSync(path.join(commandsDir, file), "utf-8")).toContain(
 				MANAGED_SKILL_MARKER,
 			);
 		}
 		expect(existsSync(path.join(commandsDir, "orchestrate.md"))).toBe(false);
+		expect(existsSync(path.join(commandsDir, "agents.md"))).toBe(false);
+	});
+
+	it("withholds a disabled menu skill from every surface", async () => {
+		await run();
+		expect(existsSync(path.join(agentsSkills, "paradev-advisor"))).toBe(true);
+
+		await run(["paradev/advisor"]);
+
+		expect(existsSync(path.join(agentsSkills, "paradev-advisor"))).toBe(false);
+		expect(existsSync(path.join(commandsDir, "advisor.md"))).toBe(false);
+		expect(existsSync(path.join(claudePlugin, "skills", "advisor"))).toBe(
+			false,
+		);
+		expect(existsSync(path.join(agentsSkills, "paradev-committee"))).toBe(true);
+		expect(
+			readFileSync(path.join(commandsDir, "committee.md"), "utf-8"),
+		).toContain(MANAGED_SKILL_MARKER);
 	});
 
 	it("never touches a user-owned plugin dir or files without markers", async () => {

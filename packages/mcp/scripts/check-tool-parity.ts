@@ -50,6 +50,7 @@ const CLI_ONLY = new Set([
 	"integrations github disconnect",
 	"integrations github status",
 	"mcp call-tool",
+	"mcp serve",
 	"mcp tools",
 	"notifications show",
 	"organization list",
@@ -88,6 +89,27 @@ const CLI_ONLY = new Set([
 	"ports list",
 	"ports port",
 	"projects setup",
+	"providers catalog",
+	"providers disable",
+	"providers enable",
+	"providers gc",
+	"providers inspect",
+	"providers install",
+	"providers keygen",
+	"providers list",
+	"providers pack",
+	"providers remove",
+	"providers rollback",
+	"providers sign",
+	"providers stage",
+	"providers stage-catalog",
+	"providers stage-pack",
+	"providers trust add",
+	"providers trust list",
+	"providers trust remove",
+	"providers trust revoke-digest",
+	"providers update",
+	"providers verify",
 	"schema",
 	"scripts add",
 	"scripts delete",
@@ -109,10 +131,24 @@ const CLI_ONLY = new Set([
 	"start",
 	"status",
 	"stop",
+	"subagents serve",
 	"terminals attach",
 	"update",
 	"worktrees list",
 	"worktrees open",
+]);
+
+/**
+ * Linked-child actions served only by the parent-bound scoped MCP server in
+ * `packages/cli/src/lib/subagents/serve.ts`, never by the general server.
+ * Their CLI twins take an explicit parent, so they stay out of `OPERATIONS`.
+ */
+const SCOPED_ONLY = new Set([
+	"subagents create",
+	"subagents list",
+	"subagents read",
+	"subagents send",
+	"subagents stop",
 ]);
 
 const OPERATION_IMPORT =
@@ -142,7 +178,9 @@ async function locateOperations(): Promise<
 		for (const [exportName, value] of Object.entries(exports)) {
 			if (known.has(value) && !located.has(value as AnyOperation)) {
 				located.set(value as AnyOperation, {
-					module: relative(OPERATIONS_DIR, file).replace(/\.ts$/, ""),
+					module: relative(OPERATIONS_DIR, file)
+						.replace(/\\/g, "/")
+						.replace(/\.ts$/, ""),
 					exportName,
 				});
 			}
@@ -242,7 +280,8 @@ for (const operation of OPERATIONS) {
 const sharedPaths = new Set(paths);
 for (const path of commands.keys()) {
 	const shared = sharedPaths.has(path);
-	if (!shared && !CLI_ONLY.has(path)) {
+	const scoped = SCOPED_ONLY.has(path);
+	if (!shared && !scoped && !CLI_ONLY.has(path)) {
 		failures.push(
 			`CLI command "${path}" has no MCP tool. Move its logic into an operation in packages/tools/src/operations so MCP gets it too, or add "${path}" to CLI_ONLY in packages/mcp/scripts/check-tool-parity.ts if agents must not call it.`,
 		);
@@ -252,11 +291,28 @@ for (const path of commands.keys()) {
 			`CLI command "${path}" runs a shared operation: remove it from CLI_ONLY.`,
 		);
 	}
+	if (shared && scoped) {
+		failures.push(
+			`CLI command "${path}" runs a shared operation: remove it from SCOPED_ONLY.`,
+		);
+	}
+	if (scoped && CLI_ONLY.has(path)) {
+		failures.push(
+			`CLI command "${path}" is in both CLI_ONLY and SCOPED_ONLY: keep one classification.`,
+		);
+	}
 }
 for (const path of CLI_ONLY) {
 	if (!commands.has(path)) {
 		failures.push(
 			`CLI_ONLY lists "${path}", but packages/cli/src/commands has no such command: remove it.`,
+		);
+	}
+}
+for (const path of SCOPED_ONLY) {
+	if (!commands.has(path)) {
+		failures.push(
+			`SCOPED_ONLY lists "${path}", but packages/cli/src/commands has no such command: remove it.`,
 		);
 	}
 }
@@ -286,5 +342,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-	`CLI and MCP agree: ${OPERATIONS.length} shared operations, ${CLI_ONLY.size} CLI-only commands.`,
+	`CLI and MCP agree: ${OPERATIONS.length} shared operations, ${CLI_ONLY.size} CLI-only commands, ${SCOPED_ONLY.size} scoped-only commands.`,
 );

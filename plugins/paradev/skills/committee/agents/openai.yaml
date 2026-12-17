@@ -1,0 +1,4 @@
+interface:
+  display_name: "Paradev Committee"
+  short_description: "Get two independent reviewers to analyze a hard problem"
+  default_prompt: "Use $paradev-committee to have two independent reviewers analyze this problem and compare their findings."

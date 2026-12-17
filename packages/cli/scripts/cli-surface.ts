@@ -60,6 +60,10 @@ export interface CliSurface {
 	commands: Record<string, SurfaceCommand>;
 }
 
+export function commandPathFromFile(file: string): string[] {
+	return file.split(/[\\/]/).slice(0, -1);
+}
+
 async function loadTree(): Promise<{
 	commands: CliCommand[];
 	groups: CliGroup[];
@@ -68,11 +72,9 @@ async function loadTree(): Promise<{
 		Array.from(
 			new Glob(pattern).scanSync({ cwd: COMMANDS_DIR, onlyFiles: true }),
 		).sort();
-	const pathOf = (file: string) => file.split("/").slice(0, -1);
-
 	const commands = await Promise.all(
 		scan("**/command.ts").map(async (file) => ({
-			path: pathOf(file),
+			path: commandPathFromFile(file),
 			command: (
 				(await import(`${COMMANDS_DIR}/${file}`)) as {
 					default: CliCommand["command"];
@@ -82,7 +84,7 @@ async function loadTree(): Promise<{
 	);
 	const groups = await Promise.all(
 		scan("**/meta.ts").map(async (file) => ({
-			path: pathOf(file),
+			path: commandPathFromFile(file),
 			...(
 				(await import(`${COMMANDS_DIR}/${file}`)) as {
 					default: Omit<CliGroup, "path">;
@@ -202,10 +204,18 @@ export function writeFormattedJson(path: string, value: unknown): void {
 	const draft = join(dirname(path), `.${basename(path, ".json")}.draft.json`);
 	try {
 		writeFileSync(draft, `${JSON.stringify(value, null, "\t")}\n`);
-		const biome = Bun.spawnSync(["bunx", "biome", "format", "--write", draft], {
-			cwd: REPO_ROOT,
-			stdout: "ignore",
-		});
+		const biome = Bun.spawnSync(
+			[
+				process.execPath,
+				"x",
+				"--no-install",
+				"biome",
+				"format",
+				"--write",
+				draft,
+			],
+			{ cwd: REPO_ROOT, stdout: "ignore" },
+		);
 		if (biome.exitCode !== 0) {
 			throw new Error(`biome format failed: ${biome.stderr.toString()}`);
 		}
