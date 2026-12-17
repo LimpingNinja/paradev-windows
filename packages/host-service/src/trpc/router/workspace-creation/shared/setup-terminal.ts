@@ -6,12 +6,12 @@ import {
 	loadProjectConfig,
 } from "../../../../runtime/setup/config";
 import { trackConfigResolved } from "../../../../runtime/setup/track-config-resolved";
+import { createTerminalSessionInternal } from "../../../../terminal/terminal";
 import {
 	getTerminalBaseEnv,
 	resolveLaunchShell,
 	waitForTerminalBaseEnv,
 } from "../../../../terminal/env";
-import { createTerminalSessionInternal } from "../../../../terminal/terminal";
 import type { HostServiceContext } from "../../../../types";
 import type { TerminalDescriptor } from "./types";
 
@@ -92,6 +92,7 @@ export async function startSetupTerminalIfPresent(
 	if (!resolved) {
 		return { terminal: null, warning: null, chained: false };
 	}
+	const initialCommand = resolved.initialCommand;
 
 	const terminalId = crypto.randomUUID();
 	const result = await createTerminalSessionInternal({
@@ -99,7 +100,7 @@ export async function startSetupTerminalIfPresent(
 		workspaceId: args.workspaceId,
 		db: args.ctx.db,
 		eventBus: args.ctx.eventBus,
-		initialCommand: resolved.initialCommand,
+		initialCommand,
 		...(resolved.cwd && { cwd: resolved.cwd }),
 	});
 	if ("error" in result) {

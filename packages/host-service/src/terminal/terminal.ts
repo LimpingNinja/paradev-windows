@@ -83,11 +83,6 @@ import {
 	TerminalLifecycleOperations,
 	terminalLifecycleState,
 } from "./lifecycle/lifecycle.ts";
-import {
-	buildPowerShellLaunchScript,
-	parsePosixLaunch,
-	powerShellRunScriptLine,
-} from "./powershell-launch.ts";
 import { repaintNudgeIntermediateSize } from "./repaint-nudge.ts";
 import { listTerminalResourceSessions } from "./resource-sessions.ts";
 import {
@@ -103,6 +98,11 @@ import {
 import { reconstructTerminalTranscript } from "./terminal-transcript.ts";
 import { getNativeWindowsShell } from "./user-shell.ts";
 import { toWsCloseReason } from "./ws-close-reason.ts";
+import {
+	buildPowerShellLaunchScript,
+	parsePosixLaunch,
+	powerShellRunScriptLine,
+} from "./powershell-launch.ts";
 
 /**
  * Thin adapter exposing approximately the IPty surface that the rest of
