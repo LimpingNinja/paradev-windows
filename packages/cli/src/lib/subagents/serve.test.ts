@@ -4,7 +4,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { SubagentBackend } from "./client";
-import { runSubagentsServe, SUBAGENT_TOOLS } from "./serve";
+import {
+	runSubagentsServe,
+	SUBAGENT_INSTRUCTIONS,
+	SUBAGENT_TOOLS,
+} from "./serve";
 
 const WORKSPACE_ID = "00000000-0000-4000-8000-000000000001";
 const PARENT_ID = "parent-session-1";
@@ -16,6 +20,7 @@ const SEND_COMMAND_ID = "33333333-3333-4333-8333-333333333333";
 type FakeOptions = {
 	children?: Array<Record<string, unknown>>;
 	listError?: Error;
+	noDiscovery?: boolean;
 };
 
 function fakeBackend(calls: Array<[string, unknown]>, opts: FakeOptions = {}) {
@@ -56,6 +61,37 @@ function fakeBackend(calls: Array<[string, unknown]>, opts: FakeOptions = {}) {
 			return { ok: true, envelopes: [] };
 		},
 	};
+	if (!opts.noDiscovery) {
+		backend.models = async (input) => {
+			calls.push(["models", input]);
+			return {
+				agent: input.agent,
+				surface: "chat",
+				availability: "unknown",
+				models: [
+					{
+						id: "model-a",
+						label: "Model A",
+						efforts: [{ id: "high", label: "High" }],
+					},
+				],
+			};
+		};
+		backend.profiles = async () => {
+			calls.push(["profiles", {}]);
+			return {
+				items: [
+					{
+						agent: "11111111-1111-4111-8111-111111111111",
+						label: "Agent A",
+						presetId: "preset-a",
+						isDefault: true,
+						surfaces: ["chat"],
+					},
+				],
+			};
+		};
+	}
 	return backend;
 }
 
@@ -90,7 +126,28 @@ describe("scoped subagents MCP server", () => {
 			"subagents_send",
 			"subagents_stop",
 			"subagents_read",
+			"subagents_profiles",
+			"subagents_models",
 		]);
+		const profiles = SUBAGENT_TOOLS.find(
+			(tool) => tool.name === "subagents_profiles",
+		);
+		expect(Object.keys(profiles?.inputSchema.properties ?? {})).toEqual([]);
+		const models = SUBAGENT_TOOLS.find(
+			(tool) => tool.name === "subagents_models",
+		);
+		expect(Object.keys(models?.inputSchema.properties ?? {})).toEqual([
+			"agent",
+			"query",
+		]);
+	});
+
+	test("instructions steer to direct create, one lookup and no polling", () => {
+		expect(SUBAGENT_INSTRUCTIONS).toContain("subagents_create directly");
+		expect(SUBAGENT_INSTRUCTIONS).toContain("subagents_profiles");
+		expect(SUBAGENT_INSTRUCTIONS).toContain("subagents_models once");
+		expect(SUBAGENT_INSTRUCTIONS).toContain("do not poll");
+		expect(SUBAGENT_INSTRUCTIONS).toContain("Never silently switch");
 	});
 
 	test("every tool call is bound to the launch scope", async () => {
@@ -104,7 +161,10 @@ describe("scoped subagents MCP server", () => {
 				"subagents_send",
 				"subagents_stop",
 				"subagents_read",
+				"subagents_profiles",
+				"subagents_models",
 			]);
+			expect(client.getInstructions()).toBe(SUBAGENT_INSTRUCTIONS);
 
 			const created = await client.callTool({
 				name: "subagents_create",
@@ -436,6 +496,119 @@ describe("scoped subagents MCP server", () => {
 				transport: InMemoryTransport.createLinkedPair()[1],
 			}),
 		).rejects.toThrow(/Invalid --workspace/);
+	});
+
+	test("discovery tools use the bound scope and only look up", async () => {
+		const calls: Array<[string, unknown]> = [];
+		const { client, serving } = await connectClient(calls);
+		try {
+			const profiles = await client.callTool({
+				name: "subagents_profiles",
+				arguments: {},
+			});
+			expect(profiles.isError).not.toBe(true);
+			expect(profiles.structuredContent).toEqual({
+				items: [
+					{
+						agent: "11111111-1111-4111-8111-111111111111",
+						label: "Agent A",
+						presetId: "preset-a",
+						isDefault: true,
+						surfaces: ["chat"],
+					},
+				],
+			});
+			const models = await client.callTool({
+				name: "subagents_models",
+				arguments: { agent: "preset-a", query: "model" },
+			});
+			expect(models.isError).not.toBe(true);
+			expect(models.structuredContent).toEqual({
+				agent: "preset-a",
+				surface: "chat",
+				availability: "unknown",
+				models: [
+					{
+						id: "model-a",
+						label: "Model A",
+						efforts: [{ id: "high", label: "High" }],
+					},
+				],
+			});
+		} finally {
+			await client.close();
+		}
+		await serving;
+		expect(calls).toEqual([
+			["profiles", {}],
+			[
+				"models",
+				{ workspaceId: WORKSPACE_ID, agent: "preset-a", query: "model" },
+			],
+		]);
+	});
+
+	test("discovery tools refuse routing fields before any host call", async () => {
+		const calls: Array<[string, unknown]> = [];
+		const { client, serving } = await connectClient(calls);
+		try {
+			for (const call of [
+				{
+					name: "subagents_profiles",
+					arguments: { workspaceId: WORKSPACE_ID },
+				},
+				{ name: "subagents_profiles", arguments: { surface: "chat" } },
+				{
+					name: "subagents_models",
+					arguments: { agent: "preset-a", hostId: "other-host" },
+				},
+				{
+					name: "subagents_models",
+					arguments: { agent: "preset-a", surface: "terminal" },
+				},
+				{ name: "subagents_models", arguments: { agent: " " } },
+				{
+					name: "subagents_models",
+					arguments: { agent: "preset-a", query: "x".repeat(101) },
+				},
+			]) {
+				const result = await client.callTool(call);
+				expect(result.isError).toBe(true);
+			}
+		} finally {
+			await client.close();
+		}
+		await serving;
+		expect(calls).toEqual([]);
+	});
+
+	test("discovery tools report an old host without lookup support", async () => {
+		const calls: Array<[string, unknown]> = [];
+		const { client, serving } = await connectClient(calls, {
+			noDiscovery: true,
+		});
+		try {
+			const profiles = await client.callTool({
+				name: "subagents_profiles",
+				arguments: {},
+			});
+			expect(profiles.isError).toBe(true);
+			expect(JSON.stringify(profiles.content)).toContain(
+				"too old for profile lookup",
+			);
+			const models = await client.callTool({
+				name: "subagents_models",
+				arguments: { agent: "preset-a" },
+			});
+			expect(models.isError).toBe(true);
+			expect(JSON.stringify(models.content)).toContain(
+				"too old for model lookup",
+			);
+		} finally {
+			await client.close();
+		}
+		await serving;
+		expect(calls).toEqual([]);
 	});
 
 	test("closes when the parent ends stdin", async () => {

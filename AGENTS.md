@@ -114,11 +114,20 @@ Details: `docs/plugins.md`.
 
 ## Orchestrating agents and workspaces
 
-When work wants a fresh isolated environment, a parallel agent, or a long-running job, reach for the
-`paradev` CLI instead of hand-rolling git worktrees or doing it all serially in this one. It's
-already on `PATH` in Paradev terminals, and we dogfood it. `superset` is an alias for the same
-binary and must keep working; write `paradev` in help text and docs here. Code that runs the CLI
-on another machine or from a released build's files still calls `superset`.
+In a chat session that has the bound `subagents_*` tools, delegate with them directly in the
+current workspace. Known target and exact options take one `subagents_create` call. Use a scoped
+profile or model lookup only when the server offers it and the target is still unclear, and reuse
+a confirmed answer. A pure lookup never starts a child. Run no auth, help, schema, or list setup
+first, and create no workspace, terminal, or standalone session as a substitute. When the tools
+are absent or an exact requested choice cannot be confirmed, say what is missing and stop.
+
+The CLI below serves a person or script with explicit targets, plus work the user explicitly
+asked to run as a terminal, a standalone session, or an isolated workspace. When work wants a
+fresh isolated environment, a parallel agent, or a long-running job on that CLI path, reach for
+the `paradev` CLI instead of hand-rolling git worktrees or doing it all serially in this one.
+It's already on `PATH` in Paradev terminals, and we dogfood it. `superset` is an alias for the
+same binary and must keep working; write `paradev` in help text and docs here. Code that runs
+the CLI on another machine or from a released build's files still calls `superset`.
 
 Replace the capitalized placeholders before running these:
 
@@ -137,9 +146,12 @@ Prefer the same project as the current workspace unless stated otherwise: anothe
 project-less `--session` only when the user says so. `paradev ws get --local --json | jq -r .projectId`
 gives the id, and `ws create --local` defaults to it when `--project` is omitted.
 
-Those agents run in terminals. A user who asks for a new *session* or a *chat* means a chat agent
-session, which is a different namespace: use `paradev sessions`, not `agents create` or
-`terminals`. `terminals read` cannot read a chat session; prompt one with `sessions send`.
+`paradev agents create` and `ws create --agent` can launch a chat or a terminal, depending on
+the user's settings and the agent's capabilities. Check the returned `kind`. For a chat, pass
+`sessionId` as `--session` to `sessions read` or `sessions send`. For a terminal, pass it as
+`--terminal` to `terminals read` or `terminals send`. Use `paradev sessions create` for an
+explicitly requested standalone *session* or *chat*. Follow up with a linked child through
+`subagents_send` using its `childSessionId`.
 
 ```bash
 paradev sessions create --local --workspace WORKSPACE_ID --agent claude --prompt "..."

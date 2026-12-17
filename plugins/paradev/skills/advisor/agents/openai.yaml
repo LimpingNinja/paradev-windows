@@ -1,0 +1,4 @@
+interface:
+  display_name: "Paradev Advisor"
+  short_description: "Get a second opinion from one independent agent"
+  default_prompt: "Use $paradev-advisor to get a second opinion on this without handing over the work."

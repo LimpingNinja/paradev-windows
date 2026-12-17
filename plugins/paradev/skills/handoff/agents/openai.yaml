@@ -1,0 +1,4 @@
+interface:
+  display_name: "Paradev Handoff"
+  short_description: "Hand the current task to another agent with full context"
+  default_prompt: "Use $paradev-handoff to hand this task to another agent with full context."

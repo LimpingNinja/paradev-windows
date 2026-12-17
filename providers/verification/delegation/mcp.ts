@@ -43,11 +43,16 @@ export async function connect(backend: SubagentBackend, scope: SubagentScope) {
 		clientInfo: { name: "fixture", version: "1" },
 	});
 	assert.equal(init.serverInfo.name, "paradev-subagents");
+	assert.match(init.instructions, /subagents_profiles/);
+	assert.match(init.instructions, /subagents_models/);
+	assert.match(init.instructions, /do not poll/i);
 	input.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
 	const { tools } = await request("tools/list", {});
 	assert.deepEqual(tools.map((tool: { name: string }) => tool.name).sort(), [
 		"subagents_create",
 		"subagents_list",
+		"subagents_models",
+		"subagents_profiles",
 		"subagents_read",
 		"subagents_send",
 		"subagents_stop",

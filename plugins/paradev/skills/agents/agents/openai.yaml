@@ -1,0 +1,4 @@
+interface:
+  display_name: "Paradev Agents"
+  short_description: "Choose a chat agent, model, effort, and mode for delegated work"
+  default_prompt: "Use $paradev-agents to choose the exact agent, model, effort, and mode for this delegated work."

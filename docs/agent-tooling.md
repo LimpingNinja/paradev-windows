@@ -304,15 +304,38 @@ MCP server. The command is hidden because a person does not type it:
 superset subagents serve --workspace WORKSPACE_ID --parent PARENT_SESSION_ID
 ```
 
-The host passes the workspace and the parent with those flags at launch.
-That launch is the trusted scope. The five tools, `subagents_create`,
-`subagents_list`, `subagents_send`, `subagents_stop` and `subagents_read`,
-take no workspace or parent argument. A tool call cannot move to another
-workspace or parent, and the server ignores such fields if a caller sends
-them. Keep that rule when you author a new caller: never build a tool that
-accepts a workspace or parent from the model and forwards it. Bind the
-scope where the host starts the process, and let each tool name only its
-own work, such as the agent, the prompt, or the child session id.
+The host binds one parent and workspace at launch. All seven scoped tools
+use that binding. The five linked actions are `subagents_create`,
+`subagents_list`, `subagents_send`, `subagents_stop` and `subagents_read`.
+They ignore caller-supplied routing fields. The two discovery tools reject
+unexpected fields. Never forward a model-supplied workspace, parent or host ID.
+
+For linked work, call `subagents_create` directly with a known agent and
+any requested options. Omit unspecified options. Reuse confirmed answers
+on resume. Skip auth, help, schema and list setup.
+
+- If the configuration is unclear, call `subagents_profiles({})` once.
+  Select a redacted chat configuration from `items` and pass its `agent`
+  UUID. The host resolves a preset ID to its first configured row, even
+  when that row is terminal-only. In that case none of the chat choices
+  for the preset has `isDefault: true`.
+- If a named model or effort still needs an ID, call `subagents_models({agent})`
+  once for that agent. Add `query` to filter model IDs and labels. Use
+  exact IDs and keep each effort with its model. Check `availability`.
+  A `reported` catalog comes from the host. An `unknown` catalog contains
+  unverified suggestions. Defaults describe the full catalog.
+
+A lookup alone starts no child. If a required tool or exact choice is
+unavailable, explain what is missing and stop. A standalone session,
+terminal or new workspace requires an explicit request.
+
+People and scripts can run the same lookups against a local host.
+Replace the placeholders and omit `--query` for the full catalog.
+
+```sh
+paradev agents profiles --local --json
+paradev agents models --local --workspace WORKSPACE_ID --agent AGENT_ID --query "MODEL_NAME" --json
+```
 
 Authoring rules for callers and orchestrators:
 
