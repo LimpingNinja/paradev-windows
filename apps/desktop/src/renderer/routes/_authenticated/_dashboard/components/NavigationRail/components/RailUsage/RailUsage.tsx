@@ -1,7 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useHostPdevUsage } from "renderer/hooks/host-service/useHostAgentRouter";
 import { useIsAgentPresetEnabled } from "renderer/hooks/useIsAgentPresetEnabled";
-import { isManagedAgent } from "renderer/routes/_authenticated/components/AgentAccounts/utils/visibleQuotaAgents";
 import { useAgentAccounts } from "renderer/routes/_authenticated/hooks/useAgentAccounts";
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider/LocalHostServiceProvider";
 import { useSettings } from "renderer/stores/settings";
@@ -36,14 +35,14 @@ export function RailUsage() {
 		<RailUsageRing
 			key={`${entry.account.agent}:${entry.account.accountKey}`}
 			entry={entry}
-			onOpen={() => {
-				const { agent, accountKey } = entry.account;
-				if (agent === "pdev")
-					return navigate({ to: "/settings/usage", search: {} });
-				return isManagedAgent(agent)
-					? navigate({ to: "/settings/agents", search: { accountKey } })
-					: navigate({ to: "/settings/usage", search: { agent, accountKey } });
-			}}
+			onOpen={(accountKey) =>
+				entry.account.agent === "pdev"
+					? navigate({ to: "/settings/usage", search: {} })
+					: navigate({
+							to: "/settings/agents",
+							search: accountKey ? { accountKey } : {},
+						})
+			}
 		/>
 	));
 }

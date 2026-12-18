@@ -1,9 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { isCloudAgentId } from "@superset/shared/cloud-agent-launch";
-import { FEATURE_FLAGS } from "@superset/shared/constants";
 import { Button } from "@superset/ui/button";
 import { Plus } from "lucide-react";
-import { useFeatureFlagEnabled } from "posthog-js/react";
 import { Fragment, useState } from "react";
 import {
 	type AddAccountMethod,
@@ -15,20 +13,22 @@ import { useRestartRunningAgents } from "renderer/routes/_authenticated/componen
 import { useSetAccountOrder } from "renderer/routes/_authenticated/components/AgentAccounts/hooks/useSetAccountOrder";
 import {
 	type AccountAgent,
+	isManagedAgent,
 	MANAGED_AGENTS,
 } from "renderer/routes/_authenticated/components/AgentAccounts/utils/visibleQuotaAgents";
 import { useAgentAccounts } from "renderer/routes/_authenticated/hooks/useAgentAccounts";
 import { useLocalHostService } from "renderer/routes/_authenticated/providers/LocalHostServiceProvider";
 import type { AgentAccount } from "renderer/routes/_authenticated/utils/agentAccounts";
+import { useUsageEmails } from "../../hooks/useUsageEmails";
+import { AccountsToolbar } from "../AccountsToolbar";
 import { AgentInstallRow } from "./components/AgentInstallRow";
+import { UsageRingsToggle } from "./components/UsageRingsToggle";
 
 export function AgentsSettingsPage({
 	focusedAccountKey,
 }: {
 	focusedAccountKey?: string;
 }) {
-	const cloudEnabled =
-		useFeatureFlagEnabled(FEATURE_FLAGS.CLOUD_WORKSPACES) === true;
 	const [addOpen, setAddOpen] = useState(false);
 	const [resume, setResume] = useState<{
 		agent: AccountAgent;
@@ -42,15 +42,24 @@ export function AgentsSettingsPage({
 	const providers = [
 		{ agent: "claude" as const, ...claude },
 		{ agent: "codex" as const, ...codex },
-		...(cloudEnabled && isCloudAgentId("agy")
-			? [{ agent: "agy" as const, ...agy }]
-			: []),
+		...(isCloudAgentId("agy") ? [{ agent: "agy" as const, ...agy }] : []),
 	];
-	const { orderedAccounts } = useAgentAccounts(activeHostUrl);
+	const {
+		orderedAccounts,
+		accounts: hostAccounts,
+		quotaQuery,
+		routerQuery,
+		refresh,
+		isRefreshing,
+	} = useAgentAccounts(activeHostUrl);
+	const { hideEmails } = useUsageEmails();
 	const { setOrder } = useSetAccountOrder(activeHostUrl, restartRunning.offer);
 	const providerOf = (account: AgentAccount) =>
 		providers.find((provider) => provider.agent === account.agent);
 	const accounts = orderedAccounts.filter(providerOf);
+	const otherLogins = hostAccounts.filter(
+		(account) => !isManagedAgent(account.agent),
+	);
 
 	return (
 		<div className="mx-auto w-full max-w-4xl space-y-8 p-6">
@@ -85,24 +94,40 @@ export function AgentsSettingsPage({
 						<Trans>Can't load your Paradev accounts right now.</Trans>
 					</p>
 				)}
-				{accounts.length === 0 && claude.addDisabled ? (
+				{accounts.length + otherLogins.length === 0 && claude.addDisabled ? (
 					<p className="text-xs text-muted-foreground">
 						<Trans>The host service on this computer is not running.</Trans>
 					</p>
 				) : (
 					<AccountsTable
 						accounts={accounts}
-						isPending={accounts.length === 0 && claude.isPending}
+						unorderedAccounts={otherLogins}
+						isPending={
+							accounts.length + otherLogins.length === 0 && claude.isPending
+						}
 						showLocalTag
+						hideEmails={hideEmails}
 						focusedAccountKey={focusedAccountKey}
 						actionsFor={(account) => providerOf(account)?.actionsFor(account)}
 						onReorder={setOrder}
+						toolbar={
+							<AccountsToolbar
+								isBusy={quotaQuery.isFetching || isRefreshing}
+								onRefresh={refresh}
+							/>
+						}
 						runningAgents={{
 							count: restartRunning.countOf(MANAGED_AGENTS),
 							onRestart: () => restartRunning.ask(MANAGED_AGENTS),
 						}}
 					/>
 				)}
+				<UsageRingsToggle
+					accounts={hostAccounts}
+					hostUrl={activeHostUrl}
+					loading={quotaQuery.isLoading || routerQuery.isLoading}
+					hideEmails={hideEmails}
+				/>
 				{restartRunning.dialog}
 				{providers.map((provider) => (
 					<Fragment key={provider.agent}>{provider.dialogs}</Fragment>

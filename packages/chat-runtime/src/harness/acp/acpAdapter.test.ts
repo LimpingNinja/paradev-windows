@@ -49,11 +49,14 @@ class FakeAcpAgent {
 	newSessionModes: Record<string, unknown> | null = null;
 	/** Refuse session/new with this message. */
 	newSessionError: string | null = null;
+	forkError: string | null = null;
 	/** Reported while a session loads, as an agent restoring its saved options does. */
 	loadConfigOptions: Array<Record<string, unknown>> | null = null;
 	/** Hold mode and option answers until `releaseSelections`. */
 	holdSelections = false;
 	rejectSelections = false;
+	selectionReply: { configOptions: Array<Record<string, unknown>> } | null =
+		null;
 	/** Reject session/set_mode for these modes only. */
 	rejectModes = new Set<string>();
 	/** Report each set_mode as config_option_update before answering, as claude-agent-acp does. */
@@ -402,8 +405,14 @@ class FakeAcpAgent {
 				} else if (this.holdSelections) {
 					this.heldSelections.push(frame.id as number);
 				} else {
-					this.respond(frame.id as number, null);
+					this.respond(frame.id as number, this.selectionReply);
 				}
+			} else if (frame.method === "session/fork" && this.forkError) {
+				this.deliver({
+					jsonrpc: "2.0",
+					id: frame.id,
+					error: { code: -32602, message: this.forkError },
+				});
 			} else if (frame.method === "session/fork") {
 				this.respond(frame.id as number, { sessionId: "sess-forked" });
 			} else if (resumes && this.loadErrorFor(frame)) {
@@ -591,6 +600,8 @@ function startAdapter(
 	adapterOptions: Pick<
 		AcpAdapterOptions,
 		| "defaultModeId"
+		| "defaultModelId"
+		| "defaultEffortId"
 		| "failureReply"
 		| "replanFromModeId"
 		| "requestTimeoutMs"
@@ -1874,7 +1885,7 @@ describe("AcpAdapter", () => {
 		}
 	});
 
-	it("forks when the agent says it can, and declines when it does not", async () => {
+	it("starts a fork by copying the session in its own process, then opening the copy", async () => {
 		const forking = new FakeAcpAgent();
 		const adapter = new AcpAdapter({
 			command: "fake",
@@ -1882,9 +1893,30 @@ describe("AcpAdapter", () => {
 			now: () => 1,
 			mintId: () => "x",
 		});
-		void collect(adapter.start({ cwd: "/work" }), []);
+		const events: AdapterEvent[] = [];
+		void collect(
+			adapter.start({
+				cwd: "/work",
+				fork: { harnessSessionId: "sess-source" },
+			}),
+			events,
+		);
 		await flush(40);
-		expect(await adapter.fork()).toBe("sess-forked");
+		expect(adapter.canFork()).toBe(true);
+		const methods = forking.sent.map((f) => f.method);
+		expect(methods).not.toContain("session/new");
+		const forkFrame = forking.sent.find((f) => f.method === "session/fork");
+		expect(forkFrame?.params).toMatchObject({ sessionId: "sess-source" });
+		const opened = forking.sent.find(
+			(f) => f.method === "session/load" || f.method === "session/resume",
+		);
+		expect(opened?.params).toMatchObject({ sessionId: "sess-forked" });
+		expect(methods.indexOf(opened?.method ?? "")).toBeGreaterThan(
+			methods.indexOf("session/fork"),
+		);
+		expect(sessionsOf(events).at(-1)).toMatchObject({
+			harnessSessionId: "sess-forked",
+		});
 		await adapter.dispose();
 
 		// An agent that advertises no fork capability is never asked.
@@ -1896,46 +1928,21 @@ describe("AcpAdapter", () => {
 			now: () => 1,
 			mintId: () => "x",
 		});
-		void collect(second.start({ cwd: "/work" }), []);
+		const secondEvents: AdapterEvent[] = [];
+		void collect(
+			second.start({ cwd: "/work", fork: { harnessSessionId: "sess-source" } }),
+			secondEvents,
+		);
 		await flush(40);
-		expect(await second.fork()).toBeNull();
+		expect(second.canFork()).toBe(false);
 		expect(plain.sent.map((f) => f.method)).not.toContain("session/fork");
+		expect(sessionsOf(secondEvents).map((session) => session.status)).toContain(
+			"dead",
+		);
 		await second.dispose();
 	});
 
-	it("forks at a message only for an agent known to honour the cut, and resumes it quietly", async () => {
-		const cutting = new FakeAcpAgent();
-		const adapter = new AcpAdapter({
-			command: "fake",
-			createTransport: (_opts, handlers) => cutting.transport(handlers),
-			now: () => 1,
-			mintId: () => "x",
-			forkAtMessage: true,
-		});
-		void collect(adapter.start({ cwd: "/work" }), []);
-		await flush(40);
-		expect(await adapter.fork({ upToMessageId: "msg_1" })).toBe("sess-forked");
-		const forkFrame = cutting.sent.find((f) => f.method === "session/fork");
-		expect(
-			(forkFrame?.params as { _meta?: unknown } | undefined)?._meta,
-		).toEqual({
-			jetbrains: { air: { fork: { version: 1, messageId: "msg_1" } } },
-		});
-		await adapter.dispose();
-
-		const ignoring = new FakeAcpAgent();
-		const unsure = new AcpAdapter({
-			command: "fake",
-			createTransport: (_opts, handlers) => ignoring.transport(handlers),
-			now: () => 1,
-			mintId: () => "x",
-		});
-		void collect(unsure.start({ cwd: "/work" }), []);
-		await flush(40);
-		expect(await unsure.fork({ upToMessageId: "msg_1" })).toBeNull();
-		expect(ignoring.sent.map((f) => f.method)).not.toContain("session/fork");
-		await unsure.dispose();
-
+	it("forks at a message only for an agent known to honour the cut, and opens it quietly", async () => {
 		const replayed = new FakeAcpAgent();
 		replayed.replayUpdates = [
 			{
@@ -1949,25 +1956,126 @@ describe("AcpAdapter", () => {
 				content: { type: "text", text: ", continued" },
 			},
 		];
-		const quiet = new AcpAdapter({
+		const adapter = new AcpAdapter({
 			command: "fake",
 			createTransport: (_opts, handlers) => replayed.transport(handlers),
 			now: () => 1,
 			mintId: () => "x",
+			forkAtMessage: true,
 		});
-		const quietEvents: AdapterEvent[] = [];
+		const events: AdapterEvent[] = [];
 		void collect(
-			quiet.start({
+			adapter.start({
 				cwd: "/work",
-				resume: { harnessSessionId: "sess-forked", quiet: true },
+				fork: {
+					harnessSessionId: "sess-source",
+					cut: { upToMessageId: "msg_1" },
+					quiet: true,
+				},
 			}),
-			quietEvents,
+			events,
 		);
 		await flush(40);
-		expect(replayed.sent.map((f) => f.method)).toContain("session/resume");
-		expect(itemsOf(quietEvents)).toEqual([]);
-		expect(quietEvents.filter((event) => event.kind === "delta")).toEqual([]);
-		await quiet.dispose();
+		expect(adapter.canFork({ upToMessageId: "msg_1" })).toBe(true);
+		const forkFrame = replayed.sent.find((f) => f.method === "session/fork");
+		expect(
+			(forkFrame?.params as { _meta?: unknown } | undefined)?._meta,
+		).toEqual({
+			jetbrains: { air: { fork: { version: 1, messageId: "msg_1" } } },
+		});
+		expect(itemsOf(events)).toEqual([]);
+		expect(events.filter((event) => event.kind === "delta")).toEqual([]);
+		await adapter.dispose();
+
+		const ignoring = new FakeAcpAgent();
+		const unsure = new AcpAdapter({
+			command: "fake",
+			createTransport: (_opts, handlers) => ignoring.transport(handlers),
+			now: () => 1,
+			mintId: () => "x",
+		});
+		const unsureEvents: AdapterEvent[] = [];
+		void collect(
+			unsure.start({
+				cwd: "/work",
+				fork: {
+					harnessSessionId: "sess-source",
+					cut: { upToMessageId: "msg_1" },
+				},
+			}),
+			unsureEvents,
+		);
+		await flush(40);
+		expect(unsure.canFork()).toBe(true);
+		expect(unsure.canFork({ upToMessageId: "msg_1" })).toBe(false);
+		expect(ignoring.sent.map((f) => f.method)).not.toContain("session/fork");
+		expect(sessionsOf(unsureEvents).map((session) => session.status)).toContain(
+			"dead",
+		);
+		await unsure.dispose();
+	});
+
+	it("ends a fork the agent refuses with a notice, not a new conversation", async () => {
+		const refusing = new FakeAcpAgent();
+		refusing.forkError = "Fork point message msg_9 was not found";
+		const adapter = new AcpAdapter({
+			command: "fake",
+			createTransport: (_opts, handlers) => refusing.transport(handlers),
+			now: () => 1,
+			mintId: () => "x",
+		});
+		const events: AdapterEvent[] = [];
+		void collect(
+			adapter.start({
+				cwd: "/work",
+				fork: { harnessSessionId: "sess-source" },
+			}),
+			events,
+		);
+		await flush(40);
+		const methods = refusing.sent.map((f) => f.method);
+		expect(methods).not.toContain("session/new");
+		expect(methods).not.toContain("session/load");
+		expect(sessionsOf(events).map((session) => session.status)).toContain(
+			"dead",
+		);
+		expect(JSON.stringify(itemsOf(events))).toContain(
+			"Could not branch this conversation",
+		);
+		await adapter.dispose();
+	});
+
+	it.each([
+		["a sign-in error from the fork", { forkError: "Authentication required" }],
+		[
+			"a copy the agent cannot find",
+			{
+				forkLoadError: {
+					code: -32002,
+					message: "Resource not found: sess-forked",
+				},
+			},
+		],
+	])("ends a fork on %s instead of starting another chat", async (_, failure) => {
+		const agent = Object.assign(new FakeAcpAgent(), failure);
+		const adapter = new AcpAdapter({
+			command: "fake",
+			createTransport: (_opts, handlers) => agent.transport(handlers),
+			now: () => 1,
+			mintId: () => "x",
+		});
+		const events: AdapterEvent[] = [];
+		void collect(
+			adapter.start({
+				cwd: "/work",
+				fork: { harnessSessionId: "sess-source" },
+			}),
+			events,
+		);
+		await flush(40);
+		expect(agent.sent.map((f) => f.method)).not.toContain("session/new");
+		expect(sessionsOf(events).at(-1)?.status).toBe("dead");
+		await adapter.dispose();
 	});
 
 	it("keeps the agent's id on the messages it streams", async () => {
@@ -6795,6 +6903,116 @@ describe("AcpAdapter plan mode from Full access", () => {
 	});
 });
 
+describe("AcpAdapter without the agent's default alias", () => {
+	const aliasOptions = (model: string, effort: string) => [
+		{
+			configId: "model",
+			name: "Model",
+			type: "select",
+			category: "model",
+			currentValue: model,
+			options: [
+				{ value: "default", name: "Default (recommended)" },
+				{ value: "sonnet", name: "Sonnet" },
+				{ value: "opus", name: "Opus" },
+			],
+		},
+		{
+			configId: "effort",
+			name: "Effort",
+			type: "select",
+			category: "thought_level",
+			currentValue: effort,
+			options: [
+				{ value: "default", name: "Default" },
+				{ value: "low", name: "Low" },
+				{ value: "high", name: "High" },
+			],
+		},
+	];
+	const lastOptions = (events: AdapterEvent[]) =>
+		sessionsOf(events)
+			.flatMap((session) => session.configOptions ?? [])
+			.slice(-2);
+	const configured = (agent: FakeAcpAgent) =>
+		agent.sent
+			.filter((frame) => frame.method === "session/set_config_option")
+			.map((frame) => (frame.params as { value: string }).value);
+
+	it("never lists the alias", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = aliasOptions("sonnet", "low");
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+		expect(
+			lastOptions(events).map((option) =>
+				option.options.map((entry) => entry.id),
+			),
+		).toEqual([
+			["sonnet", "opus"],
+			["low", "high"],
+		]);
+		await adapter.dispose();
+	});
+
+	it("starts a new chat on the curated model", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = aliasOptions("sonnet", "low");
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{
+				defaultModelId: "opus",
+			},
+		);
+		await flush(20);
+		expect(configured(agent)).toEqual(["opus"]);
+		await adapter.dispose();
+	});
+
+	it("reports the listed model the agent mapped a named one onto", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = aliasOptions("opus", "low");
+		agent.selectionReply = { configOptions: aliasOptions("opus", "low") };
+		const { adapter } = startAdapter(agent, undefined, {
+			modelId: "claude-opus-5-5",
+		});
+		await flush(20);
+		expect(configured(agent)).toEqual(["claude-opus-5-5"]);
+		expect(await adapter.startSelections()).toEqual({ modelId: "opus" });
+		await adapter.dispose();
+	});
+
+	it("applies the curated model and effort only when the agent lists them", async () => {
+		const agent = new FakeAcpAgent();
+		agent.newSessionConfigOptions = aliasOptions("sonnet", "low");
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{},
+			{ defaultModelId: "gpt-6-sol", defaultEffortId: "high" },
+		);
+		await flush(20);
+		expect(configured(agent)).toEqual(["high"]);
+		await adapter.dispose();
+	});
+
+	it("leaves a resumed chat on what the agent restored", async () => {
+		const agent = new FakeAcpAgent();
+		agent.loadConfigOptions = aliasOptions("default", "default");
+		const { adapter } = startAdapter(
+			agent,
+			"harness-1",
+			{},
+			{ defaultModelId: "opus", defaultEffortId: "high" },
+		);
+		await flush(30);
+		expect(configured(agent)).toEqual([]);
+		await adapter.dispose();
+	});
+});
+
 describe("AcpAdapter config options", () => {
 	const MODEL_OPTION = {
 		id: "model",
@@ -6852,6 +7070,22 @@ describe("AcpAdapter config options", () => {
 		await adapter.dispose();
 	});
 
+	it("names an effort as we do when the agent labels it differently", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionConfigOptions = [
+			{ ...EFFORT_OPTION, options: [{ value: "xhigh", name: "Xhigh" }] },
+		];
+		const { adapter, events } = startAdapter(agent);
+		await flush();
+
+		expect(sessionsOf(events).pop()?.configOptions?.[0]?.options).toEqual([
+			{ id: "xhigh", label: "xHigh" },
+		]);
+
+		await adapter.dispose();
+	});
+
 	it("sets an option and shows the new value before the agent answers", async () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
@@ -6896,30 +7130,27 @@ describe("AcpAdapter config options", () => {
 		await adapter.dispose();
 	});
 
-	it("applies a start model the agent lists under another spelling", async () => {
+	it("sends a named start model the agent does not list unchanged", async () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
-		agent.newSessionConfigOptions = [
-			{
-				...MODEL_OPTION,
-				options: [
-					{ value: "claude-opus-5-5", name: "Opus 5.5" },
-					{ value: "claude-haiku-4-5", name: "Haiku 4.5" },
-				],
-				currentValue: "claude-opus-5-5",
-			},
-		];
-		const { adapter } = startAdapter(agent, undefined, { modelId: "haiku" });
+		agent.newSessionConfigOptions = [MODEL_OPTION];
+		const { adapter, events } = startAdapter(agent, undefined, {
+			modelId: "claude-opus-5-5",
+		});
 		await flush();
 
-		const sent = agent.sent.find(
-			(f) => f.method === "session/set_config_option",
-		);
-		expect(sent?.params).toEqual({
+		expect(
+			agent.sent.find((f) => f.method === "session/set_config_option")?.params,
+		).toEqual({
 			sessionId: "sess-1",
 			configId: "model",
-			value: "claude-haiku-4-5",
+			value: "claude-opus-5-5",
 		});
+		expect(
+			sessionsOf(events)
+				.flatMap((session) => session.configOptions ?? [])
+				.some((option) => option.currentValue === "claude-opus-5-5"),
+		).toBe(false);
 
 		await adapter.dispose();
 	});
@@ -7076,6 +7307,31 @@ describe("AcpAdapter config options", () => {
 		await adapter.dispose();
 	});
 
+	it("sets our default effort when the agent refuses the start model", async () => {
+		const agent = new FakeAcpAgent();
+		agent.protocolVersion = 1;
+		agent.newSessionConfigOptions = [
+			MODEL_OPTION,
+			{ ...EFFORT_OPTION, currentValue: "low" },
+		];
+		agent.rejectSelections = true;
+		const { adapter } = startAdapter(
+			agent,
+			undefined,
+			{ modelId: "not-a-model", effortId: "low" },
+			{ defaultEffortId: "high" },
+		);
+		await flush(20);
+
+		expect(
+			agent.sent
+				.filter((f) => f.method === "session/set_config_option")
+				.map((f) => (f.params as { value: string }).value),
+		).toEqual(["not-a-model", "high"]);
+
+		await adapter.dispose();
+	});
+
 	it("applies start selections from options the agent lists after session/new", async () => {
 		const agent = new FakeAcpAgent();
 		agent.protocolVersion = 1;
@@ -7117,20 +7373,6 @@ describe("AcpAdapter config options", () => {
 		);
 
 		warn.mockRestore();
-		await adapter.dispose();
-	});
-
-	it("leaves the model alone when the start model is not offered", async () => {
-		const agent = new FakeAcpAgent();
-		agent.protocolVersion = 1;
-		agent.newSessionConfigOptions = [MODEL_OPTION];
-		const { adapter } = startAdapter(agent, undefined, { modelId: "gpt-5.4" });
-		await flush();
-
-		expect(agent.sent.map((f) => f.method)).not.toContain(
-			"session/set_config_option",
-		);
-
 		await adapter.dispose();
 	});
 
@@ -7289,7 +7531,6 @@ describe("AcpAdapter config options", () => {
 	});
 
 	it.each([
-		["Default", "default"],
 		["a model the reset reports truly", "sonnet"],
 	])("does not undo a later model fallback after a reset that kept %s", async (_, modelId) => {
 		const { adapter, configured, report } = await approvePlan(
@@ -8252,7 +8493,7 @@ it("model discovery reads ACP options without prompting or changing modes", asyn
 	}
 });
 
-it("does not prompt a default model when the requested model is unavailable", async () => {
+it("does not prompt a default model when the agent refuses the requested model", async () => {
 	const agent = new FakeAcpAgent();
 	agent.newSessionConfigOptions = [
 		{
@@ -8263,10 +8504,12 @@ it("does not prompt a default model when the requested model is unavailable", as
 			options: [{ value: "available", name: "Available" }],
 		},
 	];
+	agent.rejectSelections = true;
 	const { adapter, events } = startAdapter(agent, undefined, {
 		modelId: "removed",
 	});
 	await flush();
+	agent.rejectSelections = false;
 	adapter.prompt([{ type: "text", text: "hello" }]);
 	await flush();
 	expect(agent.sent.some((frame) => frame.method === "session/prompt")).toBe(

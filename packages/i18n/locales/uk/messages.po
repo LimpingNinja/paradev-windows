@@ -94,7 +94,8 @@ msgstr "[промпт]"
 msgid "{0, plural, one {{done} of # chat moved} other {{done} of # chats moved}}"
 msgstr "{0, plural, one {Переміщено {done} з # чату} few {Переміщено {done} з # чатів} many {Переміщено {done} з # чатів} other {Переміщено {done} з # чату}}"
 
-#. placeholder {0}: accounts.length
+#. placeholder {0}: accounts.length + unorderedAccounts.length
+#. placeholder {0}: others.length + 1
 msgid "{0, plural, one {# account} other {# accounts}}"
 msgstr "{0, plural, one {# обліковий запис} few {# облікові записи} many {# облікових записів} other {# облікового запису}}"
 
@@ -331,10 +332,6 @@ msgstr "{0, plural, one {Видалено # хост без іншого вла�
 #. placeholder {0}: deletedIds.length
 msgid "{0, plural, one {Deleted # workspace} other {Deleted # workspaces}}"
 msgstr "{0, plural, one {Видалено # робочий простір} few {Видалено # робочі простори} many {Видалено # робочих просторів} other {Видалено # робочого простору}}"
-
-#. placeholder {0}: archived.length
-msgid "{0, plural, one {Deleted in 15 days.} other {Deleted in 15 days.}}"
-msgstr "{0, plural, one {Буде видалено через 15 днів.} few {Буде видалено через 15 днів.} many {Буде видалено через 15 днів.} other {Буде видалено через 15 днів.}}"
 
 #. placeholder {0}: cleanup.hosts
 msgid "{0, plural, one {Deletes # host with no other owner, along with its workspaces} other {Deletes # hosts with no other owner, along with their workspaces}}"
@@ -1040,6 +1037,12 @@ msgstr "{current} з {total}+"
 msgid "{currentPage} of {totalBranches}"
 msgstr "{currentPage} з {totalBranches}"
 
+msgid "{days, plural, one {Deleted # day after archiving} other {Deleted # days after archiving}}"
+msgstr "{days, plural, one {Видаляються через # день після архівування} few {Видаляються через # дні після архівування} many {Видаляються через # днів після архівування} other {Видаляються через # дня після архівування}}"
+
+msgid "{days, plural, one {Workspaces on your devices are deleted # day after archiving} other {Workspaces on your devices are deleted # days after archiving}}"
+msgstr "{days, plural, one {Робочі простори на ваших пристроях видаляються через # день після архівування} few {Робочі простори на ваших пристроях видаляються через # дні після архівування} many {Робочі простори на ваших пристроях видаляються через # днів після архівування} other {Робочі простори на ваших пристроях видаляються через # дня після архівування}}"
+
 msgid "{days} at {time}"
 msgstr "{days} о {time}"
 
@@ -1172,6 +1175,9 @@ msgstr "Тема: {kindLabel}"
 
 msgid "{label} access to {pluginName}"
 msgstr "Доступ ролі {label} до {pluginName}"
+
+msgid "{label} quota used: {summary}. Open account settings"
+msgstr "Використано квоти {label}: {summary}. Відкрити налаштування акаунтів"
 
 msgid "{label} quota used: {summary}. Open usage settings"
 msgstr "Використано ліміту {label}: {summary}. Відкрити налаштування використання"
@@ -2111,6 +2117,9 @@ msgstr "Обліковий запис очікує на видалення"
 msgid "Account usage: {percent} used"
 msgstr "Використання облікового запису: використано {percent}"
 
+msgid "Accounts on the computer that runs this workspace. Manage them on that computer."
+msgstr "Облікові записи на комп'ютері, де працює цей робочий простір. Керуйте ними на тому комп'ютері."
+
 msgid "Achievements"
 msgstr "Досягнення"
 
@@ -2507,6 +2516,12 @@ msgstr "Перенесіть робочі простори v1 до відпов�
 
 msgid "After"
 msgstr "Після"
+
+msgid "After 3 days"
+msgstr "Через 3 дні"
+
+msgid "After 7 days"
+msgstr "Через 7 днів"
 
 msgid "After delay (3s)"
 msgstr "Після затримки (3 с)"
@@ -5206,7 +5221,7 @@ msgstr "Хмарні робочі простори архівуються зі �
 
 #. js-lingui-explicit-id
 msgid "serverError.cloudWorkspace.cloudSandboxesAreInternalOnly"
-msgstr "Хмарні робочі простори не ввімкнено для {account}. Вони входять до тарифів Team і Ultra: перейдіть на вищий тариф у розділі Налаштування, Оплата."
+msgstr "Хмарні робочі простори не ввімкнено для {account}. Вони входять до всіх платних тарифів: перейдіть на вищий тариф у розділі Налаштування, Оплата."
 
 msgid "Cloud workspaces are not included in your plan."
 msgstr "Хмарні робочі простори не входять у ваш тариф."
@@ -5250,8 +5265,8 @@ msgstr "Хмарні робочі простори ігнорують цю зм�
 msgid "Cloud workspaces need a paid plan."
 msgstr "Для хмарних робочих просторів потрібен платний тариф."
 
-msgid "Cloud workspaces need the Team or Ultra plan. Upgrade in Settings, Billing to start one."
-msgstr "Для хмарних робочих просторів потрібен тариф Team або Ultra. Щоб запустити такий простір, перейдіть на вищий тариф у розділі Налаштування, Оплата."
+msgid "Cloud workspaces need a paid plan. Upgrade in Settings, Billing to start one."
+msgstr "Для хмарних робочих просторів потрібен платний тариф. Щоб запустити такий простір, перейдіть на вищий тариф у розділі Налаштування, Оплата."
 
 msgid "Cloud workspaces run each agent on its own account. Add the agents you use. You can add more later in Settings → Agents."
 msgstr "Хмарні робочі простори запускають кожного агента з його власним обліковим записом. Додайте агентів, якими користуєтеся. Інших можна додати пізніше в «Налаштування → Агенти»."
@@ -6147,6 +6162,9 @@ msgstr "Не вдалося змінити доступ"
 
 msgid "Could not change the mode"
 msgstr "Не вдалося змінити режим"
+
+msgid "Could not change the setting"
+msgstr "Не вдалося змінити налаштування"
 
 msgid "Could not change the shared version"
 msgstr "Не вдалося змінити спільну версію"
@@ -7406,9 +7424,6 @@ msgstr "default · secondary · outline · ghost · link · destructive"
 msgid "Default branch"
 msgstr "Гілка за замовчуванням"
 
-msgid "Default effort"
-msgstr "Рівень зусиль за замовчуванням"
-
 msgid "Default location for new worktree workspaces on this host."
 msgstr "Розташування за замовчуванням для нових робочих просторів із worktree на цьому хості."
 
@@ -7490,6 +7505,9 @@ msgstr "Усе одно видалити"
 
 msgid "Delete anyway will skip the teardown script entirely."
 msgstr "«Усе одно видалити» повністю пропустить скрипт очищення."
+
+msgid "Delete archived workspaces"
+msgstr "Видаляти архівовані робочі простори"
 
 #. placeholder {0}: index + 1
 msgid "Delete command {0}"
@@ -7634,8 +7652,8 @@ msgstr "Видалено {deletedWhen} · {deviceNames}"
 msgid "Deleted {name}"
 msgstr "{name} видалено"
 
-msgid "Deleted 15 days after archiving"
-msgstr "Видаляються через 15 днів після архівування"
+msgid "Deleted a minute after archiving"
+msgstr "Видаляються через хвилину після архівування"
 
 msgctxt "Paradev tool"
 msgid "Deleted automation"
@@ -8724,8 +8742,8 @@ msgstr "Кожна мета робить свій внесок у наступн
 msgid "Every open pull request through #{prNumber} joins the merge queue for {base}, in order. GitHub merges them when their turn comes and their checks pass."
 msgstr "Усі відкриті пул-реквести до #{prNumber} по черзі потраплять до черги злиття для {base}. GitHub зіллє їх, коли настане їхня черга і пройдуть перевірки."
 
-msgid "Every paid plan includes Paradev Mobile and automations. Plans with cloud workspaces give your team one shared pool of GB-hours."
-msgstr "Кожен платний тариф містить Paradev Mobile та автоматизації. Тарифи з хмарними робочими просторами дають вашій команді спільний пул ГБ-годин."
+msgid "Every paid plan includes Paradev Mobile, automations and cloud workspaces. Your team shares one pool of GB-hours."
+msgstr "Кожен платний тариф містить Paradev Mobile, автоматизації та хмарні робочі простори. Ваша команда ділить один пул ГБ-годин."
 
 msgid "Every publish is a version"
 msgstr "Кожна публікація стає версією"
@@ -9410,6 +9428,9 @@ msgstr "Не вдалося оновити команду. Спробуйте щ
 
 msgid "Failed to update URL"
 msgstr "Не вдалося оновити URL"
+
+msgid "Failed to update when archived workspaces are deleted"
+msgstr "Не вдалося змінити, коли видаляються архівовані робочі простори"
 
 msgid "Failed to update workspace"
 msgstr "Не вдалося оновити робочий простір"
@@ -10106,9 +10127,6 @@ msgstr "Отримати мобільний застосунок"
 
 msgid "Get the Paradev desktop app for macOS and Linux, the CLI, and the iOS and Android app, with installers for recent desktop releases."
 msgstr "Завантажте десктопний застосунок Paradev для macOS і Linux, CLI та застосунок для iOS і Android, а також інсталятори останніх десктопних релізів."
-
-msgid "Get the Team plan"
-msgstr "Отримати тариф Team"
 
 msgid "Gets an invite to join {organizationName}"
 msgstr "Отримає запрошення приєднатися до {organizationName}"
@@ -10830,6 +10848,13 @@ msgstr "Попередній перегляд зображення {0}. Масш
 msgid "Images"
 msgstr "Зображення"
 
+msgctxt "Delete archived workspaces"
+msgid "Immediately"
+msgstr "Одразу"
+
+msgid "Immediately deletes a workspace a minute after archiving. Teardown runs at that minute, and restoring after it runs setup again. Uncommitted changes are saved and branches are kept."
+msgstr "«Одразу» видаляє робочий простір через хвилину після архівування. У цю хвилину запускається очищення, а відновлення після нього знову запускає налаштування. Незакомічені зміни зберігаються, гілки залишаються."
+
 msgid "Impersonates someone"
 msgstr "Видає себе за іншу особу"
 
@@ -10956,6 +10981,9 @@ msgstr "у {0}"
 msgid "in a terminal on this host."
 msgstr "у терміналі на цьому хості."
 
+msgid "In an existing project, click the plus button, select Cloud and enter a prompt."
+msgstr "У наявному проєкті натисніть кнопку з плюсом, виберіть «Хмара» й введіть промпт."
+
 msgid "In Apple's window, click Install. It takes a few minutes, and this page updates when it's done."
 msgstr "У вікні Apple натисніть «Встановити». Це займе кілька хвилин, а сторінка оновиться, коли все буде готово."
 
@@ -11030,8 +11058,8 @@ msgstr "Входить"
 msgid "Included in Enterprise"
 msgstr "Входить в Enterprise"
 
-msgid "Included with Team and Ultra."
-msgstr "Входить у Team та Ultra."
+msgid "Included with every paid plan."
+msgstr "Входить в усі платні тарифи."
 
 msgid "Included with the plan"
 msgstr "Входить у тариф"
@@ -11264,6 +11292,9 @@ msgstr "Перервати"
 
 msgid "Intro call"
 msgstr "Інтро-дзвінок"
+
+msgid "Introducing Paradev Cloud"
+msgstr "Представляємо Paradev Cloud"
 
 msgid "Invalid"
 msgstr "Недійсне"
@@ -11848,6 +11879,9 @@ msgstr "Вийти й видалити"
 
 msgid "Leave comment mode"
 msgstr "Вийти з режиму коментування"
+
+msgid "Leave empty to use the default name."
+msgstr "Залиште порожнім, щоб використати назву за замовчуванням."
 
 msgid "Leave group"
 msgstr "Вийти з групи"
@@ -12569,6 +12603,9 @@ msgstr "Керування: {title}"
 msgid "Manage accounts"
 msgstr "Керувати обліковими записами"
 
+msgid "Manage accounts in Settings → Agents"
+msgstr "Керувати акаунтами в Налаштування → Агенти"
+
 msgid "Manage accounts…"
 msgstr "Керувати обліковими записами…"
 
@@ -12976,9 +13013,6 @@ msgstr "Модель"
 
 msgid "Model context usage"
 msgstr "Використання контексту моделі"
-
-msgid "Model picker scoped to the selected agent"
-msgstr "Вибір моделі в межах вибраного агента"
 
 msgid "Model trends"
 msgstr "Динаміка моделей"
@@ -13489,9 +13523,6 @@ msgstr "Новий робочий простір ({shortcutText})"
 
 msgid "New workspace in {name}"
 msgstr "Новий робочий простір у {name}"
-
-msgid "New workspace page"
-msgstr "Нова сторінка робочого простору"
 
 msgid "Newer than this app"
 msgstr "Новіша за цей застосунок"
@@ -15724,6 +15755,9 @@ msgstr "Paradev може встановити {name} лише на Mac. Вста
 msgid "Paradev CLI"
 msgstr "Paradev CLI"
 
+msgid "Paradev Cloud keeps your coding agents working after you close your laptop."
+msgstr "З Paradev Cloud ваші кодинг-агенти продовжують працювати, навіть коли ви закриваєте ноутбук."
+
 msgid "Paradev cloud workspaces"
 msgstr "Хмарні робочі простори Paradev"
 
@@ -15987,6 +16021,9 @@ msgstr "Призупинити"
 
 msgid "Pause automation"
 msgstr "Призупинити автоматизацію"
+
+msgid "Pause demo"
+msgstr "Призупинити демонстрацію"
 
 msgid "Pause the animation"
 msgstr "Призупинити анімацію"
@@ -16278,6 +16315,9 @@ msgstr "Відтворити {label}"
 msgid "Play a sound when tasks complete"
 msgstr "Відтворювати звук після завершення завдань"
 
+msgid "Play demo"
+msgstr "Відтворити демонстрацію"
+
 msgid "Play the animation"
 msgstr "Відтворити анімацію"
 
@@ -16484,6 +16524,9 @@ msgstr "Попередній перегляд повідомлення: блок
 
 msgid "Preview notice: info"
 msgstr "Попередній перегляд повідомлення: інформація"
+
+msgid "Preview notice: Paradev Cloud"
+msgstr "Попередній перегляд повідомлення: Paradev Cloud"
 
 msgid "Preview notice: post-update announcement"
 msgstr "Попередній перегляд повідомлення: оголошення після оновлення"
@@ -17793,6 +17836,9 @@ msgstr "Перейменувати робочий простір"
 msgid "Rename..."
 msgstr "Перейменувати..."
 
+msgid "Rename…"
+msgstr "Перейменувати…"
+
 msgid "Renaming branch to {newName}..."
 msgstr "Перейменування гілки на {newName}..."
 
@@ -18538,6 +18584,9 @@ msgstr "Запускайте 10+ паралельних кодинг-агент�
 msgid "Run again"
 msgstr "Запустити знову"
 
+msgid "Run agents in parallel on separate machines"
+msgstr "Запускати агентів паралельно на окремих машинах"
+
 msgid "Run agents in parallel, each on its own branch. Review their work with built-in diffs, PR checks, and agent review, then merge without leaving the app."
 msgstr "Запускайте агентів паралельно, кожного у власній гілці. Перевіряйте їхню роботу за допомогою вбудованих дифів, перевірок PR і рев’ю від агентів, а потім зливайте зміни, не виходячи із застосунку."
 
@@ -18569,8 +18618,8 @@ msgstr "Запускайте автоматизації, коли у вашом�
 msgid "Run automations when Sentry issues change."
 msgstr "Запускайте автоматизації, коли змінюються issues у Sentry."
 
-msgid "Run coding agents in Paradev cloud workspaces that keep working when your laptop is closed, with one machine per workspace. Included with Team and Ultra."
-msgstr "Запускайте кодинг-агентів у хмарних робочих просторах Paradev, які працюють і при закритому ноутбуці, по машині на робочий простір. Входить у Team та Ultra."
+msgid "Run coding agents in Paradev cloud workspaces that keep working when your laptop is closed, with one machine per workspace. Included with every paid plan."
+msgstr "Запускайте кодинг-агентів у хмарних робочих просторах Paradev, які працюють і при закритому ноутбуці, по машині на робочий простір. Входить в усі платні тарифи."
 
 msgid "Run commands and navigate the application."
 msgstr "Виконуйте команди й переходьте між розділами застосунку."
@@ -18586,6 +18635,9 @@ msgstr "запускати issues у робочих просторах"
 
 msgid "Run now"
 msgstr "Запустити зараз"
+
+msgid "Run on"
+msgstr "Запустити на"
 
 msgid "Run on a schedule or on events, run on demand, pause, resume, and read logs."
 msgstr "Запуск за розкладом або за подіями, запуск на вимогу, пауза, відновлення й читання логів."
@@ -18867,6 +18919,9 @@ msgstr "Налаштуй щоденну автоматизацію, яка о 9:
 
 msgid "Schedule meetings"
 msgstr "Планування зустрічей"
+
+msgid "Schedule overnight automations"
+msgstr "Планувати автоматизації на ніч"
 
 msgid "Scheduled and event-triggered agents (cron, GitHub, Slack, Linear, Sentry, Notion, Microsoft Teams, webhooks) with ready-made templates."
 msgstr "Агенти за розкладом і за подіями (cron, GitHub, Slack, Linear, Sentry, Notion, Microsoft Teams, вебхуки) з готовими шаблонами."
@@ -20751,8 +20806,8 @@ msgstr "Почати знову"
 msgid "Start agents automatically: from a Sentry error, a Linear issue, a GitHub pull request, or a schedule the agent sets itself."
 msgstr "Запускайте агентів автоматично: за помилкою в Sentry, тікетом у Linear, пул-реквестом у GitHub або за розкладом, який агент задає сам."
 
-msgid "Start agents in cloud workspaces that keep running when your laptop is closed. Included in the Team and Ultra plans."
-msgstr "Запускайте агентів у хмарних робочих просторах, які працюють далі, навіть коли ноутбук закрито. Входить у тарифи Team і Ultra."
+msgid "Start agents in cloud workspaces that keep running when your laptop is closed. Included in every paid plan."
+msgstr "Запускайте агентів у хмарних робочих просторах, які працюють далі, навіть коли ноутбук закрито. Входить в усі платні тарифи."
 
 msgid "Start an agent from a schedule, an event in your tools, or a webhook. Each run opens a workspace you can review."
 msgstr "Запускайте агента за розкладом, за подією у ваших інструментах або через вебхук. Кожен запуск відкриває робочий простір, який можна перевірити."
@@ -20765,6 +20820,9 @@ msgstr "Почати перегляд"
 
 msgid "Start building in two."
 msgstr "Почніть створювати за два."
+
+msgid "Start cloud tasks from your phone or laptop"
+msgstr "Запускати хмарні завдання з телефона чи ноутбука"
 
 msgid "Start coding agents, follow them live, and review the diff from your iPhone, iPad, or Android phone. Available on the App Store and Google Play."
 msgstr "Запускайте кодинг-агентів, стежте за ними наживо й переглядайте diff з iPhone, iPad або телефона з Android. Доступно в App Store і Google Play."
@@ -21446,9 +21504,6 @@ msgstr "команда"
 msgid "Team"
 msgstr "Команда"
 
-msgid "TEAM"
-msgstr "TEAM"
-
 msgid "Team activity feed"
 msgstr "Стрічка активності команди"
 
@@ -21457,9 +21512,6 @@ msgstr "Командна співпраця"
 
 msgid "Team Collaboration"
 msgstr "Командна співпраця"
-
-msgid "Team Features"
-msgstr "Функції Team"
 
 msgid "Team members"
 msgstr "Учасники команди"
@@ -23546,6 +23598,9 @@ msgstr "Оновіть Paradev на {sourceName}, щоб переміщуват�
 msgid "Update Paradev on that device. In-app updates require a supported standalone install and a released app version."
 msgstr "Оновіть Paradev на тому пристрої. Оновлення із застосунку потребують підтримуваної окремої інсталяції та випущеної версії застосунку."
 
+msgid "Update Paradev on this computer to rename accounts."
+msgstr "Оновіть Paradev на цьому комп'ютері, щоб перейменовувати акаунти."
+
 msgid "Update Paradev on this host to edit its workspace config."
 msgstr "Оновіть Paradev на цьому хості, щоб редагувати конфігурацію його робочих просторів."
 
@@ -23801,9 +23856,6 @@ msgstr "Використовуйте десктопний застосунок, 
 msgid "Use the Paradev tray menu > Host Service > Restart, then retry."
 msgstr "Виберіть у меню Paradev у системному треї «Служба хоста» > «Перезапустити», а потім повторіть спробу."
 
-msgid "Use the redesigned New Workspace page: the prompt box in the middle, with project and branch pickers above it."
-msgstr "Використовувати оновлену сторінку «Новий робочий простір»: поле запиту посередині, над ним вибір проєкту та гілки."
-
 msgid "Use the redesigned window layout: an icon rail, tabs in the title bar, and panes as cards."
 msgstr "Використовувати оновлений макет вікна: панель значків, вкладки в заголовку вікна та панелі у вигляді карток."
 
@@ -24024,6 +24076,9 @@ msgstr "Переглянути стек, пул-реквест {position} з {si
 
 msgid "View usage"
 msgstr "Переглянути використання"
+
+msgid "View usage in Settings → Usage"
+msgstr "Переглянути використання в Налаштування → Використання"
 
 msgid "Viewed"
 msgstr "Переглянуто"
@@ -24664,8 +24719,11 @@ msgstr "Worktree робочого простору недоступний"
 msgid "Workspaces"
 msgstr "Робочі простори"
 
-msgid "Workspaces on your devices are deleted 15 days after archiving"
-msgstr "Робочі простори на ваших пристроях видаляються через 15 днів після архівування"
+msgid "Workspaces on your devices are deleted a minute after archiving"
+msgstr "Робочі простори на ваших пристроях видаляються через хвилину після архівування"
+
+msgid "Workspaces on your devices are deleted some time after archiving"
+msgstr "Робочі простори на ваших пристроях видаляються через деякий час після архівування"
 
 msgid "Workspaces started from this environment will stop receiving it."
 msgstr "Робочі простори, запущені з цього середовища, більше не отримуватимуть це значення."
